@@ -45,6 +45,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Movies that Radarr refused could be reported as added.
 - Crashes when Radarr had an error, or when the configuration was missing.
 - A wrong Radarr API key or quality profile was accepted.
+- Titles from feeds could be matched to the wrong movie, because OMDb was searched by title. Radarr and Sonarr now
+  identify them.
 - Movies were judged without ratings when OMDb had an error.
 - Environment variables were ignored for the settings of services.
 - `logger.timeFormat` was ignored.

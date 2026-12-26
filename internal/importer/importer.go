@@ -204,10 +204,13 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 func (i *Importer) runItem(ctx context.Context, list List, s *shelf, item media.Item, options Options) (Result, error) {
 	j := &job{Importer: i, list: list, shelf: s, item: item, options: options}
 	outcome, reason, err := j.run(ctx)
-	if err != nil {
-		if ctx.Err() != nil || errors.Is(err, omdb.ErrRefused) {
-			return Result{}, err
-		}
+	switch {
+	case err == nil:
+	case ctx.Err() != nil || errors.Is(err, omdb.ErrRefused):
+		return Result{}, err
+	case errors.Is(err, media.ErrNotFound): // feeds have shows, box sets and misread names
+		outcome, reason = Rejected, "no clear match in "+s.Name()
+	default:
 		outcome, reason = Failed, err.Error()
 	}
 	return Result{list.Name, j.item, outcome, reason}, nil
@@ -221,17 +224,14 @@ type job struct {
 	item      media.Item
 	options   Options
 	candidate *media.Candidate // what the library found
-	rated     bool
 }
 
 func (j *job) run(ctx context.Context) (outcome Outcome, reason string, err error) {
 	if outcome, err := j.identify(ctx); outcome != "" || err != nil {
 		return outcome, "", err
 	}
-	if !j.rated {
-		if err := j.rate(ctx); err != nil {
-			return "", "", err
-		}
+	if err := j.rate(ctx); err != nil {
+		return "", "", err
 	}
 	if reason := j.list.Filters[j.item.Type].Reject(j.item); reason != "" {
 		return j.reject(ctx), reason, nil
@@ -245,15 +245,7 @@ func (j *job) identify(ctx context.Context) (Outcome, error) {
 	if outcome := j.known(); outcome != "" {
 		return outcome, nil
 	}
-	if j.item.Imdb == "" && j.item.Tmdb == 0 && j.item.Tvdb == 0 { // feeds only have titles
-		if err := j.rate(ctx); err != nil {
-			return "", err
-		}
-		if outcome := j.known(); outcome != "" {
-			return outcome, nil
-		}
-	}
-	// OMDb needs the IMDb ID, and rules for series can use what Sonarr knows.
+	// OMDb needs the IMDb ID, which feeds do not have, and rules for series can use what Sonarr knows.
 	if j.item.Imdb == "" || j.item.Type == media.Series {
 		if err := j.lookup(ctx); err != nil {
 			return "", err
@@ -278,7 +270,6 @@ func (j *job) rate(ctx context.Context) error {
 	if errors.Is(err, media.ErrNotFound) {
 		return nil // the filter decides about items without ratings
 	}
-	j.rated = err == nil
 	return err
 }
 

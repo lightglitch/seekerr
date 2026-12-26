@@ -39,23 +39,17 @@ type answer struct {
 	Year, Runtime, Genre, Language, Response, Error string
 
 	ImdbVotes    string
-	ImdbID       string
 	TotalSeasons string
 	Ratings      []struct{ Source, Value string }
 }
 
-// Enrich adds the ratings to an item, found by IMDb ID or else by title and year. It returns
-// media.ErrNotFound when OMDb does not have it.
+// Enrich adds the ratings to an item. It returns media.ErrNotFound when OMDb does not have it, or
+// when the item has no IMDb ID: searching by title often finds something else with a similar name.
 func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
-	query := map[string]string{"type": string(item.Type)}
-	if item.Imdb != "" {
-		query["i"] = item.Imdb
-	} else {
-		query["t"] = item.Title
-		if item.Year != 0 {
-			query["y"] = strconv.Itoa(item.Year)
-		}
+	if item.Imdb == "" {
+		return media.ErrNotFound
 	}
+	query := map[string]string{"type": item.Type, "i": item.Imdb}
 	a, err := c.get(ctx, query)
 	if err != nil {
 		return err
@@ -101,9 +95,6 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 }
 
 func (a *answer) apply(item *media.Item) {
-	if item.Imdb == "" {
-		item.Imdb = a.ImdbID
-	}
 	if item.Year == 0 && len(a.Year) >= 4 { // series have "2008–2013"
 		item.Year = number(a.Year[:4])
 	}

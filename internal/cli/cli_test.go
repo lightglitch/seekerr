@@ -28,7 +28,7 @@ type world struct {
 	broken    map[string]int    // path to error status
 	added     []map[string]any  // bodies of POST movie and series
 	messages  []string          // bodies sent to Slack
-	ratings   map[string]string // title or IMDb ID to IMDb rating
+	ratings   map[string]string // IMDb ID to IMDb rating
 	omdbCalls int
 }
 
@@ -65,14 +65,10 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		reply(`</channel></rss>`)
 	case "omdb":
 		w.omdbCalls++
-		name := q.Get("t") + q.Get("i")
-		rating, ok := w.ratings[name]
+		id := q.Get("i")
+		rating, ok := w.ratings[id]
 		if !ok {
 			rating = "8.0"
-		}
-		id := q.Get("i")
-		if id == "" {
-			id = imdbID(name)
 		}
 		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":"100 min","Genre":"Drama, Crime","imdbVotes":"12,345",
 			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"}]}`, id, rating)
@@ -109,12 +105,17 @@ func (w *world) serveLibrary(rw http.ResponseWriter, r *http.Request, path strin
 		reply("%s", w.excluded)
 	case endpoint == "series", endpoint == "importlistexclusion":
 		reply("[]")
+	case endpoint == "movie/lookup":
+		title := strings.TrimSuffix(q.Get("term"), " 2020")
+		id := imdbID(title)
+		reply(`[{"title":"The Making of %[1]s","year":2020,"tmdbId":1,"imdbId":"tt1"},
+			{"title":%[1]q,"year":2020,"tmdbId":%[2]s,"imdbId":%[3]q}]`, title, strings.TrimPrefix(id, "tt"), id)
 	case endpoint == "movie/lookup/imdb":
 		reply(`{"title":"Found","year":2020,"tmdbId":%s,"imdbId":%q,"images":[]}`, strings.TrimPrefix(q.Get("imdbId"), "tt"), q.Get("imdbId"))
 	case endpoint == "series/lookup":
-		id := strings.TrimPrefix(q.Get("term"), "imdb:")
+		title := q.Get("term")
 		reply(`[{"title":"Wrong","year":1990,"tvdbId":1,"imdbId":"tt1"},
-			{"title":"Found","year":2020,"tvdbId":77,"imdbId":%q,"status":"ended","network":"HBO","seasons":[{"seasonNumber":0},{"seasonNumber":1}]}]`, id)
+			{"title":%q,"year":2020,"tvdbId":77,"imdbId":%q,"status":"ended","network":"HBO","seasons":[{"seasonNumber":0},{"seasonNumber":1}]}]`, title, imdbID(title))
 	default:
 		http.NotFound(rw, r)
 	}
@@ -231,11 +232,11 @@ func TestListFiltersAreIndependent(t *testing.T) {
 
 func TestFailuresAreNotReportedAsAdded(t *testing.T) {
 	for path, want := range map[string]string{
-		"POST Radarr/api/v3/movie":            "feed:failed",
-		"GET Radarr/api/v3/movie/lookup/imdb": "feed:failed",
-		"GET omdb":                            "feed:failed",
-		"GET Radarr/api/v3/movie":             "", // never import without knowing the library
-		"GET feed":                            "",
+		"POST Radarr/api/v3/movie":       "feed:failed",
+		"GET Radarr/api/v3/movie/lookup": "feed:failed",
+		"GET omdb":                       "feed:failed",
+		"GET Radarr/api/v3/movie":        "", // never import without knowing the library
+		"GET feed":                       "",
 	} {
 		w := newWorld(t)
 		w.feed = []string{"Movie A"}
@@ -300,7 +301,7 @@ func TestSeries(t *testing.T) {
 func TestRevisionIsSentOnce(t *testing.T) {
 	w := newWorld(t)
 	w.feed = []string{"Movie A", "Movie B"}
-	w.ratings["Movie A"], w.ratings["Movie B"] = "6.5", "3.0"
+	w.ratings["tt65"], w.ratings["tt66"] = "6.5", "3.0"
 	app := w.app(t, `
   filter: { minImdb: 7, revision: ["Ratings.Imdb < 6"] }`+feedList)
 	for range 2 {

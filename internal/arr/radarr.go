@@ -2,7 +2,9 @@ package arr
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/lightglitch/seekerr/v2/internal/config"
@@ -40,12 +42,12 @@ func (r *Radarr) Excluded(ctx context.Context) ([]media.Item, error) {
 	return r.library(ctx, "exclusions", media.Movie)
 }
 
-// Lookup finds a movie by ID.
+// Lookup finds a movie by ID, or else by its exact title.
 func (r *Radarr) Lookup(ctx context.Context, item media.Item) (*media.Candidate, error) {
 	endpoint, query := "movie/lookup/tmdb", map[string]string{"tmdbId": strconv.Itoa(item.Tmdb)}
 	if item.Tmdb == 0 {
 		if item.Imdb == "" {
-			return nil, media.ErrNotFound
+			return r.search(ctx, item)
 		}
 		endpoint, query = "movie/lookup/imdb", map[string]string{"imdbId": item.Imdb}
 	}
@@ -61,6 +63,49 @@ func (r *Radarr) Lookup(ctx context.Context, item media.Item) (*media.Candidate,
 		return nil, media.ErrNotFound
 	}
 	return candidate, err
+}
+
+// search finds a movie by title. Sites do not always agree on the year, so it can be one off.
+func (r *Radarr) search(ctx context.Context, item media.Item) (*media.Candidate, error) {
+	term := item.Title
+	if item.Year != 0 {
+		term += " " + strconv.Itoa(item.Year)
+	}
+	data, err := r.lookup(ctx, "movie/lookup", map[string]string{"term": term})
+	if err != nil {
+		return nil, err
+	}
+	var results []json.RawMessage
+	if err := json.Unmarshal(data, &results); err != nil {
+		return nil, err
+	}
+	var exact, near []*media.Candidate
+	title := media.NormalizeTitle(item.Title)
+	for _, result := range results {
+		found, err := decode(result, media.Movie)
+		if err != nil {
+			return nil, err
+		}
+		original, _ := found.Raw["originalTitle"].(string)
+		if found.Tmdb == 0 || (media.NormalizeTitle(found.Title) != title && media.NormalizeTitle(original) != title) {
+			continue
+		}
+		switch found.Year - item.Year {
+		case 0:
+			exact = append(exact, found)
+		case -1, 1:
+			near = append(near, found)
+		default:
+			if item.Year == 0 {
+				exact = append(exact, found)
+			}
+		}
+	}
+	// Without a year, several movies with the same title are only a guess.
+	if matches := slices.Concat(exact, near); len(matches) == 1 || (len(matches) > 1 && item.Year != 0) {
+		return matches[0], nil
+	}
+	return nil, media.ErrNotFound
 }
 
 // Add adds a movie found by Lookup.
