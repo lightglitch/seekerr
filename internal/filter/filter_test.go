@@ -1,33 +1,254 @@
 package filter
 
 import (
+	"os"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
 
-func TestScores(t *testing.T) {
-	two, trakt, letterboxd := 2, 70, 3.5
-	f, err := New(Config{MinScores: &two, MinTrakt: &trakt, MinLetterboxd: &letterboxd, Exclude: []string{"Ratings.Letterboxd > 4.9"}})
+func ptr[T any](v T) *T { return &v }
+
+func reject(t *testing.T, cfg Config, item media.Item) string {
+	t.Helper()
+	f, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, test := range []struct {
-		ratings media.Ratings
-		want    string
+	return f.Reject(item)
+}
+
+// fieldNames lists the fields of a struct, with the ones inside embedded and nested structs.
+func fieldNames(t reflect.Type, prefix string) []string {
+	var names []string
+	for i := range t.NumField() {
+		field := t.Field(i)
+		switch {
+		case field.Anonymous:
+			names = append(names, fieldNames(field.Type, prefix)...)
+		case field.Type.Kind() == reflect.Struct:
+			names = append(names, fieldNames(field.Type, field.Name+".")...)
+		default:
+			names = append(names, prefix+field.Name)
+		}
+	}
+	return names
+}
+
+func TestSettings(t *testing.T) {
+	type ratings = media.Ratings
+	tests := []struct {
+		setting   string
+		cfg       Config
+		good, bad media.Item
+		reason    string
 	}{
-		{media.Ratings{}, "0 sites have a score"},
-		{media.Ratings{Imdb: 8}, "1 sites have a score"},
-		{media.Ratings{Imdb: 8, Metacritic: 80}, ""}, // no Trakt or Letterboxd score is fine
-		{media.Ratings{Trakt: 70, Letterboxd: 3.5}, ""},
-		{media.Ratings{Imdb: 8, Trakt: 69}, "Trakt 69 is below 70"},
-		{media.Ratings{Imdb: 8, Letterboxd: 3.4}, "Letterboxd 3.4 is below 3.5"},
-		{media.Ratings{Imdb: 8, Letterboxd: 5}, "rule:"},
+		{"MinImdb", Config{MinImdb: ptr(7.0)}, media.Item{Ratings: ratings{Imdb: 7}}, media.Item{Ratings: ratings{Imdb: 6.9}}, "IMDb rating 6.9 is below 7.0"},
+		{"MinImdb", Config{MinImdb: ptr(7.0)}, media.Item{Ratings: ratings{Imdb: 9}}, media.Item{}, "IMDb rating 0.0"},
+		{"MinVotes", Config{MinVotes: ptr(1000)}, media.Item{ImdbVotes: 1000}, media.Item{ImdbVotes: 999}, "IMDb votes 999 is below 1000"},
+		{"MinMetacritic", Config{MinMetacritic: ptr(60)}, media.Item{Ratings: ratings{Metacritic: 60}}, media.Item{Ratings: ratings{Metacritic: 59}}, "Metacritic 59 is below 60"},
+		{"MinRottenTomatoes", Config{MinRottenTomatoes: ptr(70)}, media.Item{Ratings: ratings{RottenTomatoes: 70}}, media.Item{Ratings: ratings{RottenTomatoes: 69}}, "Rotten Tomatoes 69 is below 70"},
+		{"MinTrakt", Config{MinTrakt: ptr(70)}, media.Item{Ratings: ratings{Trakt: 70}}, media.Item{Ratings: ratings{Trakt: 69}}, "Trakt 69 is below 70"},
+		{"MinLetterboxd", Config{MinLetterboxd: ptr(3.5)}, media.Item{Ratings: ratings{Letterboxd: 3.5}}, media.Item{Ratings: ratings{Letterboxd: 3.4}}, "Letterboxd 3.4 is below 3.5"},
+		{"MinScores", Config{MinScores: ptr(2)}, media.Item{Ratings: ratings{Imdb: 8, Trakt: 80}}, media.Item{Ratings: ratings{Imdb: 8}}, "1 sites have a score, less than 2"},
+		{"MinRuntime", Config{MinRuntime: ptr(60)}, media.Item{Runtime: 60}, media.Item{Runtime: 59}, "runtime 59 is below 60"},
+		{"MinYear", Config{MinYear: ptr(2000)}, media.Item{Year: 2000}, media.Item{Year: 1999}, "year 1999 is below 2000"},
+		{"MinUserRating", Config{MinUserRating: ptr(4.0)}, media.Item{UserRating: 4}, media.Item{UserRating: 3.5}, "user rating 3.5 is below 4.0"},
+		{"Genres", Config{Genres: []string{"drama", "Comedy"}}, media.Item{Genre: []string{"Crime", "Drama"}}, media.Item{Genre: []string{"Horror"}}, "none of the wanted genres"},
+		{"ExcludeGenres", Config{ExcludeGenres: []string{"horror"}}, media.Item{Genre: []string{"Drama"}}, media.Item{Genre: []string{"Drama", "Horror"}}, "excluded genre Horror"},
+		{"Exclude", Config{Exclude: []string{"Year < 2000", "Runtime > 200"}}, media.Item{Year: 2001}, media.Item{Year: 2001, Runtime: 201}, "rule: Runtime > 200"},
+	}
+	tested := map[string]bool{"Limit": true, "Revision": true} // these have their own tests
+	for _, test := range tests {
+		tested[test.setting] = true
+		if reflect.ValueOf(test.cfg).FieldByName(test.setting).IsNil() {
+			t.Errorf("the test of %s does not set it", test.setting)
+		}
+		if got := reject(t, test.cfg, test.good); got != "" {
+			t.Errorf("%s rejected a good item: %s", test.setting, got)
+		}
+		if got := reject(t, test.cfg, test.bad); !strings.Contains(got, test.reason) {
+			t.Errorf("%s: got %q, want %q", test.setting, got, test.reason)
+		}
+	}
+	for _, name := range fieldNames(reflect.TypeFor[Config](), "") {
+		if !tested[name] {
+			t.Errorf("the setting %s has no test", name)
+		}
+	}
+}
+
+func TestUnknownScoresAreNotTooLow(t *testing.T) {
+	cfg := Config{MinMetacritic: ptr(60), MinRottenTomatoes: ptr(60), MinTrakt: ptr(60), MinLetterboxd: ptr(3.0)}
+	if got := reject(t, cfg, media.Item{}); got != "" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestRuleFields(t *testing.T) {
+	item := media.Item{
+		Type: media.Series, Title: "The Wire", Year: 2002, Imdb: "tt0306414", Tmdb: 1438, Tvdb: 79126,
+		ImdbVotes: 400000, Genre: []string{"Crime", "Drama"}, Language: []string{"English"}, Runtime: 59,
+		Ratings:      media.Ratings{Imdb: 9.3, RottenTomatoes: 95, Metacritic: 91, Trakt: 93, Letterboxd: 4.5},
+		CountRatings: 3, UserRating: 5, Seasons: 5, Status: "ended", Network: "HBO",
+	}
+	// Each rule is true for this item.
+	rules := map[string]string{
+		"Type":                   `Type == "series"`,
+		"Title":                  `Title contains "Wire"`,
+		"Year":                   `Year < Now().Year()`,
+		"Imdb":                   `Imdb == "tt0306414"`,
+		"Tmdb":                   `Tmdb == 1438`,
+		"Tvdb":                   `Tvdb in [1, 79126]`,
+		"ImdbVotes":              `ImdbVotes > 1000`,
+		"Genre":                  `"Crime" in Genre && !("Horror" in Genre)`,
+		"Language":               `"English" in Language`,
+		"Runtime":                `Runtime < 60`,
+		"Ratings.Imdb":           `Ratings.Imdb > 9.2 && Ratings.Imdb < 9.4`,
+		"Ratings.RottenTomatoes": `Ratings.RottenTomatoes == 95`,
+		"Ratings.Metacritic":     `Ratings.Metacritic == 91`,
+		"Ratings.Trakt":          `Ratings.Trakt == 93`,
+		"Ratings.Letterboxd":     `Ratings.Letterboxd >= 4.5`,
+		"CountRatings":           `CountRatings == 3`,
+		"UserRating":             `UserRating == 5`,
+		"Seasons":                `Seasons > 4`,
+		"Status":                 `Status == "ended"`,
+		"Network":                `Network == "HBO"`,
+		"Now":                    `Now().Year() >= 2026`,
+		"Ratings.Sites()":        `Ratings.Sites() == 5`,
+	}
+	for name, source := range rules {
+		if !strings.Contains(source, name) {
+			t.Errorf("the rule of %s does not use it: %s", name, source)
+		}
+		if got := reject(t, Config{Exclude: []string{source}}, item); got != "rule: "+source {
+			t.Errorf("%s: got %q", source, got)
+		}
+		if got := reject(t, Config{Exclude: []string{"!(" + source + ")"}}, item); got != "" {
+			t.Errorf("the opposite of %s: got %q", source, got)
+		}
+	}
+	for _, name := range fieldNames(reflect.TypeFor[Env](), "") {
+		if rules[name] == "" {
+			t.Errorf("the rule field %s has no test", name)
+		}
+	}
+}
+
+func TestSites(t *testing.T) {
+	for want, ratings := range []media.Ratings{
+		{},
+		{Imdb: 1},
+		{Imdb: 1, RottenTomatoes: 1},
+		{Imdb: 1, RottenTomatoes: 1, Metacritic: 1},
+		{Imdb: 1, RottenTomatoes: 1, Metacritic: 1, Trakt: 1},
+		{Imdb: 1, RottenTomatoes: 1, Metacritic: 1, Trakt: 1, Letterboxd: 1},
 	} {
-		got := f.Reject(media.Item{Type: media.Movie, Ratings: test.ratings})
-		if (test.want == "") != (got == "") || !strings.Contains(got, test.want) {
-			t.Errorf("%+v: got %q, want %q", test.ratings, got, test.want)
+		if got := ratings.Sites(); got != want {
+			t.Errorf("%+v: got %d, want %d", ratings, got, want)
+		}
+	}
+}
+
+func TestCombinedRule(t *testing.T) {
+	// Few votes are fine when Letterboxd and Trakt both like it.
+	cfg := Config{Exclude: []string{"ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)"}}
+	for _, test := range []struct {
+		votes, trakt int
+		letterboxd   float64
+		rejected     bool
+	}{
+		{5000, 0, 0, false},
+		{100, 65, 3.8, false},
+		{100, 64, 3.8, true},
+		{100, 65, 3.7, true},
+		{100, 0, 0, true},
+	} {
+		item := media.Item{ImdbVotes: test.votes, Ratings: media.Ratings{Trakt: test.trakt, Letterboxd: test.letterboxd}}
+		if got := reject(t, cfg, item); (got != "") != test.rejected {
+			t.Errorf("%+v: got %q", test, got)
+		}
+	}
+}
+
+func TestInvalidRules(t *testing.T) {
+	for _, source := range []string{"Yeer > 1", "Ratings.Unknown > 1", `Year > "x"`, "Year", "Year >", ""} {
+		if _, err := New(Config{Exclude: []string{source}}); err == nil {
+			t.Errorf("exclude accepted %q", source)
+		}
+		if _, err := New(Config{Revision: []string{source}}); err == nil {
+			t.Errorf("revision accepted %q", source)
+		}
+	}
+	// This one only fails with an item that has no genres.
+	if got := reject(t, Config{Exclude: []string{`Genre[0] == "Horror"`}}, media.Item{}); !strings.Contains(got, "rule failed") {
+		t.Errorf("a rule that fails must reject, got %q", got)
+	}
+}
+
+func TestRevision(t *testing.T) {
+	f, err := New(Config{Revision: []string{"Ratings.Trakt < 60", "Ratings.Letterboxd < 3"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.ForRevision(media.Item{Ratings: media.Ratings{Trakt: 60, Letterboxd: 3}}) {
+		t.Error("no rule is true, so the item is for revision")
+	}
+	if f.ForRevision(media.Item{Ratings: media.Ratings{Trakt: 60, Letterboxd: 2.9}}) {
+		t.Error("a rule is true, so the item is not for revision")
+	}
+	if none, _ := New(Config{}); none.ForRevision(media.Item{}) {
+		t.Error("without rules nothing is for revision")
+	}
+}
+
+func TestLimit(t *testing.T) {
+	for _, test := range []struct {
+		limit *int
+		want  int
+	}{{nil, 100}, {ptr(5), 5}, {ptr(0), 1000}} {
+		if f, _ := New(Config{Limit: test.limit}); f.Limit() != test.want {
+			t.Errorf("got %d, want %d", f.Limit(), test.want)
+		}
+	}
+}
+
+func TestMerge(t *testing.T) {
+	base := Config{MinTrakt: ptr(70), MinScores: ptr(3), Exclude: []string{"Year < 2000"}}
+	merged := Merge(base, Config{MinTrakt: ptr(0), Exclude: []string{}})
+	if *merged.MinTrakt != 0 || *merged.MinScores != 3 || len(merged.Exclude) != 0 {
+		t.Errorf("got %+v", merged)
+	}
+	if *base.MinTrakt != 70 || len(base.Exclude) != 1 {
+		t.Errorf("the base changed: %+v", base)
+	}
+}
+
+func TestReadme(t *testing.T) {
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := regexp.MustCompile(`(?m)^ +- '(.+)'\r?$`).FindAllStringSubmatch(string(readme), -1)
+	if len(rules) < 3 {
+		t.Fatalf("found only %d rules", len(rules))
+	}
+	for _, rule := range rules {
+		if _, err := New(Config{Exclude: []string{rule[1]}}); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, name := range append(fieldNames(reflect.TypeFor[media.Item](), ""), "Ratings.Sites()") {
+		if !strings.Contains(string(readme), "`"+name+"`") {
+			t.Errorf("the rule field %s is not in the README", name)
+		}
+	}
+	for _, name := range fieldNames(reflect.TypeFor[Config](), "") {
+		if name = strings.ToLower(name[:1]) + name[1:]; !strings.Contains(string(readme), "`"+name+"`") {
+			t.Errorf("the setting %s is not in the README", name)
 		}
 	}
 }

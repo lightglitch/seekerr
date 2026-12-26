@@ -16,6 +16,7 @@ import (
 
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
 )
 
@@ -70,8 +71,10 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		if !ok {
 			rating = "8.0"
 		}
-		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":"100 min","Genre":"Drama, Crime","imdbVotes":"12,345",
-			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"}]}`, id, rating)
+		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":"100 min","Genre":"Drama, Crime","Language":"English, French","imdbVotes":"12,345",
+			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, rating)
+	case "mdblist/imdb/movie/tt65", "mdblist/imdb/show/" + imdbID("Some Show"):
+		reply(`{"ratings":[{"source":"imdb","value":1,"score":10},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82}]}`)
 	case "slack":
 		body, _ := io.ReadAll(r.Body)
 		w.messages = append(w.messages, string(body))
@@ -295,6 +298,65 @@ func TestSeries(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(w.messages, ""), "Added new series") {
 		t.Errorf("no message about the series: %v", w.messages)
+	}
+}
+
+// TestRulesSeeTheDataOfEveryService runs each rule on what the services answer, not on made up items.
+func TestRulesSeeTheDataOfEveryService(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+	const movie, series = "Movie.A.2020.1080p.BluRay.x264-GRP", "Some.Show.S01E01.720p.WEB"
+	for _, test := range []struct{ service, release, rule string }{
+		{"feed", movie, `Type == "movie" && Title == "Movie A" && Year == 2020`},
+		{"Radarr", movie, `Imdb == "tt65" && Tmdb == 65`},
+		{"OMDb", movie, `Ratings.Imdb == 8.0`},
+		{"OMDb", movie, `Ratings.Metacritic == 80`},
+		{"OMDb", movie, `Ratings.RottenTomatoes == 90`},
+		{"OMDb", movie, `CountRatings == 3 && ImdbVotes == 12345 && Runtime == 100`},
+		{"OMDb", movie, `Genre == ["Drama", "Crime"] && Language == ["English", "French"]`},
+		{"MDBList", movie, `Ratings.Trakt == 79`},
+		{"MDBList", movie, `Ratings.Letterboxd == 4.1`},
+		{"all", movie, `Ratings.Sites() == 5`},
+		{"feed", series, `Type == "series" && Title == "Some Show"`},
+		{"Sonarr", series, `Tvdb == 77 && Seasons == 1 && Status == "ended" && Network == "HBO"`},
+		{"OMDb", series, `Ratings.Imdb == 8.0 && ImdbVotes == 12345`},
+		{"MDBList", series, `Ratings.Trakt == 79 && Ratings.Letterboxd == 4.1`},
+	} {
+		for rule, want := range map[string]string{test.rule: "feed:rejected", "!(" + test.rule + ")": "feed:would add"} {
+			w := newWorld(t)
+			w.feed = []string{test.release}
+			app := w.app(t, `
+  lists:
+    feed: { type: rss, media: both, url: "URL/feed", filter: { exclude: ['`+rule+`'] } }
+`)
+			app.Ratings[1].(*mdblist.Client).URL = w.URL + "/mdblist/"
+			results, err := app.Run(t.Context(), importer.Options{DryRun: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := outcomes(results); got != want {
+				t.Errorf("%s, rule %s: got %q, want %q (%+v)", test.service, rule, got, want, results)
+			}
+		}
+	}
+}
+
+func TestMDBListFailureIsNotAnAddition(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+	for status, want := range map[int]string{
+		http.StatusBadGateway:      "feed:failed",
+		http.StatusTooManyRequests: "", // the daily limit stops the import
+		http.StatusNotFound:        "feed:added",
+	} {
+		w := newWorld(t)
+		w.feed = []string{"Movie A"}
+		w.broken["GET mdblist/imdb/movie/tt65"] = status
+		app := w.app(t, feedList)
+		app.Ratings[1].(*mdblist.Client).URL = w.URL + "/mdblist/"
+		results, err := app.Run(t.Context(), importer.Options{})
+		expect(t, results, want)
+		if (err != nil) != (want == "") {
+			t.Errorf("status %d: got error %v", status, err)
+		}
 	}
 }
 

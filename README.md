@@ -115,12 +115,15 @@ importer:
 exclude:
   - 'Year > Now().Year()'
   - '"Horror" in Genre && Ratings.Imdb < 8'
+  - 'Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0'
+  - 'ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)'
   - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
 Rules can use `Type`, `Title`, `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
 `Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
-`Status` and `Network`. A rating that does not exist is 0.
+`Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
+not exist is 0.
 
 With `revision: true`, Seekerr also notifies you about rejected items for which every `revision` rule is false, so you
 can decide yourself.

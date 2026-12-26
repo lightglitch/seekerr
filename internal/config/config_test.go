@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -53,7 +54,9 @@ services:
   omdb: { apiKey: key }
 importer:
   lists:
-    one: { type: rss, url: "http://feed" }
+    one:
+      type: rss
+      url: "http://feed"
 `
 
 func TestEnvironmentWins(t *testing.T) {
@@ -106,5 +109,26 @@ func TestRatingsWithoutMDBList(t *testing.T) {
 	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
 	if c, err = load(t, text); err != nil || len(c.Warnings) != 0 || *c.Importer.Filter.MinScores != 2 {
 		t.Errorf("got %v, %v", c.Warnings, err)
+	}
+}
+
+func TestEveryFilterSettingCanBeInTheFile(t *testing.T) {
+	const settings = `{ limit: 5, minImdb: 7.5, minVotes: 10, minMetacritic: 1, minRottenTomatoes: 2, minTrakt: 3, minLetterboxd: 3.5,
+      minScores: 4, minRuntime: 5, minYear: 6, minUserRating: 4.5, genres: [A], excludeGenres: [B], exclude: ["Year < 1"], revision: ["Year < 2"] }`
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+	c, err := load(t, minimal+"      filter: "+settings+"\n  filter: "+settings+"\n  seriesFilter: "+settings+"\n")
+	if err != nil || len(c.Warnings) != 0 {
+		t.Fatal(err, c.Warnings)
+	}
+	for name, f := range map[string]filter.Config{"filter": c.Importer.Filter, "seriesFilter": *c.Importer.SeriesFilter, "list": c.Importer.Lists["one"].Filter} {
+		v := reflect.ValueOf(f)
+		for i := range v.NumField() {
+			if v.Field(i).IsNil() {
+				t.Errorf("%s: %s was not read", name, v.Type().Field(i).Name)
+			}
+		}
+		if *f.MinImdb != 7.5 || *f.MinLetterboxd != 3.5 || *f.MinTrakt != 3 || f.Exclude[0] != "Year < 1" {
+			t.Errorf("%s: wrong values", name)
+		}
 	}
 }
