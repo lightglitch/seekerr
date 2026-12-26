@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+Version 2. Configuration files of version 1 still work, see [how to upgrade](docs/migrating-to-v2.md).
+
+### Added
+
+- Series, through Sonarr 4. Lists have a new `media` setting: `movie`, `series` or `both`.
+- List types `mdblist`, `tmdb` and `letterboxd`, and Trakt shows and watchlists.
+- Commands `init`, to create a configuration, and `check`, to test it.
+- `import --dry-run`, which shows what would be added and why the rest is rejected.
+- Simple filters such as `minImdb`, `minVotes`, `genres` and `excludeGenres`, and a separate `seriesFilter`.
+- Events `ADDED_SERIES` and `REVISION_SERIES`.
+- Warnings about unknown settings, to find typing mistakes.
+- Tests, and checks for every pull request.
+
+### Changed
+
+- Release names are read by a built-in Go adaptation of [GuessIt](https://github.com/guessit-io/guessit), under the
+  LGPL v3 or later. The Docker image no longer has Python.
+- `services.resty` is now `services.http`, with 2 retries by default.
+- A list without a `limit` reads 100 items instead of 1000.
+- The default of `monitored` is now `true`, and of `minimumAvailability` is `released`.
+- OMDb answers are kept in memory for a day, to stay under the limit of free keys.
+- An item rejected by one list can still be added by another one with other filters.
+- `import` ends with an error code when a list or service fails.
+- The Go module is now `github.com/lightglitch/seekerr/v2`. All dependencies were updated.
+
+### Removed
+
+- Reading IMDb web pages, which IMDb blocks. Use a CSV export or a copy of the list on MDBList.
+- The `services.guessIt` and `guessIt` settings, which are ignored.
+
+### Fixed
+
+- Only the first item of an RSS feed was processed, or none when Radarr had a movie without an IMDb ID.
+- A mistake in a filter rule disabled it and the rules after it, so unwanted movies were added.
+- The filter of one list could change the filter of other lists.
+- Movies that Radarr refused could be reported as added.
+- Crashes when Radarr had an error, or when the configuration was missing.
+- A wrong Radarr API key or quality profile was accepted.
+- Movies were judged without ratings when OMDb had an error.
+- Environment variables were ignored for the settings of services.
+- `logger.timeFormat` was ignored.
+
+### Security
+
+- API keys and webhooks no longer appear in the log when a call fails.
+- OMDb is called over HTTPS.

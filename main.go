@@ -21,8 +21,8 @@ THE SOFTWARE.
 */
 package main
 
-import "github.com/lightglitch/seekerr/cmd"
+import "github.com/lightglitch/seekerr/v2/internal/cli"
 
 func main() {
-	cmd.Execute()
+	cli.Execute()
 }

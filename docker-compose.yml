@@ -1,0 +1,15 @@
+# 1. docker compose run --rm seekerr init
+# 2. docker compose run --rm seekerr check
+# 3. docker compose run --rm seekerr import --dry-run
+# 4. docker compose up -d
+services:
+  seekerr:
+    image: lightglitch/seekerr:stable
+    container_name: seekerr
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Lisbon
+      # Keys can be here instead of in the file:
+      # SEEKERR_SERVICES_RADARR_APIKEY: ""
+    volumes:
+      - ./config:/config

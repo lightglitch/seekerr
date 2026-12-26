@@ -1,0 +1,115 @@
+// Package media holds the movie and series types shared by the whole application.
+package media
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"unicode"
+)
+
+// Type tells movies and series apart. It is an alias so that filter rules can compare it to text.
+type Type = string
+
+const (
+	Movie  Type = "movie"
+	Series Type = "series"
+)
+
+// ErrNotFound means that a service does not know an item.
+var ErrNotFound = errors.New("not found")
+
+// Ratings has the scores used by filter rules. Zero means unknown.
+type Ratings struct {
+	RottenTomatoes int
+	Imdb           float64
+	Metacritic     int
+}
+
+// Item is a movie or series found in a list.
+//
+// Filter rules use these field names, so renaming one breaks the configuration of users.
+type Item struct {
+	Type         Type
+	Title        string
+	Year         int
+	Imdb         string
+	Tmdb         int
+	Tvdb         int
+	ImdbVotes    int
+	Genre        []string
+	Language     []string
+	Runtime      int
+	Ratings      Ratings
+	CountRatings int
+	// UserRating is the rating given by the owner of a Letterboxd diary, from 0.5 to 5.
+	UserRating float64
+	// Only for series.
+	Seasons int
+	Status  string
+	Network string
+}
+
+func (i Item) String() string {
+	if i.Year == 0 {
+		return i.Title
+	}
+	return fmt.Sprintf("%s (%d)", i.Title, i.Year)
+}
+
+// Candidate is what Radarr or Sonarr knows about an item, ready to be added.
+type Candidate struct {
+	Item
+	Overview string
+	Poster   string
+	// Raw is the complete answer, which is sent back to add the item.
+	Raw map[string]any
+}
+
+// Index finds items by any ID, or by title and year. Use one per media type, because TMDB numbers
+// movies and series separately.
+type Index map[string]bool
+
+func keys(i Item) (keys []string) {
+	if i.Imdb != "" {
+		keys = append(keys, "imdb:"+i.Imdb)
+	}
+	if i.Tmdb != 0 {
+		keys = append(keys, fmt.Sprint("tmdb:", i.Tmdb))
+	}
+	if i.Tvdb != 0 {
+		keys = append(keys, fmt.Sprint("tvdb:", i.Tvdb))
+	}
+	// Two movies can share a title and year, so only trust those when there is no ID.
+	if len(keys) == 0 && i.Title != "" {
+		keys = append(keys, fmt.Sprint("title:", NormalizeTitle(i.Title), ":", i.Year))
+	}
+	return keys
+}
+
+// Add stores an item.
+func (x Index) Add(i Item) {
+	for _, key := range keys(i) {
+		x[key] = true
+	}
+}
+
+// Has reports whether an item with one of the same keys was added.
+func (x Index) Has(i Item) bool {
+	for _, key := range keys(i) {
+		if x[key] {
+			return true
+		}
+	}
+	return false
+}
+
+// NormalizeTitle ignores case, punctuation and spaces, to compare titles.
+func NormalizeTitle(title string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, strings.ReplaceAll(title, "&", "and"))
+}

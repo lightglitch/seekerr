@@ -1,0 +1,98 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/lightglitch/seekerr/v2/internal/filter"
+	"github.com/lightglitch/seekerr/v2/internal/media"
+)
+
+func load(t *testing.T, text string) (*Config, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "seekerr.yaml")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return Load(path)
+}
+
+func TestVersion1FileStillWorks(t *testing.T) {
+	c, err := Load("testdata/v1.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Services.HTTP.Timeout != 20*time.Second || c.Services.HTTP.Retry != 0 || c.Services.Radarr.Quality != "Bluray" {
+		t.Errorf("settings were lost: %+v", c.Services)
+	}
+	if warnings := strings.Join(c.Warnings, "\n"); strings.Count(warnings, "no longer needed") != 2 || strings.Contains(warnings, "not a known") {
+		t.Errorf("unexpected warnings:\n%s", warnings)
+	}
+	list := c.Importer.Lists["rarbg"]
+	f, err := filter.New(c.Importer.FilterFor(list, media.Movie))
+	if err != nil {
+		t.Fatal(err)
+	}
+	good := media.Item{Type: media.Movie, Year: 2020, Runtime: 100, ImdbVotes: 5000, CountRatings: 3, Ratings: media.Ratings{Imdb: 7.5, Metacritic: 80}}
+	if reason := f.Reject(good); reason != "" {
+		t.Errorf("rejected a good movie: %s", reason)
+	}
+	soSo := good
+	soSo.Ratings.Imdb = 6.8
+	if f.Reject(soSo) == "" || !f.ForRevision(soSo) {
+		t.Error("a movie between both limits must be for revision")
+	}
+}
+
+const minimal = `
+services:
+  radarr: { url: "http://radarr", apiKey: file }
+  omdb: { apiKey: key }
+importer:
+  lists:
+    one: { type: rss, url: "http://feed" }
+`
+
+func TestEnvironmentWins(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_RADARR_APIKEY", "environment")
+	t.Setenv("SEEKERR_NOTIFICATIONS_SLACK_WEBHOOK", "http://slack")
+	c, err := load(t, minimal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Services.Radarr.APIKey != "environment" || c.Notifications["slack"].Webhook != "http://slack" {
+		t.Errorf("environment variables were ignored: %+v", c)
+	}
+}
+
+func TestPartialHTTPSettingsKeepDefaults(t *testing.T) {
+	c, err := load(t, strings.Replace(minimal, "services:", "services:\n  resty: { retry: 5 }", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Services.HTTP.Retry != 5 || c.Services.HTTP.Timeout != 20*time.Second {
+		t.Errorf("unexpected HTTP settings: %+v", c.Services.HTTP)
+	}
+}
+
+func TestProblemsAreReportedTogether(t *testing.T) {
+	_, err := load(t, "cron: often\nservices:\n  sonarr: { url: x, monitor: some }\n")
+	if err == nil {
+		t.Fatal("no error")
+	}
+	for _, want := range []string{"cron", "both url and apiKey", "omdb.apiKey", "sonarr.monitor", "at least one list"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("%q is missing from:\n%v", want, err)
+		}
+	}
+}
+
+func TestTypoIsReported(t *testing.T) {
+	c, err := load(t, minimal+"  revison: true\n")
+	if err != nil || len(c.Warnings) != 1 || !strings.Contains(c.Warnings[0], "importer.revison") {
+		t.Errorf("got %v, %v", c.Warnings, err)
+	}
+}

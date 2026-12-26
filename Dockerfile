@@ -1,41 +1,24 @@
-# GitHub:       https://github.com/lightglitch/seekerr
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS build
 
-FROM golang:1.18-alpine3.16 AS build
+ARG TARGETOS TARGETARCH TARGETVARIANT
+ARG VERSION=dev
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
+    go build -trimpath -ldflags "-s -w -X github.com/lightglitch/seekerr/v2/internal/cli.version=$VERSION" -o /seekerr .
 
-ARG CGO=1
-ENV CGO_ENABLED=${CGO}
-ENV GOOS=linux
-ENV GO111MODULE=on
+FROM alpine:3.25.1
 
-WORKDIR /go/src/github.com/lightglitch/seekerr
-
-COPY . /go/src/github.com/lightglitch/seekerr/
-
-RUN apk update
-
-RUN go build -o seekerr main.go
-
-# ---
-
-FROM  python:3.9-alpine3.16
-
-RUN pip install guessit
-
-ENV \
-  SEEKERR_CONFIG_PATH=/config/ \
-  SEEKERR_LOGGER_FILE="/config/log/seekerr.%Y%m%d.log"
-
-COPY --from=build /go/src/github.com/lightglitch/seekerr/seekerr /usr/bin/seekerr
-
-# ca-certificates are required to fetch outside resources
-RUN apk update && \
-    apk add --no-cache ca-certificates
-
-RUN mkdir /config
-COPY --from=build /go/src/github.com/lightglitch/seekerr/config/seekerr.sample.yaml /config/seekerr.sample.yaml
-
-# Config volume
+# tzdata makes the TZ variable work for the schedule.
+RUN apk add --no-cache ca-certificates tzdata
+ENV SEEKERR_CONFIG_PATH=/config/ \
+    SEEKERR_LOGGER_FILE=/config/log/seekerr.%Y%m%d.log
+COPY --from=build /seekerr /usr/bin/seekerr
+COPY LICENSE /usr/share/licenses/seekerr/LICENSE
+COPY guessit/LICENSE guessit/COPYING guessit/README.md /usr/share/licenses/seekerr/guessit/
+COPY config/seekerr.sample.yaml /config/seekerr.sample.yaml
 VOLUME /config
-
 ENTRYPOINT ["seekerr"]
 CMD ["cron"]

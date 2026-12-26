@@ -1,101 +1,127 @@
-logger:
-  level: info # panic,fatal,error,warn,info,debug,trace
-  timeFormat: "" # golang time format
-  color: true # active color on console
-  human: true # store log as human readable
-  file: "var/log/seekerr.%Y%m%d.log" # %Y%m%d is used for rotation. leave empty to disable file log
+# Every setting of Seekerr, with its default value unless noted. "seekerr init" creates a shorter file.
+#
+# Settings outside of filters and lists can also come from environment variables, which win over this
+# file: services.radarr.apiKey is SEEKERR_SERVICES_RADARR_APIKEY.
 
-#  A cron expression represents a set of times, using 5 space-separated fields.
-#  Field name   | Mandatory? | Allowed values  | Allowed special characters
-#  ----------   | ---------- | --------------  | --------------------------
-#  Minutes      | Yes        | 0-59            | * / , -
-#  Hours        | Yes        | 0-23            | * / , -
-#  Day of month | Yes        | 1-31            | * / , - ?
-#  Month        | Yes        | 1-12 or JAN-DEC | * / , -
-#  Day of week  | Yes        | 0-6 or SUN-SAT  | * / , - ?
-
+# When "seekerr cron" imports: minute, hour, day of the month, month and day of the week.
 cron: "0 */2 * * *"
 
+logger:
+  level: info # panic, fatal, error, warn, info, debug, trace
+  timeFormat: "" # Go time format
+  color: true
+  human: true # plain text in the log file, instead of JSON
+  file: "" # such as "var/log/seekerr.%Y%m%d.log", for a file per day
+
 services:
-  resty:
-    debug: false
-    timeout: 20s #golang duration
-    retry: 0 # zero for no retries
+  http:
+    timeout: 20s
+    retry: 2 # times to repeat a call after a temporary failure
     retryWaitTime: 1s
     retryMaxWaitTime: 10s
 
-  trakt:
-    apiKey: ""
-
-  omdb:
-    apiKey: ""
-
-  guessIt:
-    type: "command" # command or webservice
-    path: "guessit"
-    # url: "http://192.168.1.100:5000/"
-
+  # Movies. Radarr, Sonarr or both are needed.
   radarr:
-    url: "http://192.168.1.100:7878/"
-    apiKey: ""
-    rootFolder: "/movies/"
-    quality: "Bluray"
-    minimumAvailability: "inCinemas"
-    monitored: true
-    searchForMovie: false
+    url: "http://192.168.1.100:7878" # with the URL Base, if you use one
+    apiKey: "your-key" # Settings > General
+    quality: "HD-1080p" # name of a quality profile
+    rootFolder: "/movies" # not needed when Radarr has only one
+    minimumAvailability: released # announced, inCinemas, released
+    monitored: true # let Radarr download new releases of it
+    searchForMovie: false # search right away when a movie is added
 
+  # Series. Needs Sonarr 4.
+  sonarr:
+    url: "http://192.168.1.100:8989"
+    apiKey: "your-key"
+    quality: "HD-1080p"
+    rootFolder: "/tv"
+    seriesType: standard # standard, daily, anime
+    monitor: firstSeason # all, future, missing, existing, firstSeason, lastSeason, pilot, recent, none
+    seasonFolder: true
+    searchForMissing: false # search right away when a series is added
+
+  # Ratings. Needed. Free key: https://www.omdbapi.com/apikey.aspx
+  omdb:
+    apiKey: "your-key"
+
+  # Only for lists of type tmdb. Free key: https://www.themoviedb.org/settings/api
+  tmdb:
+    apiKey: "your-key"
+
+  # Only for lists of type trakt. The client ID of an application: https://trakt.tv/oauth/applications
+  trakt:
+    apiKey: "your-key"
+
+# Events: START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, REVISION_MOVIE, ADDED_SERIES,
+# REVISION_SERIES. Without events, all are sent. Without a webhook, nothing is.
 notifications:
   gotify:
-    webhook: "http://192.168.1.100:8070/message?token=XXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
-
+    webhook: "" # http://192.168.1.100:8070/message?token=XXXX
+    events: [ADDED_MOVIE, ADDED_SERIES, FINISH_ALL_FEEDS]
   slack:
-    webhook: "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
+    webhook: "" # https://hooks.slack.com/services/...
+    events: [ADDED_MOVIE, ADDED_SERIES, FINISH_ALL_FEEDS]
 
 importer:
-  revision: false
+  revision: false # notify about rejected items that match the "revision" rules
+
+  # What movies need to be added. There are no filters by default.
   filter:
-    limit: 100 # limit the movies to process on each list
-    exclude:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 7'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 70'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 75'
+    limit: 100 # items to read from each list, 0 for 1000
+    minImdb: 7
+    minVotes: 1000 # on IMDb
+    minMetacritic: 70 # only when there is a score
+    minRottenTomatoes: 75 # only when there is a score
+    minRuntime: 20 # minutes
+    # minYear: 2000
+    # genres: [Drama, Comedy] # at least one of these
+    # excludeGenres: [Horror]
+    exclude: # advanced rules, an item is rejected when one is true
+      - "Year > Now().Year()"
     revision:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 6.5'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 60'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 65'
+      - "ImdbVotes < 1000"
+      - "Ratings.Imdb < 6.5"
+
+  # The same for series. Without this section: minImdb 7 and minVotes 1000.
+  seriesFilter:
+    minImdb: 7.5
+    minVotes: 5000
+    exclude:
+      - 'Status == "ended" && Seasons > 10'
 
   lists:
-    # name_of_list:
-    #   # The type of the feed, support 3 types
-    #   type: rss | trakt | imdb
-    #   # special urls for trakt type trakt://movies/trending, trakt://movies/popular, trakt://movies/anticipated, trakt://movies/boxoffice
-    #   url: ""
-    #   guessIt: true # only for rss and if it's necessary to parse the title to get the correct movie name or year
+    popularMovies:
+      type: mdblist
+      url: "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"
+
+    popularSeries:
+      type: mdblist
+      media: series # movie (default), series or both
+      url: "https://mdblist.com/lists/garycrawfordgc/latest-tv-shows"
+
+    trending:
+      type: tmdb
+      media: both
+      url: "tmdb://trending"
+
+    anticipated:
+      type: trakt
+      url: "trakt://anticipated"
+      filter: # replaces single values of the filter above
+        limit: 20
+
+    friend:
+      type: letterboxd
+      url: "https://letterboxd.com/dave/"
+      filter:
+        minUserRating: 4
+
+    # watchlist:
+    #   type: imdb
+    #   url: "watchlist.csv" # exported from IMDb, next to this file
     #
-    #   # you can override the global filters for a specific feed
-    #   filter:
-    #
-    rarbg:
-      type: "rss" # rss | trakt | imdb
-      url: "https://rarbgprx.org/rssdd_magnet.php?category=44"
-      guessIt: true
-
-    imdb:
-      type: "imdb" # rss | trakt | imdb
-      url: "https://www.imdb.com/list/ls016522954/?sort=list_order,asc&st_dt=&mode=detail&page=1&title_type=movie&user_rating=6.0%2C&ref_=ttls_ref_rt_usr"
-
-    traktTrending:
-      type: "trakt" # rss | trakt | imdb
-      # special urls trakt://movies/trending, trakt://movies/popular, trakt://movies/anticipated, trakt://movies/boxoffice
-      url: "trakt://movies/trending"
-
-    traktPublic:
-      type: "trakt" # rss | trakt | imdb
-      url: "https://trakt.tv/users/movistapp/lists/now-playing?sort=rank,asc"
-
-
-
+    # releases:
+    #   type: rss
+    #   media: both
+    #   url: "https://example.com/rss"

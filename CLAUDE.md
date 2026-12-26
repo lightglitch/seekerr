@@ -1,0 +1,64 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Goal
+
+Seekerr is a small Go command line tool and daemon. It reads movie and series lists, gets ratings from OMDb, drops what
+does not pass the user's filters, adds the rest to Radarr (movies) and Sonarr (series), and notifies through Gotify or
+Slack. Users host it themselves, mostly on Docker: favour easy setup, readable errors and safe defaults.
+
+This is a personal open source project. Company release processes do not apply: no release announcements, no Slack
+posts, no "Release Notifications" section in the README. (`internal/notify` is a feature for end users.)
+
+## Commands
+
+```sh
+go build .
+go vet ./... && go test ./... && golangci-lint run ./...
+go test -v -run TestReference ./guessit   # lists every difference from the original GuessIt
+go run . check | init | import --dry-run | cron | version
+```
+
+## Never do this without being asked
+
+- **Do not run `import` (without `--dry-run`) or `cron` with a real configuration.** They change a live Radarr and
+  Sonarr and send notifications. Tests use fake servers, see `internal/cli/cli_test.go`.
+- **Do not print or commit configuration files** other than `config/seekerr.sample.yaml`. They have real keys. Stage
+  files by name, never `git add -A`.
+- **Do not push to `master` or push `v*.*.*` tags.** They publish Docker images and releases.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `internal/cli` | Commands, and `newApp`, which connects all the parts |
+| `internal/config` | Reads, upgrades and checks the configuration |
+| `internal/lists` | List sites, one file each, behind the `source` interface |
+| `internal/filter` | Simple filters and Expr rules |
+| `internal/omdb` | Ratings, with a cache |
+| `internal/arr` | Radarr and Sonarr, on a shared client |
+| `internal/importer` | Decides what to do with each item |
+| `internal/notify` | Gotify and Slack messages |
+| `internal/httpx` | The only place that makes HTTP calls |
+| `internal/media` | Shared types |
+| `guessit` | Reads release names. **LGPL**, see below |
+
+To add a list site, write a `source` in `internal/lists`, register it in `NewReader`, and add it to `TestSources`, the
+README table and the sample configuration.
+
+## Things to know
+
+- Field names of `media.Item` are used in the filter rules of users. Renaming one breaks their configuration.
+- `internal/config/testdata/v1.yaml` is a version 1 file that must keep working.
+- A new setting needs an entry in `defaults` in `internal/config`, or its environment variable is ignored.
+- When in doubt, do not add: an invalid rule, a missing rating because of an error, or a library that does not load
+  must never end in an addition.
+- Errors must not contain query strings or webhook addresses. `httpx` takes care of it.
+- `guessit` is an adaptation of [GuessIt](https://github.com/guessit-io/guessit) under the LGPL v3 or later. Keep its
+  license, credits and SPDX headers, and do not copy its code to other packages, which are MIT.
+
+## Conventions
+
+- Conventional Commits: summary on the first line, details below. No co-author trailers.
+- Everything in English. New behaviour and fixes need a test. Add user-facing changes to `CHANGELOG.md`.

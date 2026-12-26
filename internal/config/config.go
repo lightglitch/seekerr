@@ -1,0 +1,253 @@
+// Package config loads and checks the configuration file and environment variables.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-viper/mapstructure/v2"
+	"github.com/robfig/cron/v3"
+	"github.com/spf13/viper"
+
+	"github.com/lightglitch/seekerr/v2/internal/filter"
+	"github.com/lightglitch/seekerr/v2/internal/media"
+)
+
+// Config is the whole configuration.
+type Config struct {
+	Cron          string
+	Logger        Logger
+	Services      Services
+	Notifications map[string]Webhook
+	Importer      Importer
+
+	Path     string   `mapstructure:"-"` // the file that was read
+	Warnings []string `mapstructure:"-"` // old and unknown settings
+}
+
+type Logger struct {
+	Level, TimeFormat, File string
+	Color, Human            bool
+}
+
+type Services struct {
+	HTTP              HTTP
+	Radarr            Radarr
+	Sonarr            Sonarr
+	Omdb, Trakt, Tmdb struct{ APIKey string }
+}
+
+type HTTP struct {
+	Timeout, RetryWaitTime, RetryMaxWaitTime time.Duration
+	Retry                                    int
+}
+
+type Radarr struct {
+	URL, APIKey, RootFolder, Quality, MinimumAvailability string
+	Monitored, SearchForMovie                             bool
+}
+
+type Sonarr struct {
+	URL, APIKey, RootFolder, Quality, SeriesType, Monitor string
+	SeasonFolder, SearchForMissing                        bool
+}
+
+type Webhook struct {
+	Webhook string
+	Events  []string
+}
+
+type Importer struct {
+	Revision     bool
+	Filter       filter.Config
+	SeriesFilter *filter.Config
+	Lists        map[string]List
+}
+
+type List struct {
+	Type, URL, Media string
+	Filter           filter.Config
+}
+
+// Every setting that can come from an environment variable needs a default, even an empty one.
+var defaults = map[string]any{
+	"cron":              "0 */2 * * *",
+	"logger.level":      "info",
+	"logger.timeFormat": "",
+	"logger.file":       "",
+	"logger.color":      true,
+	"logger.human":      true,
+
+	"services.http.timeout":          "20s",
+	"services.http.retry":            2,
+	"services.http.retryWaitTime":    "1s",
+	"services.http.retryMaxWaitTime": "10s",
+
+	"services.radarr.url":                 "",
+	"services.radarr.apiKey":              "",
+	"services.radarr.rootFolder":          "",
+	"services.radarr.quality":             "",
+	"services.radarr.minimumAvailability": "released",
+	"services.radarr.monitored":           true,
+	"services.radarr.searchForMovie":      false,
+
+	"services.sonarr.url":              "",
+	"services.sonarr.apiKey":           "",
+	"services.sonarr.rootFolder":       "",
+	"services.sonarr.quality":          "",
+	"services.sonarr.seriesType":       "standard",
+	"services.sonarr.monitor":          "firstSeason",
+	"services.sonarr.seasonFolder":     true,
+	"services.sonarr.searchForMissing": false,
+
+	"services.omdb.apiKey":  "",
+	"services.trakt.apiKey": "",
+	"services.tmdb.apiKey":  "",
+
+	"notifications.gotify.webhook": "",
+	"notifications.slack.webhook":  "",
+	"importer.revision":            false,
+}
+
+// DefaultPath is where a new configuration goes.
+func DefaultPath() string {
+	dir := os.Getenv("SEEKERR_CONFIG_PATH")
+	if dir == "" {
+		dir = "config"
+	}
+	return filepath.Join(dir, "seekerr.yaml")
+}
+
+// Load reads the configuration. Without a path it looks in the usual folders.
+func Load(path string) (*Config, error) {
+	v := viper.New()
+	if path != "" {
+		v.SetConfigFile(path)
+	} else {
+		v.SetConfigName("seekerr")
+		v.AddConfigPath("config")
+		if dir := os.Getenv("SEEKERR_CONFIG_PATH"); dir != "" {
+			v.AddConfigPath(dir)
+		}
+	}
+	if err := v.ReadInConfig(); err != nil {
+		var notFound viper.ConfigFileNotFoundError
+		if errors.As(err, &notFound) || errors.Is(err, os.ErrNotExist) {
+			return nil, errors.New("there is no configuration file, create one with \"seekerr init\"")
+		}
+		return nil, fmt.Errorf("reading the configuration: %w", err)
+	}
+	c := &Config{Path: v.ConfigFileUsed()}
+	file := v.AllSettings()
+	for key, value := range defaults {
+		v.SetDefault(key, value)
+	}
+	c.upgrade(v, file)
+	v.SetEnvPrefix("SEEKERR")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
+
+	var meta mapstructure.Metadata
+	if err := v.Unmarshal(c, func(d *mapstructure.DecoderConfig) { d.Metadata = &meta }); err != nil {
+		return nil, fmt.Errorf("reading the configuration: %w", err)
+	}
+	for _, key := range meta.Unused {
+		key = strings.ToLower(key)
+		if strings.HasSuffix(key, ".guessit") {
+			c.warn("%q is no longer needed, seekerr reads release names itself", key)
+		} else if key != "services.resty" && key != "logger.time_format" {
+			c.warn("%q is not a known setting, check the spelling", key)
+		}
+	}
+	slices.Sort(c.Warnings)
+	return c, c.validate()
+}
+
+func (c *Config) warn(format string, args ...any) {
+	c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+}
+
+// upgrade reads version 1 settings that have a new name. They become defaults, so new names win.
+func (c *Config) upgrade(v *viper.Viper, file map[string]any) {
+	section := func(name string) map[string]any {
+		values, _ := file[name].(map[string]any)
+		return values
+	}
+	if old, ok := section("services")["resty"].(map[string]any); ok {
+		c.warn("\"services.resty\" is now \"services.http\"")
+		for key, value := range old {
+			if key != "debug" {
+				v.SetDefault("services.http."+key, value)
+			}
+		}
+	}
+	if old, ok := section("logger")["time_format"]; ok {
+		c.warn("\"logger.time_format\" is now \"logger.timeFormat\"")
+		v.SetDefault("logger.timeFormat", old)
+	}
+}
+
+func (c *Config) validate() error {
+	var problems []string
+	check := func(ok bool, format string, args ...any) {
+		if !ok {
+			problems = append(problems, "  - "+fmt.Sprintf(format, args...))
+		}
+	}
+	oneOf := func(name string, value *string, allowed ...string) {
+		i := slices.IndexFunc(allowed, func(a string) bool { return strings.EqualFold(a, *value) })
+		if check(i >= 0, "%s is %q, but must be one of: %s", name, *value, strings.Join(allowed, ", ")); i >= 0 {
+			*value = allowed[i]
+		}
+	}
+	s := &c.Services
+	_, err := cron.ParseStandard(c.Cron)
+	check(err == nil, "cron: %v", err)
+	check(s.HTTP.Timeout > 0, "services.http.timeout must be more than zero, such as 20s")
+	check((s.Radarr.URL == "") == (s.Radarr.APIKey == ""), "services.radarr needs both url and apiKey")
+	check((s.Sonarr.URL == "") == (s.Sonarr.APIKey == ""), "services.sonarr needs both url and apiKey")
+	check(s.Radarr.URL != "" || s.Sonarr.URL != "", "configure services.radarr, services.sonarr or both")
+	check(s.Omdb.APIKey != "", "services.omdb.apiKey is missing, get a free key at https://www.omdbapi.com/apikey.aspx")
+	oneOf("services.sonarr.seriesType", &s.Sonarr.SeriesType, "standard", "daily", "anime")
+	oneOf("services.sonarr.monitor", &s.Sonarr.Monitor, "all", "future", "missing", "existing", "firstSeason", "lastSeason", "pilot", "recent", "none")
+	check(len(c.Importer.Lists) > 0, "importer.lists needs at least one list")
+	for name, list := range c.Importer.Lists {
+		if list.Media == "" {
+			list.Media = "movie"
+		}
+		oneOf("importer.lists."+name+".media", &list.Media, "movie", "series", "both")
+		c.Importer.Lists[name] = list
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	slices.Sort(problems)
+	return fmt.Errorf("problems in %s:\n%s", c.Path, strings.Join(problems, "\n"))
+}
+
+// Types returns the media types of a list.
+func (l List) Types() []media.Type {
+	if l.Media == "both" {
+		return []media.Type{media.Movie, media.Series}
+	}
+	return []media.Type{media.Type(l.Media)}
+}
+
+// FilterFor returns the filter of a list for a media type. Series do not use the movie filter,
+// because they rarely have critic scores.
+func (i Importer) FilterFor(list List, t media.Type) filter.Config {
+	base := i.Filter
+	if t == media.Series {
+		rating, votes := 7.0, 1000
+		base = filter.Config{MinImdb: &rating, MinVotes: &votes}
+		if i.SeriesFilter != nil {
+			base = *i.SeriesFilter
+		}
+	}
+	return filter.Merge(base, list.Filter)
+}

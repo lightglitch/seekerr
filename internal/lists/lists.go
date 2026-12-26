@@ -1,0 +1,86 @@
+// Package lists reads movies and series from list sites. Each site has its own file.
+package lists
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/lightglitch/seekerr/v2/internal/httpx"
+	"github.com/lightglitch/seekerr/v2/internal/media"
+)
+
+// List is a list to read.
+type List struct {
+	Name  string
+	Type  string // a key of the source table below
+	URL   string
+	Media []media.Type
+	Limit int    // most items per media type
+	Dir   string // folder of the configuration file, for relative paths
+}
+
+// source reads one kind of list.
+type source interface {
+	// check finds mistakes without using the network.
+	check(List) error
+	// read passes items to add until it returns false.
+	read(ctx context.Context, list List, add func(media.Item) bool) error
+}
+
+// Reader reads every kind of list.
+type Reader struct{ sources map[string]source }
+
+// Keys has the API keys that some sites need.
+type Keys struct{ Trakt, Tmdb string }
+
+// NewReader creates a reader.
+func NewReader(keys Keys, client *httpx.Client) *Reader {
+	return &Reader{map[string]source{
+		"imdb":       &imdb{client},
+		"letterboxd": newLetterboxd(client),
+		"mdblist":    &mdblist{"https://mdblist.com", client},
+		"rss":        &rss{client},
+		"tmdb":       &tmdb{"https://api.themoviedb.org/3/", keys.Tmdb, client},
+		"trakt":      &trakt{"https://api.trakt.tv/", keys.Trakt, client},
+	}}
+}
+
+// Check finds mistakes in the settings of a list.
+func (r *Reader) Check(list List) error {
+	s, ok := r.sources[strings.ToLower(list.Type)]
+	if !ok {
+		return fmt.Errorf("type is %q, but must be one of: %s", list.Type, strings.Join(slices.Sorted(maps.Keys(r.sources)), ", "))
+	}
+	return s.check(list)
+}
+
+// Read returns the items of a list with the wanted media types, up to the limit of each.
+func (r *Reader) Read(ctx context.Context, list List) ([]media.Item, error) {
+	if err := r.Check(list); err != nil {
+		return nil, err
+	}
+	var items []media.Item
+	room := map[media.Type]int{}
+	for _, t := range list.Media {
+		room[t] = list.Limit
+	}
+	seen := map[media.Type]media.Index{media.Movie: {}, media.Series: {}}
+	err := r.sources[strings.ToLower(list.Type)].read(ctx, list, func(item media.Item) bool {
+		if room[item.Type] > 0 && !seen[item.Type].Has(item) {
+			seen[item.Type].Add(item)
+			room[item.Type]--
+			items = append(items, item)
+		}
+		return room[media.Movie]+room[media.Series] > 0
+	})
+	return items, err
+}
+
+func atoi(s string) int {
+	n := 0
+	_, _ = fmt.Sscanf(s, "%d", &n)
+	return n
+}

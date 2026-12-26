@@ -1,0 +1,227 @@
+// Package arr adds movies to Radarr and series to Sonarr. Both have nearly the same API.
+package arr
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/lightglitch/seekerr/v2/internal/httpx"
+	"github.com/lightglitch/seekerr/v2/internal/media"
+)
+
+// client has what Radarr and Sonarr share.
+type client struct {
+	name string
+	url  string
+	key  string
+	http *httpx.Client
+
+	// Lookups are slow and rejected items come back in every import, so answers are kept for a day.
+	lookups map[string]lookup
+
+	profileID  int
+	rootFolder string
+}
+
+func newClient(name, url, key string, http *httpx.Client) client {
+	return client{lookups: map[string]lookup{}, name: name, url: strings.TrimRight(strings.TrimSpace(url), "/"), key: key, http: http}
+}
+
+// Name is "Radarr" or "Sonarr".
+func (c *client) Name() string { return c.name }
+
+func (c *client) call(ctx context.Context, method, endpoint string, query map[string]string, body, out any) error {
+	_, err := c.http.JSON(ctx, httpx.Request{
+		Method: method, URL: c.url + "/api/v3/" + endpoint, Query: query,
+		Headers: map[string]string{"X-Api-Key": c.key}, Body: body,
+	}, out)
+	var status *httpx.StatusError
+	if !errors.As(err, &status) {
+		return err
+	}
+	if status.Code == http.StatusUnauthorized {
+		return fmt.Errorf("%s rejected the API key", c.name)
+	}
+	var details []struct {
+		ErrorMessage string `json:"errorMessage"`
+	}
+	if json.Unmarshal(status.Body, &details) == nil && len(details) > 0 {
+		return fmt.Errorf("%s: %s", c.name, details[0].ErrorMessage)
+	}
+	return err
+}
+
+func (c *client) get(ctx context.Context, endpoint string, query map[string]string, out any) error {
+	return c.call(ctx, http.MethodGet, endpoint, query, nil, out)
+}
+
+type lookup struct {
+	data    json.RawMessage
+	expires time.Time
+}
+
+func (c *client) lookup(ctx context.Context, endpoint string, query map[string]string) (json.RawMessage, error) {
+	key := fmt.Sprint(endpoint, query)
+	if hit, ok := c.lookups[key]; ok && time.Now().Before(hit.expires) {
+		return hit.data, nil
+	}
+	var data json.RawMessage
+	if err := c.get(ctx, endpoint, query, &data); err != nil {
+		return nil, err
+	}
+	c.lookups[key] = lookup{data, time.Now().Add(24 * time.Hour)}
+	return data, nil
+}
+
+// Options are the choices that the user has.
+type Options struct {
+	Version     string
+	Profiles    []string
+	RootFolders []string
+
+	profileIDs []int
+}
+
+// Options also checks the URL and API key.
+func (c *client) Options(ctx context.Context) (*Options, error) {
+	var status struct{ AppName, Version string }
+	if err := c.get(ctx, "system/status", nil, &status); err != nil {
+		return nil, err
+	}
+	if status.Version == "" || (status.AppName != "" && !strings.EqualFold(status.AppName, c.name)) {
+		return nil, fmt.Errorf("the URL does not belong to %s", c.name)
+	}
+	var profiles []struct {
+		ID   int
+		Name string
+	}
+	var folders []struct{ Path string }
+	if err := errors.Join(c.get(ctx, "qualityprofile", nil, &profiles), c.get(ctx, "rootfolder", nil, &folders)); err != nil {
+		return nil, err
+	}
+	options := &Options{Version: status.Version}
+	for _, p := range profiles {
+		options.Profiles = append(options.Profiles, p.Name)
+		options.profileIDs = append(options.profileIDs, p.ID)
+	}
+	for _, f := range folders {
+		options.RootFolders = append(options.RootFolders, f.Path)
+	}
+	return options, nil
+}
+
+// connect finds the quality profile and root folder. An unknown folder is only a warning, because
+// Radarr and Sonarr have the last word on it.
+func (c *client) connect(ctx context.Context, quality, rootFolder string) (options *Options, warning string, err error) {
+	if options, err = c.Options(ctx); err != nil {
+		return nil, "", err
+	}
+	c.profileID = 0
+	for i, name := range options.Profiles {
+		if strings.EqualFold(name, quality) {
+			c.profileID = options.profileIDs[i]
+		}
+	}
+	if c.profileID == 0 {
+		return nil, "", fmt.Errorf("%s has no quality profile %q, choose one of: %s", c.name, quality, strings.Join(options.Profiles, ", "))
+	}
+	c.rootFolder = rootFolder
+	if rootFolder == "" {
+		if len(options.RootFolders) != 1 {
+			return nil, "", fmt.Errorf("set the rootFolder of %s to one of: %s", c.name, strings.Join(options.RootFolders, ", "))
+		}
+		c.rootFolder = options.RootFolders[0]
+		return options, "", nil
+	}
+	for _, folder := range options.RootFolders {
+		if strings.TrimRight(folder, `/\`) == strings.TrimRight(rootFolder, `/\`) {
+			return options, "", nil
+		}
+	}
+	return options, fmt.Sprintf("%s does not have the root folder %q, only: %s", c.name, rootFolder, strings.Join(options.RootFolders, ", ")), nil
+}
+
+// add sends a lookup result back, with the settings on top.
+func (c *client) add(ctx context.Context, endpoint string, candidate *media.Candidate, settings map[string]any) error {
+	if c.profileID == 0 {
+		return fmt.Errorf("not connected to %s", c.name)
+	}
+	body := map[string]any{}
+	for key, value := range candidate.Raw {
+		body[key] = value
+	}
+	for key, value := range settings {
+		body[key] = value
+	}
+	body["qualityProfileId"], body["rootFolderPath"] = c.profileID, c.rootFolder
+
+	var added struct{ ID int }
+	if err := c.call(ctx, http.MethodPost, endpoint, nil, body, &added); err != nil {
+		return err
+	}
+	if added.ID == 0 {
+		return fmt.Errorf("%s did not confirm the addition", c.name)
+	}
+	return nil
+}
+
+// resource is a movie or series, as both APIs describe it.
+type resource struct {
+	Title    string
+	Year     int
+	Overview string
+	ImdbID   string
+	TmdbID   int
+	TvdbID   int
+	Genres   []string
+	Status   string
+	Network  string
+	Seasons  []struct{ SeasonNumber int }
+	Images   []struct{ CoverType, RemoteURL string }
+}
+
+func (r resource) item(t media.Type) media.Item {
+	item := media.Item{
+		Type: t, Title: r.Title, Year: r.Year, Imdb: r.ImdbID, Tmdb: r.TmdbID, Tvdb: r.TvdbID,
+		Genre: r.Genres, Status: r.Status, Network: r.Network,
+	}
+	for _, season := range r.Seasons {
+		if season.SeasonNumber > 0 { // 0 has the specials
+			item.Seasons++
+		}
+	}
+	return item
+}
+
+func decode(data json.RawMessage, t media.Type) (*media.Candidate, error) {
+	var r resource
+	candidate := &media.Candidate{}
+	if err := errors.Join(json.Unmarshal(data, &r), json.Unmarshal(data, &candidate.Raw)); err != nil {
+		return nil, err
+	}
+	candidate.Item, candidate.Overview = r.item(t), r.Overview
+	for _, image := range r.Images {
+		if image.CoverType == "poster" && strings.HasPrefix(image.RemoteURL, "http") {
+			candidate.Poster = image.RemoteURL
+			break
+		}
+	}
+	return candidate, nil
+}
+
+func (c *client) library(ctx context.Context, endpoint string, t media.Type) ([]media.Item, error) {
+	var resources []resource
+	if err := c.get(ctx, endpoint, nil, &resources); err != nil {
+		return nil, err
+	}
+	items := make([]media.Item, 0, len(resources))
+	for _, r := range resources {
+		items = append(items, r.item(t))
+	}
+	return items, nil
+}
