@@ -96,3 +96,15 @@ func TestTypoIsReported(t *testing.T) {
 		t.Errorf("got %v, %v", c.Warnings, err)
 	}
 }
+
+func TestRatingsWithoutMDBList(t *testing.T) {
+	text := minimal + "  filter: { minLetterboxd: 3.5, minScores: 2 }\n"
+	c, err := load(t, text)
+	if err != nil || len(c.Warnings) != 1 || !strings.Contains(c.Warnings[0], "services.mdblist.apiKey") {
+		t.Errorf("got %v, %v", c.Warnings, err)
+	}
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+	if c, err = load(t, text); err != nil || len(c.Warnings) != 0 || *c.Importer.Filter.MinScores != 2 {
+		t.Errorf("got %v, %v", c.Warnings, err)
+	}
+}

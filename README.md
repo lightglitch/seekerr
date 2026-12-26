@@ -101,6 +101,8 @@ importer:
 | --- | --- |
 | `minImdb`, `minVotes` | This IMDb rating and number of votes |
 | `minMetacritic`, `minRottenTomatoes` | This score, if it has one |
+| `minTrakt`, `minLetterboxd` | This score, if it has one: 0 to 100 on Trakt, 0 to 5 on Letterboxd. Needs an MDBList key |
+| `minScores` | A score on this many sites, out of IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd |
 | `minRuntime`, `minYear` | This length in minutes, and year |
 | `minUserRating` | This rating from the Letterboxd user, from 0.5 to 5 |
 | `genres`, `excludeGenres` | One of these genres, and none of these |
@@ -117,11 +119,17 @@ exclude:
 ```
 
 Rules can use `Type`, `Title`, `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
-`Ratings.Metacritic`, `Ratings.RottenTomatoes`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
+`Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
 `Status` and `Network`. A rating that does not exist is 0.
 
 With `revision: true`, Seekerr also notifies you about rejected items for which every `revision` rule is false, so you
 can decide yourself.
+
+#### Trakt and Letterboxd ratings
+
+OMDb only has IMDb, Rotten Tomatoes and Metacritic. For the ratings of Trakt and Letterboxd, get a free key in your
+[MDBList preferences](https://mdblist.com/preferences/#api) and set `services.mdblist.apiKey`. MDBList also fills in
+scores that OMDb is missing. Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with it.
 
 ### Notifications
 

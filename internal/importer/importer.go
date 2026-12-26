@@ -14,7 +14,6 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/lists"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
-	"github.com/lightglitch/seekerr/v2/internal/omdb"
 )
 
 // Library is Radarr or Sonarr.
@@ -26,6 +25,11 @@ type Library interface {
 	Excluded(ctx context.Context) ([]media.Item, error)
 	Lookup(ctx context.Context, item media.Item) (*media.Candidate, error)
 	Add(ctx context.Context, candidate *media.Candidate) error
+}
+
+// Ratings is a source of ratings.
+type Ratings interface {
+	Enrich(ctx context.Context, item *media.Item) error
 }
 
 // List is a list with its filters.
@@ -43,9 +47,7 @@ type Importer struct {
 	Reader    interface {
 		Read(ctx context.Context, list lists.List) ([]media.Item, error)
 	}
-	Ratings interface {
-		Enrich(ctx context.Context, item *media.Item) error
-	}
+	Ratings  []Ratings // each one adds to the ones before
 	Notifier interface {
 		Send(ctx context.Context, event notify.Event) error
 	}
@@ -109,7 +111,7 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 			continue
 		}
 		problems = append(problems, fmt.Errorf("list %s: %w", list.Name, err))
-		if ctx.Err() != nil || errors.Is(err, omdb.ErrRefused) {
+		if ctx.Err() != nil || errors.Is(err, media.ErrRefused) {
 			break // the other lists would fail too
 		}
 	}
@@ -206,7 +208,7 @@ func (i *Importer) runItem(ctx context.Context, list List, s *shelf, item media.
 	outcome, reason, err := j.run(ctx)
 	switch {
 	case err == nil:
-	case ctx.Err() != nil || errors.Is(err, omdb.ErrRefused):
+	case ctx.Err() != nil || errors.Is(err, media.ErrRefused):
 		return Result{}, err
 	case errors.Is(err, media.ErrNotFound): // feeds have shows, box sets and misread names
 		outcome, reason = Rejected, "no clear match in "+s.Name()
@@ -266,11 +268,13 @@ func (j *job) known() Outcome {
 }
 
 func (j *job) rate(ctx context.Context) error {
-	err := j.Ratings.Enrich(ctx, &j.item)
-	if errors.Is(err, media.ErrNotFound) {
-		return nil // the filter decides about items without ratings
+	for _, ratings := range j.Ratings {
+		// The filter decides about items without ratings.
+		if err := ratings.Enrich(ctx, &j.item); err != nil && !errors.Is(err, media.ErrNotFound) {
+			return err
+		}
 	}
-	return err
+	return nil
 }
 
 func (j *job) lookup(ctx context.Context) error {

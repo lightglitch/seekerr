@@ -36,7 +36,7 @@ go run . check | init | import --dry-run | cron | version
 | `internal/config` | Reads, upgrades and checks the configuration |
 | `internal/lists` | List sites, one file each, behind the `source` interface |
 | `internal/filter` | Simple filters and Expr rules |
-| `internal/omdb` | Ratings, with a cache |
+| `internal/omdb`, `internal/mdblist` | Ratings, with a cache. MDBList is optional |
 | `internal/arr` | Radarr and Sonarr, on a shared client |
 | `internal/importer` | Decides what to do with each item |
 | `internal/notify` | Gotify and Slack messages |

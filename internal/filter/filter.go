@@ -2,6 +2,7 @@
 package filter
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -21,6 +22,9 @@ type Config struct {
 	MinVotes          *int
 	MinMetacritic     *int
 	MinRottenTomatoes *int
+	MinTrakt          *int
+	MinLetterboxd     *float64
+	MinScores         *int // sites with a score
 	MinRuntime        *int
 	MinYear           *int
 	MinUserRating     *float64
@@ -94,31 +98,17 @@ func (f *Filter) Limit() int {
 // Reject returns the reason to reject an item, or nothing when it is good.
 func (f *Filter) Reject(item media.Item) string {
 	c, r := f.cfg, item.Ratings
-	below := func(name string, value int, minimum *int) string {
-		if minimum != nil && value < *minimum {
-			return fmt.Sprintf("%s %d is below %d", name, value, *minimum)
-		}
-		return ""
-	}
-	// Many titles have no critic scores, so only a known score can be too low.
-	critics := func(name string, value int, minimum *int) string {
-		if value == 0 {
-			return ""
-		}
-		return below(name, value, minimum)
-	}
 	reasons := []string{
-		below("IMDb votes", item.ImdbVotes, c.MinVotes),
-		critics("Metacritic", r.Metacritic, c.MinMetacritic),
-		critics("Rotten Tomatoes", r.RottenTomatoes, c.MinRottenTomatoes),
-		below("runtime", item.Runtime, c.MinRuntime),
-		below("year", item.Year, c.MinYear),
-	}
-	if c.MinImdb != nil && r.Imdb < *c.MinImdb {
-		reasons = append(reasons, fmt.Sprintf("IMDb rating %.1f is below %.1f", r.Imdb, *c.MinImdb))
-	}
-	if c.MinUserRating != nil && item.UserRating < *c.MinUserRating {
-		reasons = append(reasons, fmt.Sprintf("user rating %.1f is below %.1f", item.UserRating, *c.MinUserRating))
+		below("IMDb votes %d is below %d", item.ImdbVotes, c.MinVotes),
+		below("IMDb rating %.1f is below %.1f", r.Imdb, c.MinImdb),
+		critics("Metacritic %d is below %d", r.Metacritic, c.MinMetacritic),
+		critics("Rotten Tomatoes %d is below %d", r.RottenTomatoes, c.MinRottenTomatoes),
+		critics("Trakt %d is below %d", r.Trakt, c.MinTrakt),
+		critics("Letterboxd %.1f is below %.1f", r.Letterboxd, c.MinLetterboxd),
+		below("%d sites have a score, less than %d", r.Sites(), c.MinScores),
+		below("runtime %d is below %d", item.Runtime, c.MinRuntime),
+		below("year %d is below %d", item.Year, c.MinYear),
+		below("user rating %.1f is below %.1f", item.UserRating, c.MinUserRating),
 	}
 	if len(c.Genres) > 0 && shared(c.Genres, item.Genre) == "" {
 		reasons = append(reasons, "none of the wanted genres")
@@ -126,13 +116,22 @@ func (f *Filter) Reject(item media.Item) string {
 	if genre := shared(c.ExcludeGenres, item.Genre); genre != "" {
 		reasons = append(reasons, "excluded genre "+genre)
 	}
-	reasons = append(reasons, match(f.exclude, item))
-	for _, reason := range reasons {
-		if reason != "" {
-			return reason
-		}
+	return cmp.Or(append(reasons, match(f.exclude, item))...)
+}
+
+func below[T int | float64](reason string, value T, minimum *T) string {
+	if minimum == nil || value >= *minimum {
+		return ""
 	}
-	return ""
+	return fmt.Sprintf(reason, value, *minimum)
+}
+
+// critics is for scores that many titles do not have, so only a known score can be too low.
+func critics[T int | float64](reason string, value T, minimum *T) string {
+	if value == 0 {
+		return ""
+	}
+	return below(reason, value, minimum)
 }
 
 func shared(wanted, genres []string) string {

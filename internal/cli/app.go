@@ -16,6 +16,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/lists"
+	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
@@ -30,7 +31,11 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 		return nil, err
 	}
 	reader := lists.NewReader(lists.Keys{Trakt: cfg.Services.Trakt.APIKey, Tmdb: cfg.Services.Tmdb.APIKey}, client)
-	app := &importer.Importer{Logger: log, Reader: reader, Ratings: omdb.New(cfg.Services.Omdb.APIKey, client), Notifier: notifier}
+	app := &importer.Importer{Logger: log, Reader: reader, Notifier: notifier}
+	app.Ratings = []importer.Ratings{omdb.New(cfg.Services.Omdb.APIKey, client)}
+	if key := cfg.Services.Mdblist.APIKey; key != "" {
+		app.Ratings = append(app.Ratings, mdblist.New(key, client))
+	}
 	if cfg.Services.Radarr.URL != "" {
 		app.Libraries = append(app.Libraries, arr.NewRadarr(cfg.Services.Radarr, client))
 	}

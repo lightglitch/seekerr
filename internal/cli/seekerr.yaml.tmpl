@@ -29,6 +29,10 @@ services:
   omdb:
     apiKey: {{quote .Omdb}}
 
+  # Trakt and Letterboxd ratings, optional. Free key: https://mdblist.com/preferences/#api
+  # mdblist:
+  #   apiKey: ""
+
   # Only for lists of these types.
   # tmdb:
   #   apiKey: ""
@@ -51,6 +55,7 @@ importer:
     minVotes: 1000
     minMetacritic: 70 # only when there is a score
     minRottenTomatoes: 75 # only when there is a score
+    # minScores: 2 # sites with a score
     # excludeGenres: [Horror]
 
   # The same for series.

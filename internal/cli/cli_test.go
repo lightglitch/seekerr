@@ -151,7 +151,7 @@ func (w *world) app(t *testing.T, importerSettings string) *importer.Importer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.Ratings.(*omdb.Client).URL = w.URL + "/omdb"
+	app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
 	return app
 }
 
@@ -256,7 +256,7 @@ func TestErrorsHideKeys(t *testing.T) {
 	w := newWorld(t)
 	w.feed = []string{"Movie A"}
 	app := w.app(t, feedList)
-	app.Ratings.(*omdb.Client).URL = "http://127.0.0.1:1/"
+	app.Ratings[0].(*omdb.Client).URL = "http://127.0.0.1:1/"
 	results, _ := app.Run(t.Context(), importer.Options{})
 	if len(results) != 1 || results[0].Outcome != importer.Failed || strings.Contains(results[0].Reason, "OMDBSECRET") {
 		t.Errorf("unexpected result: %+v", results)

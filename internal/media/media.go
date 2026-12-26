@@ -19,11 +19,27 @@ const (
 // ErrNotFound means that a service does not know an item.
 var ErrNotFound = errors.New("not found")
 
+// ErrRefused means that a key is wrong or its daily limit was reached, so more calls are pointless.
+var ErrRefused = errors.New("refused the request")
+
 // Ratings has the scores used by filter rules. Zero means unknown.
 type Ratings struct {
 	RottenTomatoes int
 	Imdb           float64
 	Metacritic     int
+	Trakt          int     // from 0 to 100, needs MDBList
+	Letterboxd     float64 // from 0 to 5, needs MDBList
+}
+
+// Sites is the number of sites with a score.
+func (r Ratings) Sites() int {
+	count := 0
+	for _, known := range []bool{r.Imdb > 0, r.RottenTomatoes > 0, r.Metacritic > 0, r.Trakt > 0, r.Letterboxd > 0} {
+		if known {
+			count++
+		}
+	}
+	return count
 }
 
 // Item is a movie or series found in a list.

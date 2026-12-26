@@ -16,6 +16,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Commands `init`, to create a configuration, and `check`, to test it.
 - `import --dry-run`, which shows what would be added and why the rest is rejected.
 - Simple filters such as `minImdb`, `minVotes`, `genres` and `excludeGenres`, and a separate `seriesFilter`.
+- Optional Trakt and Letterboxd ratings from MDBList, with the filters `minTrakt` and `minLetterboxd`.
+- Filter `minScores`, for the number of sites that need to have a score.
 - Events `ADDED_SERIES` and `REVISION_SERIES`.
 - Warnings about unknown settings, to find typing mistakes.
 - Tests, and checks for every pull request.

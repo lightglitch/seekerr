@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"fmt"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
 	"github.com/lightglitch/seekerr/v2/internal/config"
+	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
 
@@ -45,7 +48,7 @@ func checkCommand(path *string) *cobra.Command {
 					say(out, "[warn]  %s", warning)
 				}
 			}
-			report("OMDb", "", app.Ratings.Enrich(ctx, &media.Item{Type: media.Movie, Imdb: "tt0111161"}))
+			checkRatings(ctx, app, report)
 			for _, list := range app.Lists {
 				if list.Err != nil {
 					report("list "+list.Name, "", list.Err)
@@ -68,4 +71,18 @@ func checkCommand(path *string) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func checkRatings(ctx context.Context, app *importer.Importer, report func(name, detail string, err error)) {
+	known := media.Item{Type: media.Movie, Imdb: "tt0111161"}
+	report("OMDb", "", app.Ratings[0].Enrich(ctx, &known))
+	if len(app.Ratings) == 1 {
+		return
+	}
+	err := app.Ratings[1].Enrich(ctx, &known)
+	r := known.Ratings
+	if err == nil && (r.Trakt == 0 || r.Letterboxd == 0) {
+		err = errors.New("the Trakt or Letterboxd rating of a famous movie is missing")
+	}
+	report("MDBList", fmt.Sprintf(", such as Trakt %d and Letterboxd %.1f", r.Trakt, r.Letterboxd), err)
 }

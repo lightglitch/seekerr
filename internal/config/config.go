@@ -36,10 +36,10 @@ type Logger struct {
 }
 
 type Services struct {
-	HTTP              HTTP
-	Radarr            Radarr
-	Sonarr            Sonarr
-	Omdb, Trakt, Tmdb struct{ APIKey string }
+	HTTP                       HTTP
+	Radarr                     Radarr
+	Sonarr                     Sonarr
+	Omdb, Mdblist, Trakt, Tmdb struct{ APIKey string }
 }
 
 type HTTP struct {
@@ -105,9 +105,10 @@ var defaults = map[string]any{
 	"services.sonarr.seasonFolder":     true,
 	"services.sonarr.searchForMissing": false,
 
-	"services.omdb.apiKey":  "",
-	"services.trakt.apiKey": "",
-	"services.tmdb.apiKey":  "",
+	"services.omdb.apiKey":    "",
+	"services.mdblist.apiKey": "",
+	"services.trakt.apiKey":   "",
+	"services.tmdb.apiKey":    "",
 
 	"notifications.gotify.webhook": "",
 	"notifications.slack.webhook":  "",
@@ -164,12 +165,30 @@ func Load(path string) (*Config, error) {
 			c.warn("%q is not a known setting, check the spelling", key)
 		}
 	}
+	c.warnMissingRatings()
 	slices.Sort(c.Warnings)
 	return c, c.validate()
 }
 
 func (c *Config) warn(format string, args ...any) {
 	c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+}
+
+// warnMissingRatings finds filters that do nothing, because only MDBList has these ratings.
+func (c *Config) warnMissingRatings() {
+	if c.Services.Mdblist.APIKey != "" {
+		return
+	}
+	filters := []filter.Config{c.Importer.Filter}
+	if c.Importer.SeriesFilter != nil {
+		filters = append(filters, *c.Importer.SeriesFilter)
+	}
+	for _, list := range c.Importer.Lists {
+		filters = append(filters, list.Filter)
+	}
+	if slices.ContainsFunc(filters, func(f filter.Config) bool { return f.MinTrakt != nil || f.MinLetterboxd != nil }) {
+		c.warn("minTrakt and minLetterboxd do nothing without services.mdblist.apiKey")
+	}
 }
 
 // upgrade reads version 1 settings that have a new name. They become defaults, so new names win.

@@ -45,6 +45,11 @@ services:
   omdb:
     apiKey: "your-key"
 
+  # Trakt and Letterboxd ratings. Optional, lists of type mdblist do not need it.
+  # Free key: https://mdblist.com/preferences/#api
+  mdblist:
+    apiKey: "your-key"
+
   # Only for lists of type tmdb. Free key: https://www.themoviedb.org/settings/api
   tmdb:
     apiKey: "your-key"
@@ -73,6 +78,9 @@ importer:
     minVotes: 1000 # on IMDb
     minMetacritic: 70 # only when there is a score
     minRottenTomatoes: 75 # only when there is a score
+    minTrakt: 70 # from 0 to 100, only when there is a score. Needs services.mdblist
+    minLetterboxd: 3.5 # from 0 to 5, only when there is a score. Needs services.mdblist
+    minScores: 2 # sites with a score: IMDb, Metacritic, Rotten Tomatoes, Trakt and Letterboxd
     minRuntime: 20 # minutes
     # minYear: 2000
     # genres: [Drama, Comedy] # at least one of these

@@ -14,9 +14,6 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
 
-// ErrRefused means that the key is wrong or its daily limit was reached, so more calls are pointless.
-var ErrRefused = errors.New("OMDb refused the request")
-
 // Client gets ratings. It remembers answers for a day, because free keys have a daily limit.
 type Client struct {
 	URL   string
@@ -74,7 +71,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		var status *httpx.StatusError
 		errors.As(err, &status)
 		_ = json.Unmarshal(status.Body, a)
-		return nil, fmt.Errorf("%w: %s", ErrRefused, a.Error)
+		return nil, fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error)
 	}
 	if err != nil {
 		return nil, err
@@ -83,7 +80,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		message := strings.ToLower(a.Error)
 		switch {
 		case strings.Contains(message, "limit"), strings.Contains(message, "api key"):
-			return nil, fmt.Errorf("%w: %s", ErrRefused, a.Error)
+			return nil, fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error)
 		case strings.Contains(message, "not found"), strings.Contains(message, "incorrect imdb id"):
 			a = nil
 		default:
