@@ -1,9 +1,9 @@
 import {
   Bell,
   Clock,
+  Database,
   Funnel,
   History,
-  KeyRound,
   LayoutDashboard,
   Library,
   ListVideo
@@ -44,7 +44,7 @@ const groups: { name: string; entries: Entry[] }[] = [
       { page: "lists", name: "Lists", icon: ListVideo },
       { page: "filters", name: "Filters", icon: Funnel },
       { page: "libraries", name: "Radarr and Sonarr", icon: Library },
-      { page: "keys", name: "Keys", icon: KeyRound },
+      { page: "services", name: "Data services", icon: Database },
       { page: "notifications", name: "Notifications", icon: Bell },
       { page: "general", name: "Schedule", icon: Clock }
     ]
@@ -56,10 +56,12 @@ const entries = groups.flatMap((group) => group.entries)
 export const titleOf = (page: string) =>
   entries.find((entry) => entry.page === page)!.name
 
-/** pageOfAddress returns the page of an address such as "/#history". */
-export const pageOfAddress = () => {
-  const page = location.hash.slice(1)
-  return entries.some((entry) => entry.page === page) ? page : "status"
+/** readAddress returns the page and its part, such as the list in "/#lists/popular". */
+export const readAddress = () => {
+  const [page = "", part = ""] = location.hash.slice(1).split("/")
+  return entries.some((entry) => entry.page === page)
+    ? { page, part }
+    : { page: "status", part: "" }
 }
 
 export const Navigation = (props: { page: string; status: Status }) => {

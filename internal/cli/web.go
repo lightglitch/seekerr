@@ -100,11 +100,50 @@ func (a *webApp) Connections(ctx context.Context) []web.Connection {
 	a.mu.Lock()
 	cfg := a.cfg
 	a.mu.Unlock()
+	return connections(ctx, cfg)
+}
+
+const testTimeout = 10 * time.Second
+
+// Test makes the same checks as Save. So a new address needs the key again, and nobody can use this
+// to send the saved key to another server.
+func (a *webApp) Test(ctx context.Context, name string, changes map[string]any) (web.Connection, error) {
+	if name != "Radarr" && name != "Sonarr" {
+		return web.Connection{}, errors.New("only Radarr and Sonarr can be tested")
+	}
+	for path := range changes {
+		if !strings.HasPrefix(path, "services."+strings.ToLower(name)+".") {
+			return web.Connection{}, fmt.Errorf("%s does not belong to %s", path, name)
+		}
+	}
+	file, cfg, err := a.load()
+	if cfg == nil {
+		return web.Connection{}, err
+	}
+	if len(changes) > 0 {
+		_, cfg, err = cfg.Edit(file, changes)
+	}
+	if err != nil {
+		return web.Connection{}, err
+	}
+	// The user is waiting, so a wrong address must fail soon.
+	cfg.Services.HTTP.Retry = 0
+	ctx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+	for _, connection := range connections(ctx, cfg) {
+		if connection.Name == name {
+			return connection, nil
+		}
+	}
+	return web.Connection{}, fmt.Errorf("%s has no address", name)
+}
+
+func connections(ctx context.Context, cfg *config.Config) []web.Connection {
 	app, err := newApp(cfg, zerolog.Nop())
 	if err != nil {
 		return []web.Connection{}
 	}
-	connections := make([]web.Connection, len(app.Libraries))
+	found := make([]web.Connection, len(app.Libraries))
 	var wait sync.WaitGroup
 	for i, library := range app.Libraries {
 		wait.Go(func() {
@@ -122,11 +161,11 @@ func (a *webApp) Connections(ctx context.Context) []web.Connection {
 			if err != nil {
 				c.Error = err.Error()
 			}
-			connections[i] = c
+			found[i] = c
 		})
 	}
 	wait.Wait()
-	return connections
+	return found
 }
 
 // revision identifies the content of the file. The salt makes it useless for guessing keys.

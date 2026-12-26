@@ -102,6 +102,9 @@ async function call<T>(method: string, path: string, body?: unknown) {
 export const api = {
   status: () => call<Status>("GET", "status"),
   connections: () => call<Connection[]>("GET", "connections"),
+  /** test connects to Radarr or Sonarr with changes that are not saved. */
+  test: (name: string, changes: Record<string, Value | null>) =>
+    call<Connection>("POST", "connections/test", { name, changes }),
   runs: () => call<Run[]>("GET", "runs"),
   items: (query: Query) =>
     call<{ total: number; items: Item[] }>(

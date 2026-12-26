@@ -1,9 +1,6 @@
 import { For, Show } from "solid-js"
 
-import {
-  NativeSelect,
-  NativeSelectOption
-} from "~/components/ui/native-select"
+import { NativeSelect, NativeSelectOption } from "~/components/ui/native-select"
 
 export const Choice = (props: {
   id?: string

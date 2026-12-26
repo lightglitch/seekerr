@@ -30,7 +30,12 @@ export const HistoryPage = (props: { runs: Run[]; lists: string[] }) => {
     >
       <div class="flex flex-col gap-8">
         <Runs runs={props.runs} selected={run()} onSelect={setRun} />
-        <Items runs={props.runs} lists={props.lists} run={run()} onRun={setRun} />
+        <Items
+          runs={props.runs}
+          lists={props.lists}
+          run={run()}
+          onRun={setRun}
+        />
       </div>
     </Show>
   )
@@ -45,7 +50,7 @@ const Runs = (props: {
   return (
     <section class="flex flex-col gap-2">
       <h2 class="text-base font-medium">Imports</h2>
-      <Table class="[&_td]:px-4 [&_th]:px-4">
+      <Table class="stack [&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
             <TableHead>Started</TableHead>
@@ -129,7 +134,7 @@ const Items = (props: {
       <div class="flex flex-wrap gap-2">
         <Input
           type="search"
-          class="w-56"
+          class="w-full sm:w-56"
           placeholder="Title"
           aria-label="Title"
           value={text()}
@@ -156,7 +161,7 @@ const Items = (props: {
         </Show>
       </div>
       <Loading fallback={<p class="text-muted-foreground">Loading…</p>}>
-        <Table class="[&_td]:px-4 [&_th]:px-4">
+        <Table class="stack [&_td]:px-4 [&_th]:px-4">
           <TableHeader>
             <TableRow>
               <TableHead>Title</TableHead>
@@ -200,8 +205,8 @@ const Items = (props: {
           </Button>
           <span>
             Page {page() + 1} of{" "}
-            {Math.max(1, Math.ceil(found().total / pageSize))},{" "}
-            {found().total} in total
+            {Math.max(1, Math.ceil(found().total / pageSize))}, {found().total}{" "}
+            in total
           </span>
         </div>
       </Loading>

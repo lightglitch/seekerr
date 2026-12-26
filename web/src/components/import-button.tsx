@@ -21,7 +21,7 @@ export const ImportButtons = (props: {
 }) => {
   const what = () => (props.list ? `the list ${props.list}` : "all lists")
   return (
-    <div class="flex gap-2">
+    <div class="flex shrink-0 gap-2">
       <Button
         variant="outline"
         size={props.list ? "sm" : "default"}
@@ -41,7 +41,15 @@ export const ImportButtons = (props: {
               disabled={props.disabled}
               aria-label={`Import ${what()} now`}
             >
-              <Show when={props.list} fallback="Import now">
+              <Show
+                when={props.list}
+                fallback={
+                  <>
+                    <span class="sm:hidden">Import</span>
+                    <span class="max-sm:hidden">Import now</span>
+                  </>
+                }
+              >
                 Import
               </Show>
             </Button>

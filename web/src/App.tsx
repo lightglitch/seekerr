@@ -12,11 +12,7 @@ import {
 
 import { api, message, type Import, type Status } from "~/api"
 import { ImportButtons } from "~/components/import-button"
-import {
-  Navigation,
-  pageOfAddress,
-  titleOf
-} from "~/components/navigation"
+import { Navigation, readAddress, titleOf } from "~/components/navigation"
 import { SaveBar } from "~/components/save-bar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
@@ -36,7 +32,8 @@ export const App = () => {
   const [status, setStatus] = createSignal<Status>()
   const [offline, setOffline] = createSignal("")
   const [problem, setProblem] = createSignal("")
-  const [page, setPage] = createSignal(pageOfAddress())
+  const [address, setAddress] = createSignal(readAddress())
+  const page = () => address().page
 
   const draft = createDraft(() => void poll())
 
@@ -57,7 +54,10 @@ export const App = () => {
   }
   onSettled(() => {
     void poll()
-    const follow = () => setPage(pageOfAddress())
+    const follow = () => {
+      setAddress(readAddress())
+      scrollTo(0, 0)
+    }
     addEventListener("hashchange", follow)
     return () => {
       clearTimeout(timer)
@@ -93,7 +93,7 @@ export const App = () => {
         <SidebarProvider>
           <Navigation page={page()} status={now()} />
           <SidebarInset class="min-w-0">
-            <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-3 sm:px-6">
+            <header class="sticky top-0 z-10 flex items-center gap-x-3 border-b bg-card px-4 py-3 sm:px-6">
               <SidebarTrigger class="-ml-2" />
               <div class="min-w-0 flex-1">
                 <h1 class="text-lg leading-tight font-semibold">
@@ -110,7 +110,7 @@ export const App = () => {
                 </Button>
               </Show>
             </header>
-            <div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
+            <div class="flex w-full flex-1 flex-col gap-6 p-4 sm:p-6">
               <Show when={offline() || problem()}>
                 <Alert variant="destructive">
                   <AlertDescription>{offline() || problem()}</AlertDescription>
@@ -152,7 +152,12 @@ export const App = () => {
                     </Match>
                     <Match when={section()}>
                       {(name) => (
-                        <SettingsPage draft={draft} section={name()} />
+                        <SettingsPage
+                          draft={draft}
+                          section={name()}
+                          part={address().part}
+                          lists={now().lists}
+                        />
                       )}
                     </Match>
                   </Switch>
@@ -171,12 +176,15 @@ const Activity = (props: { import: Import }) => (
   <Show
     when={props.import.running}
     fallback={
-      <p class="text-sm text-muted-foreground" title={date(props.import.next)}>
+      <p
+        class="text-xs text-muted-foreground sm:text-sm"
+        title={date(props.import.next)}
+      >
         Next import {ago(props.import.next)}
       </p>
     }
   >
-    <p class="text-sm text-muted-foreground" aria-live="polite">
+    <p class="text-xs text-muted-foreground sm:text-sm" aria-live="polite">
       {props.import.dryRun ? "Dry run" : "Importing"}
       {props.import.list ? `: ${props.import.list}` : ": connecting"}
       {props.import.total

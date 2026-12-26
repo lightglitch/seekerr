@@ -31,6 +31,12 @@ export function prepare(path: string, value: Value | null): Value | null {
   return number
 }
 
+/** ready prepares changes for the API. */
+export const ready = (changes: Changes): Changes =>
+  Object.fromEntries(
+    Object.entries(changes).map(([path, value]) => [path, prepare(path, value)])
+  )
+
 /** createDraft has the settings of the file and the changes that are not saved yet. */
 export function createDraft(onSaved: () => void) {
   const [settings, setSettings] = createSignal<Settings>()
@@ -66,20 +72,28 @@ export function createDraft(onSaved: () => void) {
     load: () => run(api.settings),
     save: () =>
       run(async () => {
-        const ready = Object.fromEntries(
-          Object.entries(changes()).map(([path, value]) => [
-            path,
-            prepare(path, value)
-          ])
-        )
-        return api.save(settings()!.revision, ready)
+        return api.save(settings()!.revision, ready(changes()))
       }, onSaved),
     discard: () => {
       setProblem("")
       setChanges({})
     },
     count: () => Object.keys(changes()).length,
-    changed: (path: string) => path in changes(),
+    /** changesOf has the changes of a part, such as "services.radarr". */
+    changesOf: (part: string): Changes =>
+      Object.fromEntries(
+        Object.entries(changes()).filter(([path]) =>
+          path.startsWith(part + ".")
+        )
+      ),
+    /** hasAny tells if any setting of a part is set. */
+    hasAny: (part: string) =>
+      Object.keys({ ...settings()?.values, ...changes() }).some(
+        (path) =>
+          path.startsWith(part + ".") &&
+          (path in changes() ? changes()[path] : saved(path)) != null &&
+          changes()[path] !== ""
+      ),
     /** get is the value to show: undefined when it is not set, or was removed. */
     get: (path: string) =>
       path in changes() ? (changes()[path] ?? undefined) : saved(path),

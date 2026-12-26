@@ -102,3 +102,50 @@
     color-scheme: dark;
   }
 }
+
+/* On a phone, each row of a table is a block: two cells side by side, and the others below. */
+@media (width < 48rem) {
+  .stack,
+  .stack tbody {
+    display: block;
+  }
+  .stack thead {
+    display: none;
+  }
+  .stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.375rem 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .stack td {
+    padding: 0;
+  }
+  .stack td:empty {
+    display: none;
+  }
+  .stack td:first-child {
+    flex: 1 1 50%;
+  }
+  .stack td:nth-child(3) {
+    flex-basis: 100%;
+  }
+  .stack td:nth-child(n + 4) {
+    color: var(--muted-foreground);
+  }
+}
+
+/* Fingers need more room than a mouse. */
+@media (pointer: coarse) {
+  button:not([role="switch"], [role="checkbox"]),
+  input:not([type="checkbox"]),
+  select,
+  [data-sidebar="menu-button"],
+  [role="menuitemradio"] {
+    min-height: 2.5rem;
+  }
+  [data-slot="sidebar-trigger"] {
+    min-width: 2.5rem;
+  }
+}

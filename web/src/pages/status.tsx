@@ -29,7 +29,7 @@ export const StatusPage = (props: {
     <Tiles ratings={props.status.ratings} runs={props.runs} />
     <section class="flex flex-col gap-2">
       <h2 class="text-base font-medium">Lists</h2>
-      <Table class="[&_td]:px-4 [&_th]:px-4">
+      <Table class="stack [&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
@@ -214,7 +214,7 @@ const ListRow = (props: {
         </Show>
       </TableCell>
       <TableCell>
-        <div class="flex justify-end">
+        <div class="flex md:justify-end">
           <ImportButtons
             list={props.list.name}
             disabled={props.busy || props.list.error !== ""}

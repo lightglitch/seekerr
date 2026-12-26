@@ -214,10 +214,12 @@ func TestWebHidesSecrets(t *testing.T) {
 		_, body := s.call("GET", path, "")
 		all += body
 	}
+	_, body := s.call("POST", "/api/connections/test", `{"name":"Radarr","changes":{"services.radarr.apiKey":"TYPEDSECRET"}}`)
+	all += body
 	if !strings.Contains(all, "502") {
 		t.Errorf("no errors to check: %s", all)
 	}
-	for _, secret := range []string{"OMDBSECRET", "MDBSECRET", "TRAKTSECRET", "TMDBSECRET", "HOOKSECRET", "PASSKEY", w.URL + "/slack"} {
+	for _, secret := range []string{"TYPEDSECRET", "OMDBSECRET", "MDBSECRET", "TRAKTSECRET", "TMDBSECRET", "HOOKSECRET", "PASSKEY", w.URL + "/slack"} {
 		if strings.Contains(all, secret) {
 			t.Errorf("%s is in %s", secret, all)
 		}
@@ -325,6 +327,45 @@ func TestWebRefusesWrongSettings(t *testing.T) {
 	// A list that did not work before does not stop other changes.
 	if status, body := s.change(`{"importer.nearMisses":true}`); status != http.StatusOK {
 		t.Errorf("got %d %s", status, body)
+	}
+}
+
+func TestWebTestsConnections(t *testing.T) {
+	w := newWorld(t)
+	path := w.configure(t, feedList)
+	s := w.site(t, path)
+	stolen := 0
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { stolen++ }))
+	defer other.Close()
+	before, _ := os.ReadFile(path)
+	for _, test := range []struct {
+		name, changes string
+		status        int
+		want          string
+	}{
+		{"Radarr", `{}`, http.StatusOK, `"error":"","version":"`},
+		{"Sonarr", `null`, http.StatusOK, `"error":""`},
+		{"Radarr", `{"services.radarr.apiKey":"wrong"}`, http.StatusOK, "rejected the API key"},
+		{"Radarr", `{"services.radarr.quality":"wrong"}`, http.StatusOK, `"profiles":["`}, // the choices still help
+		// The saved key must not go to another server.
+		{"Radarr", `{"services.radarr.url":"` + other.URL + `"}`, http.StatusUnprocessableEntity, "apiKey again"},
+		{"Radarr", `{"services.radarr.url":"` + other.URL + `","services.radarr.apiKey":null}`, http.StatusUnprocessableEntity, "apiKey again"},
+		{"Radarr", `{"services.sonarr.url":"` + other.URL + `"}`, http.StatusUnprocessableEntity, "does not belong"},
+		{"OMDb", `{}`, http.StatusUnprocessableEntity, "only Radarr and Sonarr"},
+	} {
+		status, body := s.call("POST", "/api/connections/test", fmt.Sprintf(`{"name":%q,"changes":%s}`, test.name, test.changes))
+		if status != test.status || !strings.Contains(body, test.want) {
+			t.Errorf("%s %s: got %d %s", test.name, test.changes, status, body)
+		}
+	}
+	if stolen != 0 {
+		t.Error("the other server got a call")
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Error("a test changed the file")
+	}
+	if status, _ := s.call("POST", "/api/connections/test", `{"name":"Radarr"}`, "Origin", "https://evil.example"); status != http.StatusForbidden {
+		t.Errorf("another website got %d", status)
 	}
 }
 

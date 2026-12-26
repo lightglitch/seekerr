@@ -30,6 +30,8 @@ type Server struct {
 type App interface {
 	Overview() Overview
 	Connections(ctx context.Context) []Connection
+	// Test connects to Radarr or Sonarr with changes that are not saved.
+	Test(ctx context.Context, name string, changes map[string]any) (Connection, error)
 	Settings() (*Settings, error)
 	// Save changes settings by their path, and uses them from the next import on.
 	Save(revision string, changes map[string]any) error
@@ -76,6 +78,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) { reply(w, s.App.Connections(r.Context())) })
+	mux.HandleFunc("POST /api/connections/test", s.test)
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/items", s.items)
 	mux.HandleFunc("POST /api/import", s.start)
@@ -171,6 +174,22 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.settings(w, r)
 	}
+}
+
+func (s *Server) test(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Name    string
+		Changes map[string]any
+	}
+	if !read(w, r, &request) {
+		return
+	}
+	connection, err := s.App.Test(r.Context(), request.Name, request.Changes)
+	if err != nil {
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	reply(w, connection)
 }
 
 func (s *Server) runs(w http.ResponseWriter, _ *http.Request) {

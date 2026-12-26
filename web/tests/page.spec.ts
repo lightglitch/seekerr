@@ -56,19 +56,19 @@ test("imports and history", async ({ page }) => {
 
 test("settings", async ({ page }) => {
   await page.goto("/#lists")
-  await page.getByRole("button", { name: /^popular/ }).click()
+  await page.getByRole("link", { name: /^popular/ }).click()
   await expect(page.getByRole("textbox", { name: "Address" })).toHaveAttribute(
     "placeholder",
     /^Saved, on http/
   )
-  const rating = page.getByLabel("Minimum IMDb rating")
+  const rating = page.getByLabel("IMDb rating")
   await rating.fill("abc")
   await save(page).click()
   await expect(page.getByRole("alert")).toContainText("must be a number")
   await rating.fill("9.9")
   await page.getByLabel("Excluded genres").fill("Horror, Music")
-  await page.getByRole("button", { name: /^Use other rules/ }).click()
-  await page.getByLabel("Rules").fill("Year < 1950\nYear < 1960")
+  await page.getByRole("button", { name: "Use own rules" }).click()
+  await page.getByLabel("Reject when").fill("Year < 1950\nYear < 1960")
   await expect(page.getByText("3 changes")).toBeVisible()
 
   // Changes stay when looking at another page.
@@ -97,8 +97,9 @@ test("lists can be added and removed", async ({ page }) => {
   await save(page).click()
   await expect(save(page)).toBeHidden()
 
-  await page.getByRole("button", { name: /^gone/ }).click()
-  await page.getByRole("button", { name: "Remove this list" }).last().click()
+  await page.getByRole("link", { name: "All lists" }).click()
+  await page.getByRole("link", { name: /^gone/ }).click()
+  await page.getByRole("button", { name: "Remove this list" }).click()
   await save(page).click()
   await expect(save(page)).toBeHidden()
   await open(page, "Status")
@@ -114,6 +115,41 @@ test("the address of Radarr needs its key", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("apiKey again")
   await page.getByRole("button", { name: "Discard" }).click()
   await expect(address).toHaveValue(/Radarr$/)
+})
+
+test("connections can be tested before saving", async ({ page }) => {
+  await page.goto("/#libraries")
+  const card = page.getByRole("region", { name: "Radarr" })
+  const test = card.getByRole("button", { name: "Test connection" })
+  const result = card.getByRole("status")
+  await expect(card.getByText("Connected")).toBeVisible()
+  await test.click()
+  await expect(result).toContainText("It works: version")
+
+  await card.getByLabel("API key", { exact: true }).fill("wrong")
+  await expect(card.getByText("Not tested")).toBeVisible()
+  await test.click()
+  await expect(result).toContainText("Radarr rejected the API key")
+  await card.getByLabel("API key", { exact: true }).fill("key")
+  await test.click()
+  await expect(result).toContainText("It works: version")
+
+  await page.getByRole("button", { name: "Discard" }).click()
+  await card.getByLabel("Address").fill("http://evil.example")
+  await test.click()
+  await expect(result).toContainText("apiKey again")
+})
+
+test("data services show which keys are missing", async ({ page }) => {
+  await page.goto("/#services")
+  const card = (name: string) => page.getByRole("region", { name, exact: true })
+  await expect(card("OMDb")).toContainText("Key set")
+  await expect(card("Trakt")).toContainText("Not used")
+  await open(page, "Lists")
+  await page.getByRole("link", { name: /^typo/ }).click()
+  await page.getByLabel("Type").selectOption("trakt")
+  await open(page, "Data services")
+  await expect(card("Trakt")).toContainText("Key missing")
 })
 
 test("the theme is remembered", async ({ page }) => {
@@ -151,7 +187,9 @@ test("the texts of all themes are easy to read", async ({ page }) => {
         context.fillRect(0, 0, 1, 1)
       }
       const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) =>
-        v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
+        v / 255 <= 0.04045
+          ? v / 255 / 12.92
+          : ((v / 255 + 0.055) / 1.055) ** 2.4
       )
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
     }
@@ -184,6 +222,48 @@ test("the texts of all themes are easy to read", async ({ page }) => {
     return found
   })
   expect(weak).toEqual([])
+})
+
+const pages = [
+  "status",
+  "history",
+  "lists",
+  "lists/popular",
+  "filters",
+  "filters/series",
+  "libraries",
+  "services",
+  "notifications",
+  "general"
+]
+
+test("no page is wider than a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto("/#lists/typo")
+  await page
+    .getByLabel("Address")
+    .fill("https://mdblist.com/lists/somebody/a-list-with-a-very-long-name")
+  for (const address of pages) {
+    await page.goto("/#" + address)
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await page.waitForTimeout(300)
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll("main *")]
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+        // A long text that is cut has its own box.
+        .filter((e) => !e.closest(".sr-only, .truncate"))
+        .map((e) => e.outerHTML.slice(0, 120))
+    )
+    expect(wide, address).toEqual([])
+  }
+})
+
+test("a big screen is used completely", async ({ page }) => {
+  await page.setViewportSize({ width: 2200, height: 1000 })
+  await page.goto("/#filters")
+  const card = page.getByRole("region", { name: "Minimum ratings" })
+  const box = (await card.boundingBox())!
+  expect(box.x + box.width).toBeGreaterThan(2150)
 })
 
 test("the menu opens on a phone", async ({ page }) => {

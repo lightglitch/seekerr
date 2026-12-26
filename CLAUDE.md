@@ -45,7 +45,7 @@ go run . check | init | import --dry-run | cron | version
 | `internal/cache`, `internal/store` | Answers that are kept for a day, and the SQLite database with them and the history |
 | `internal/daemon` | The schedule. Only its goroutine may use the importer, which is not safe for others |
 | `internal/web` | The API and page of `cron`. `internal/cli/web.go` connects it |
-| `web` | The page: SolidJS 2, with solid-ui components in `src/components/ui`. Solid 2 differs a lot from 1, read `web/node_modules/solid-js/CHEATSHEET.md` first |
+| `web` | The page: SolidJS 2, with the forms of the settings in `src/components/settings`, and solid-ui components in `src/components/ui`. Solid 2 differs a lot from 1, read `web/node_modules/solid-js/CHEATSHEET.md` first |
 | `internal/httpx` | The only place that makes HTTP calls |
 | `internal/media` | Shared types |
 | `guessit` | Reads release names. **LGPL**, see below |
@@ -59,6 +59,7 @@ README table and the sample configuration.
 - `internal/config/testdata/v1.yaml` is a version 1 file that must keep working.
 - A new setting needs an entry in `defaults` in `internal/config`, or its environment variable is ignored.
 - The page has no sign-in: the API must never answer with keys, webhooks or addresses of lists. `TestWebHidesSecrets` checks it.
+- `webApp.Test` tries settings that are not saved. It goes through `Edit`, which asks for the key again when the address changes. Without that, anybody could send the saved key to their own server.
 - The headers `Remote-*` only give the name to show in the page. Anybody can send them, so they must never allow anything.
 - The colours of the page are in `web/src/app.css`. A new theme is a hue there and a name in `web/src/theme.ts`. The browser tests check the contrast.
 - `internal/config/edit.go` changes single settings in the YAML file. `web` and `logger` must stay out of it: they decide who can open the page and which files are written.
