@@ -62,11 +62,14 @@ type Importer struct {
 	Saved map[string]any
 	// Store is optional.
 	Store interface {
+		Load(parts map[string]any) error
 		Save(parts map[string]any) error
 		AddRun(run store.Run) error
 	}
 	// Progress is called when a list starts and after each item. It is optional.
 	Progress func(list string, done, total int)
+
+	restored bool // whether Saved was loaded
 }
 
 // Sent has what the user already knows.
@@ -124,6 +127,7 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 		selected = i.Lists[at : at+1]
 	}
 
+	i.restore()
 	run := store.Run{Started: time.Now(), DryRun: options.DryRun}
 	shelves, problems := i.connect(ctx, selected)
 	var results []Result
@@ -166,6 +170,17 @@ func record(name string, results []Result, err error) store.ListRun {
 		})
 	}
 	return list
+}
+
+// restore waits until the first import, because the importer before this one can still be saving.
+func (i *Importer) restore() {
+	if i.Store == nil || i.restored {
+		return
+	}
+	i.restored = true
+	if err := i.Store.Load(i.Saved); err != nil {
+		i.Logger.Warn().Msg(err.Error())
+	}
 }
 
 func (i *Importer) save(run store.Run, problems []error) {

@@ -64,10 +64,8 @@ func cronCommand(path *string) *cobra.Command {
 				return err
 			}
 			defer p.close()
-			if schedule == "" {
-				schedule = p.cfg.Cron
-			}
-			d, err := daemon.New(p.app, p.log, daemon.Settings{Schedule: schedule, NearMisses: p.cfg.Importer.NearMisses})
+			p.schedule = schedule
+			d, err := daemon.New(p.app, p.log, p.settings(p.cfg))
 			if err != nil {
 				return err
 			}

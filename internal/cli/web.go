@@ -2,10 +2,18 @@ package cli
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,6 +22,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/arr"
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
+	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/web"
 )
 
@@ -23,7 +32,7 @@ func serve(ctx context.Context, p *program, d *daemon.Daemon) error {
 	if err != nil {
 		return fmt.Errorf("web.listen: %w", err)
 	}
-	api := &web.Server{Daemon: d, Store: p.db, App: newWebApp(p.cfg), Hosts: p.cfg.Web.Hosts}
+	api := &web.Server{Daemon: d, Store: p.db, App: newWebApp(p, d), Hosts: p.cfg.Web.Hosts}
 	server := &http.Server{Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute}
 	p.log.Info().Msgf("The web page is on %s. It has no sign-in, so keep it in your network.", listener.Addr())
 	var wait sync.WaitGroup
@@ -44,12 +53,19 @@ func serve(ctx context.Context, p *program, d *daemon.Daemon) error {
 
 // webApp tells the page about the configuration.
 type webApp struct {
-	mu       sync.Mutex
+	program *program
+	daemon  *daemon.Daemon
+	salt    []byte
+	saving  sync.Mutex
+
+	mu       sync.Mutex // for everything below
 	cfg      *config.Config
 	overview web.Overview
 }
 
-func newWebApp(cfg *config.Config) *webApp { return &webApp{cfg: cfg, overview: overview(cfg)} }
+func newWebApp(p *program, d *daemon.Daemon) *webApp {
+	return &webApp{program: p, daemon: d, salt: []byte(rand.Text()), cfg: p.cfg, overview: overview(p.cfg)}
+}
 
 func (a *webApp) Overview() web.Overview {
 	a.mu.Lock()
@@ -111,4 +127,107 @@ func (a *webApp) Connections(ctx context.Context) []web.Connection {
 	}
 	wait.Wait()
 	return connections
+}
+
+// revision identifies the content of the file. The salt makes it useless for guessing keys.
+func (a *webApp) revision(file []byte) string {
+	mac := hmac.New(sha256.New, a.salt)
+	mac.Write(file)
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// load reads the file again, because the user can also edit it.
+func (a *webApp) load() (file []byte, cfg *config.Config, err error) {
+	path := a.program.cfg.Path
+	if ext := strings.ToLower(filepath.Ext(path)); ext != ".yaml" && ext != ".yml" {
+		return nil, nil, errors.New("only YAML files can be edited here")
+	}
+	if file, err = os.ReadFile(path); err != nil {
+		return nil, nil, err
+	}
+	cfg, err = config.Parse(path, file)
+	return file, cfg, err
+}
+
+func (a *webApp) Settings() (*web.Settings, error) {
+	file, cfg, err := a.load()
+	if cfg == nil {
+		return nil, err
+	}
+	settings := &web.Settings{Revision: a.revision(file), Values: cfg.Values(), Locked: config.Locked()}
+	if err != nil {
+		settings.Problem = err.Error()
+	}
+	return settings, nil
+}
+
+func (a *webApp) Save(revision string, changes map[string]any) error {
+	a.saving.Lock()
+	defer a.saving.Unlock()
+	file, cfg, err := a.load()
+	if cfg == nil {
+		return err
+	}
+	if revision != a.revision(file) {
+		return web.ErrChanged
+	}
+	edited, now, err := cfg.Edit(file, changes)
+	if err != nil {
+		return err
+	}
+	app, err := newApp(now, a.program.log)
+	if err != nil {
+		return err
+	}
+	if a.program.adjust != nil {
+		a.program.adjust(app)
+	}
+	if err := checkLists(app, overview(cfg), changes); err != nil {
+		return err
+	}
+	if _, err := (daemon.Settings{Schedule: now.Cron}).Check(); err != nil {
+		return err
+	}
+	connectStore(app, a.program.db)
+	if err := write(cfg.Path, file, edited); err != nil {
+		return err
+	}
+	if err := a.daemon.Replace(app, a.program.settings(now)); err != nil {
+		return err
+	}
+	a.program.log.Info().Msg("The settings were changed on the web page.")
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.cfg, a.overview = now, overview(now)
+	return nil
+}
+
+// checkLists refuses new mistakes in lists. The ones from before do not stop other changes.
+func checkLists(app *importer.Importer, before web.Overview, changes map[string]any) error {
+	for _, list := range app.Lists {
+		changed := false
+		for path := range changes {
+			changed = changed || strings.HasPrefix(path, "importer.lists."+list.Name+".")
+		}
+		worked := !slices.ContainsFunc(before.Lists, func(l web.List) bool { return l.Name == list.Name && l.Error != "" })
+		if list.Err != nil && (changed || worked) {
+			return fmt.Errorf("list %s: %w", list.Name, list.Err)
+		}
+		if changed && strings.EqualFold(list.Type, "imdb") && !filepath.IsLocal(list.URL) {
+			return fmt.Errorf("list %s: the file must be next to the configuration", list.Name)
+		}
+	}
+	return nil
+}
+
+// write keeps the owner and the permissions of the file, and works when only this file is mounted
+// in Docker. The backup has the content from before.
+func write(path string, before, after []byte) error {
+	if err := os.WriteFile(path+".bak", before, 0o600); err != nil {
+		return fmt.Errorf("the backup failed, so nothing was changed: %w", err)
+	}
+	if err := os.WriteFile(path, after, 0o600); err != nil {
+		return fmt.Errorf("saving failed, and %s.bak has the settings from before: %w", filepath.Base(path), err)
+	}
+	return nil
 }

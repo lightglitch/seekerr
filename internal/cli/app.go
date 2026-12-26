@@ -13,6 +13,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/arr"
 	"github.com/lightglitch/seekerr/v2/internal/config"
+	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/filter"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
@@ -87,14 +88,10 @@ func saved(app *importer.Importer, anime *anilist.Client) map[string]any {
 	return parts
 }
 
-// connectStore restores what was saved after the last import.
+// connectStore keeps a missing database out of the importer.
 func connectStore(app *importer.Importer, db *store.DB) {
-	if db == nil {
-		return
-	}
-	app.Store = db
-	if err := db.Load(app.Saved); err != nil {
-		app.Logger.Warn().Msg(err.Error())
+	if db != nil {
+		app.Store = db
 	}
 }
 
@@ -127,6 +124,13 @@ type program struct {
 	app *importer.Importer
 	log zerolog.Logger
 	db  *store.DB // nil when it does not open
+
+	schedule string                   // replaces the configured one
+	adjust   func(*importer.Importer) // for tests, to use fake services
+}
+
+func (p *program) settings(cfg *config.Config) daemon.Settings {
+	return daemon.Settings{Schedule: cmp.Or(p.schedule, cfg.Cron), NearMisses: cfg.Importer.NearMisses}
 }
 
 func start(path string, console io.Writer) (*program, error) {
@@ -150,7 +154,7 @@ func start(path string, console io.Writer) (*program, error) {
 		log.Warn().Err(err).Msg("There is no history, and a restart forgets the ratings")
 	}
 	connectStore(app, db)
-	return &program{cfg, app, log, db}, nil
+	return &program{cfg: cfg, app: app, log: log, db: db}, nil
 }
 
 func (p *program) close() {

@@ -29,6 +29,20 @@ type Server struct {
 type App interface {
 	Overview() Overview
 	Connections(ctx context.Context) []Connection
+	Settings() (*Settings, error)
+	// Save changes settings by their path, and uses them from the next import on.
+	Save(revision string, changes map[string]any) error
+}
+
+// ErrChanged means that the file is not the one that the page shows.
+var ErrChanged = errors.New("the configuration file changed in the meantime, reload the page")
+
+// Settings is what the page can edit.
+type Settings struct {
+	Revision string            `json:"revision"`
+	Problem  string            `json:"problem"` // when the file is not valid
+	Values   map[string]any    `json:"values"`  // by path
+	Locked   map[string]string `json:"locked"`  // path to environment variable
 }
 
 // Overview is the part of the configuration that needs no calls.
@@ -68,6 +82,8 @@ func (s *Server) Handler() http.Handler {
 		s.Daemon.Stop()
 		reply(w, nil)
 	})
+	mux.HandleFunc("GET /api/settings", s.settings)
+	mux.HandleFunc("PATCH /api/settings", s.save)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "not found") })
 	mux.Handle("/", page(files))
 	// Other websites that the user visits must not use the API.
@@ -114,6 +130,33 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 	reply(w, answer)
+}
+
+func (s *Server) settings(w http.ResponseWriter, _ *http.Request) {
+	settings, err := s.App.Settings()
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	reply(w, settings)
+}
+
+func (s *Server) save(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Revision string
+		Changes  map[string]any
+	}
+	if !read(w, r, &request) {
+		return
+	}
+	switch err := s.App.Save(request.Revision, request.Changes); {
+	case errors.Is(err, ErrChanged):
+		fail(w, http.StatusConflict, err.Error())
+	case err != nil:
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		s.settings(w, r)
+	}
 }
 
 func (s *Server) runs(w http.ResponseWriter, _ *http.Request) {

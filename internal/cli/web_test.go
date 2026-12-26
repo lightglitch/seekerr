@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -36,15 +37,17 @@ func (w *world) site(t *testing.T, path string) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
-	d, err := daemon.New(p.app, zerolog.Nop(), daemon.Settings{Schedule: "0 0 1 1 *"})
+	p.adjust = func(app *importer.Importer) { app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb" }
+	p.adjust(p.app)
+	p.schedule = "0 0 1 1 *"
+	d, err := daemon.New(p.app, zerolog.Nop(), p.settings(p.cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { _ = d.Run(ctx); close(done) }()
-	server := &web.Server{Daemon: d, Store: p.db, App: newWebApp(p.cfg)}
+	server := &web.Server{Daemon: d, Store: p.db, App: newWebApp(p, d)}
 	s := &site{httptest.NewServer(server.Handler()), t, d}
 	t.Cleanup(func() { s.Close(); cancel(); <-done; p.close() })
 	return s
@@ -198,7 +201,7 @@ func TestWebHidesSecrets(t *testing.T) {
 	s := w.site(t, path)
 	s.start(`{"dryRun":true}`)
 	all := ""
-	for _, path := range []string{"/api/status", "/api/connections", "/api/runs", "/api/items?limit=200"} {
+	for _, path := range []string{"/api/status", "/api/connections", "/api/runs", "/api/items?limit=200", "/api/settings"} {
 		_, body := s.call("GET", path, "")
 		all += body
 	}
@@ -243,6 +246,77 @@ func TestDemo(t *testing.T) {
 	}
 	t.Log("http://" + listener.Addr().String())
 	t.Error(http.Serve(listener, s.Config.Handler)) //nolint:gosec // only for development
+}
+
+// change saves settings and returns the answer.
+func (s *site) change(changes string) (int, string) {
+	s.t.Helper()
+	var settings web.Settings
+	s.get("/api/settings", &settings)
+	return s.call("PATCH", "/api/settings", fmt.Sprintf(`{"revision":%q,"changes":%s}`, settings.Revision, changes))
+}
+
+func TestWebSettings(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	path := w.configure(t, "\n  filter: { minImdb: 9 } # high\n"+feedList)
+	s := w.site(t, path)
+	s.start(`{"dryRun":false}`)
+	if len(w.added) != 0 {
+		t.Fatal("the filter does not work")
+	}
+	before, _ := os.ReadFile(path)
+	if status, body := s.change(`{"importer.filter.minImdb":7.5,"importer.lists.newOne.type":"rss","importer.lists.newOne.url":"` + w.URL + `/feed?passkey=PASSKEY"}`); status != http.StatusOK || strings.Contains(body, "PASSKEY") {
+		t.Fatalf("got %d %s", status, body)
+	}
+	after, _ := os.ReadFile(path)
+	backup, _ := os.ReadFile(path + ".bak")
+	if !strings.Contains(string(after), "{minImdb: 7.5} # high") || !strings.Contains(string(after), "passkey=PASSKEY") || !bytes.Equal(before, backup) {
+		t.Errorf("wrong file:\n%s", after)
+	}
+	// It works without a restart.
+	var status web.Overview
+	if s.get("/api/status", &status); len(status.Lists) != 2 || status.Lists[1].Name != "newOne" {
+		t.Errorf("got %+v", status.Lists)
+	}
+	s.start(`{"dryRun":false,"list":"newOne"}`)
+	if len(w.added) != 1 {
+		t.Errorf("added %d", len(w.added))
+	}
+}
+
+func TestWebRefusesWrongSettings(t *testing.T) {
+	w := newWorld(t)
+	path := w.configure(t, feedList+`    broken: { type: wrong, url: x }`)
+	s := w.site(t, path)
+	before, _ := os.ReadFile(path)
+	for changes, want := range map[string]string{
+		`{"cron":"x"}`:          "cron",
+		`{"cron":"0 0 31 2 *"}`: "never happens",
+		`{"services.radarr.url":"http://evil.example"}`:                         "apiKey again",
+		`{"services.radarr.apiKey":null}`:                                       "needs both",
+		`{"web.hosts":["evil.example"]}`:                                        "cannot be changed",
+		`{"logger.file":"/etc/x"}`:                                              "cannot be changed",
+		`{"importer.filter.exclude":["Yeer > 1"]}`:                              "Yeer",
+		`{"importer.lists.feed.type":"nothing"}`:                                "must be one of",
+		`{"importer.lists.a.type":"imdb","importer.lists.a.url":"../../x.csv"}`: "next to the configuration",
+		`{"importer.lists.feed":null,"importer.lists.broken":null}`:             "at least one list",
+		`{"notifications.slack.events":["WRONG"]}`:                              "WRONG",
+	} {
+		if status, body := s.change(changes); status != http.StatusUnprocessableEntity || !strings.Contains(body, want) {
+			t.Errorf("%s: got %d %s", changes, status, body)
+		}
+	}
+	if status, body := s.call("PATCH", "/api/settings", `{"revision":"old","changes":{"cron":"1 1 * * *"}}`); status != http.StatusConflict {
+		t.Errorf("got %d %s", status, body)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) {
+		t.Errorf("the file changed:\n%s", after)
+	}
+	// A list that did not work before does not stop other changes.
+	if status, body := s.change(`{"importer.nearMisses":true}`); status != http.StatusOK {
+		t.Errorf("got %d %s", status, body)
+	}
 }
 
 func TestStopKeepsWhatWasDone(t *testing.T) {

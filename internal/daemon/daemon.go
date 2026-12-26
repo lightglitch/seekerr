@@ -57,14 +57,23 @@ func New(app *importer.Importer, log zerolog.Logger, settings Settings) (*Daemon
 	return d, d.Replace(app, settings)
 }
 
-// Replace uses another importer and settings from the next import on.
-func (d *Daemon) Replace(app *importer.Importer, settings Settings) error {
-	times, err := cron.ParseStandard(settings.Schedule)
+// Check returns the times of the schedule.
+func (s Settings) Check() (cron.Schedule, error) {
+	times, err := cron.ParseStandard(s.Schedule)
 	if err != nil {
-		return fmt.Errorf("invalid schedule: %w", err)
+		return nil, fmt.Errorf("invalid schedule: %w", err)
 	}
 	if times.Next(time.Now()).IsZero() {
-		return fmt.Errorf("the schedule %q never happens", settings.Schedule)
+		return nil, fmt.Errorf("the schedule %q never happens", s.Schedule)
+	}
+	return times, nil
+}
+
+// Replace uses another importer and settings from the next import on.
+func (d *Daemon) Replace(app *importer.Importer, settings Settings) error {
+	times, err := settings.Check()
+	if err != nil {
+		return err
 	}
 	d.mu.Lock()
 	d.app, d.settings, d.times = app, settings, times

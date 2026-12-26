@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/robfig/cron/v3"
 	"github.com/spf13/viper"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/lightglitch/seekerr/v2/internal/filter"
 	"github.com/lightglitch/seekerr/v2/internal/media"
@@ -161,7 +163,25 @@ func Load(path string) (*Config, error) {
 		}
 		return nil, fmt.Errorf("reading the configuration: %w", err)
 	}
-	c := &Config{Path: v.ConfigFileUsed()}
+	data, err := os.ReadFile(v.ConfigFileUsed())
+	if err != nil {
+		return nil, fmt.Errorf("reading the configuration: %w", err)
+	}
+	return decode(v, v.ConfigFileUsed(), data)
+}
+
+// Parse reads the content of a YAML configuration that belongs to a path.
+func Parse(path string, data []byte) (*Config, error) {
+	v := viper.New()
+	v.SetConfigType("yaml")
+	if err := v.ReadConfig(bytes.NewReader(data)); err != nil {
+		return nil, fmt.Errorf("reading the configuration: %w", err)
+	}
+	return decode(v, path, data)
+}
+
+func decode(v *viper.Viper, path string, data []byte) (*Config, error) {
+	c := &Config{Path: path}
 	file := v.AllSettings()
 	for key, value := range defaults {
 		v.SetDefault(key, value)
@@ -187,10 +207,37 @@ func Load(path string) (*Config, error) {
 			c.warn("%q is not a known setting, check the spelling", key)
 		}
 	}
+	c.restoreNames(data)
 	c.upgradeEvents()
 	c.warnMissingRatings()
 	slices.Sort(c.Warnings)
 	return c, c.validate()
+}
+
+// restoreNames gives lists the names that they have in the file, because viper makes them lower case.
+func (c *Config) restoreNames(data []byte) {
+	var file map[string]yaml.Node
+	if yaml.Unmarshal(data, &file) != nil { // JSON and TOML files keep the lower case
+		return
+	}
+	for section, node := range file {
+		var importer map[string]yaml.Node
+		if !strings.EqualFold(section, "importer") || node.Decode(&importer) != nil {
+			continue
+		}
+		for key, node := range importer {
+			var lists map[string]yaml.Node
+			if !strings.EqualFold(key, "lists") || node.Decode(&lists) != nil {
+				continue
+			}
+			for name := range lists {
+				if list, ok := c.Importer.Lists[strings.ToLower(name)]; ok {
+					delete(c.Importer.Lists, strings.ToLower(name))
+					c.Importer.Lists[name] = list
+				}
+			}
+		}
+	}
 }
 
 func (c *Config) warn(format string, args ...any) {
