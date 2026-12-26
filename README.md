@@ -90,6 +90,7 @@ importer:
 | `trakt` | movies, series | `trakt://trending`, `https://trakt.tv/users/name/lists/list`, `.../users/name/watchlist` | Needs a client ID. Also `popular`, `anticipated`, `boxoffice` |
 | `letterboxd` | movies | `https://letterboxd.com/user/` | What a user watched lately. Use `minUserRating` for their favorites |
 | `letterboxd` | movies | `.../user/watchlist/`, `.../user/list/name/` | Experimental: it reads the website, so it can stop working |
+| `anilist` | anime series, movies | `anilist://trending`, `https://anilist.co/user/name/animelist/Planning` | No key needed. Also `popular`, `top_rated`, `airing`, and the other lists of a user |
 | `imdb` | movies, series | `watchlist.csv` | A list [exported from IMDb](https://www.imdb.com/exports/), next to the configuration file. IMDb blocks reading its pages |
 | `rss` | movies, series | `https://example.com/rss` | Release names or plain titles |
 
@@ -117,6 +118,7 @@ Lists run in alphabetical order, so an item in several lists gets the settings o
 | `minImdb`, `minVotes` | This IMDb rating and number of votes |
 | `minMetacritic`, `minRottenTomatoes` | This score, if it has one |
 | `minTrakt`, `minLetterboxd` | This score, if it has one: 0 to 100 on Trakt, 0 to 5 on Letterboxd. Needs an MDBList key |
+| `minAnilist` | This [AniList](https://anilist.co) score from 0 to 100, if it is an anime with a score |
 | `minScores` | A score on this many sites, out of IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd |
 | `minRuntime`, `minYear` | This length in minutes, and year |
 | `minUserRating` | This rating from the Letterboxd user, from 0.5 to 5 |
@@ -135,8 +137,8 @@ exclude:
   - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
-Rules can use `Type`, `Title`, `OtherTitle` (a translation in brackets, only from feeds), `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
-`Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
+Rules can use `Type`, `Title`, `OtherTitle` (a translation in brackets, only from feeds and AniList), `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
+`Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `Ratings.Anilist`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
 `Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
 not exist is 0.
 
@@ -151,6 +153,15 @@ them. This only works for the simple score filters, not for `exclude` rules. Res
 OMDb only has IMDb, Rotten Tomatoes and Metacritic. For the ratings of Trakt and Letterboxd, get a free key in your
 [MDBList preferences](https://mdblist.com/preferences/#api) and set `services.mdblist.apiKey`. MDBList also fills in
 scores that OMDb is missing. Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with it.
+
+#### AniList
+
+AniList has an entry for each season of an anime. Seekerr finds the right series with the IDs of
+[Fribb/anime-lists](https://github.com/Fribb/anime-lists) (ODbL), which it downloads once a day. An item of an AniList
+list has the score of that season, and other items the one of the first season.
+
+These scores are only read when a filter uses them. AniList allows 30 calls per minute, so a first import with many anime
+takes some minutes. They do not count for `minScores`.
 
 ### Notifications
 

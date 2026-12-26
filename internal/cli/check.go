@@ -9,8 +9,10 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
+	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 )
@@ -91,16 +93,26 @@ func checkNotifications(ctx context.Context, cfg *config.Config, app *importer.I
 
 func checkRatings(ctx context.Context, app *importer.Importer, report func(name, detail string, err error)) {
 	known := media.Item{Type: media.Movie, Imdb: "tt0111161"}
-	report("OMDb", "", app.Ratings[0].Enrich(ctx, &known))
-	if len(app.Ratings) == 1 {
-		return
+	for _, ratings := range app.Ratings {
+		switch ratings.(type) {
+		case *mdblist.Client:
+			err := ratings.Enrich(ctx, &known)
+			r := known.Ratings
+			if err == nil && (r.Trakt == 0 || r.Letterboxd == 0) {
+				err = errors.New("the Trakt or Letterboxd rating of a famous movie is missing")
+			}
+			report("MDBList", fmt.Sprintf(", such as Trakt %d and Letterboxd %.1f", r.Trakt, r.Letterboxd), err)
+		case *anilist.Client:
+			anime := media.Item{Type: media.Series, Tvdb: 76885} // Cowboy Bebop
+			err := ratings.Enrich(ctx, &anime)
+			if err == nil && anime.Ratings.Anilist == 0 {
+				err = errors.New("the score of a famous anime is missing")
+			}
+			report("AniList", fmt.Sprintf(", such as %d for Cowboy Bebop", anime.Ratings.Anilist), err)
+		default:
+			report("OMDb", "", ratings.Enrich(ctx, &known))
+		}
 	}
-	err := app.Ratings[1].Enrich(ctx, &known)
-	r := known.Ratings
-	if err == nil && (r.Trakt == 0 || r.Letterboxd == 0) {
-		err = errors.New("the Trakt or Letterboxd rating of a famous movie is missing")
-	}
-	report("MDBList", fmt.Sprintf(", such as Trakt %d and Letterboxd %.1f", r.Trakt, r.Letterboxd), err)
 }
 
 // checkList returns the first item of a list.

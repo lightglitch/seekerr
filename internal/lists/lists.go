@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -37,8 +38,9 @@ type Reader struct{ sources map[string]source }
 type Keys struct{ Trakt, Tmdb string }
 
 // NewReader creates a reader.
-func NewReader(keys Keys, client *httpx.Client) *Reader {
+func NewReader(keys Keys, client *httpx.Client, anime *anilist.Client) *Reader {
 	return &Reader{map[string]source{
+		"anilist":    &aniList{anime},
 		"imdb":       &imdb{client},
 		"letterboxd": newLetterboxd(client),
 		"mdblist":    &mdblist{"https://mdblist.com", client},

@@ -10,6 +10,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/utahta/go-cronowriter"
 
+	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/arr"
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/filter"
@@ -30,11 +31,15 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 	if err != nil {
 		return nil, err
 	}
-	reader := lists.NewReader(lists.Keys{Trakt: cfg.Services.Trakt.APIKey, Tmdb: cfg.Services.Tmdb.APIKey}, client)
+	anime := anilist.New(client)
+	reader := lists.NewReader(lists.Keys{Trakt: cfg.Services.Trakt.APIKey, Tmdb: cfg.Services.Tmdb.APIKey}, client, anime)
 	app := &importer.Importer{Logger: log, Reader: reader, Notifier: notifier}
 	app.Ratings = []importer.Ratings{omdb.New(cfg.Services.Omdb.APIKey, client)}
 	if key := cfg.Services.Mdblist.APIKey; key != "" {
 		app.Ratings = append(app.Ratings, mdblist.New(key, client))
+	}
+	if cfg.Importer.NeedsAnilist() {
+		app.Ratings = append(app.Ratings, anime)
 	}
 	if cfg.Services.Radarr.URL != "" {
 		app.Libraries = append(app.Libraries, arr.NewRadarr(cfg.Services.Radarr, client))

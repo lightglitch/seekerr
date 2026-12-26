@@ -215,16 +215,27 @@ func (c *Config) warnMissingRatings() {
 	if c.Services.Mdblist.APIKey != "" {
 		return
 	}
-	filters := []filter.Config{c.Importer.Filter}
-	if c.Importer.SeriesFilter != nil {
-		filters = append(filters, *c.Importer.SeriesFilter)
-	}
-	for _, list := range c.Importer.Lists {
-		filters = append(filters, list.Filter)
-	}
-	if slices.ContainsFunc(filters, func(f filter.Config) bool { return f.MinTrakt != nil || f.MinLetterboxd != nil }) {
+	if slices.ContainsFunc(c.Importer.filters(), func(f filter.Config) bool { return f.MinTrakt != nil || f.MinLetterboxd != nil }) {
 		c.warn("minTrakt and minLetterboxd do nothing without services.mdblist.apiKey")
 	}
+}
+
+func (i Importer) filters() []filter.Config {
+	filters := []filter.Config{i.Filter}
+	if i.SeriesFilter != nil {
+		filters = append(filters, *i.SeriesFilter)
+	}
+	for _, list := range i.Lists {
+		filters = append(filters, list.Filter)
+	}
+	return filters
+}
+
+// NeedsAnilist tells if a filter uses the scores of AniList, which are slow to get.
+func (i Importer) NeedsAnilist() bool {
+	return slices.ContainsFunc(i.filters(), func(f filter.Config) bool {
+		return f.MinAnilist != nil || slices.ContainsFunc(f.Exclude, func(rule string) bool { return strings.Contains(rule, "Anilist") })
+	})
 }
 
 // upgrade reads version 1 settings that have a new name. They become defaults, so new names win.

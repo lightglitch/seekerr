@@ -91,6 +91,7 @@ importer:
     minRottenTomatoes: 75 # only when there is a score
     minTrakt: 70 # from 0 to 100, only when there is a score. Needs services.mdblist
     minLetterboxd: 3.5 # from 0 to 5, only when there is a score. Needs services.mdblist
+    # minAnilist: 75 # from 0 to 100, only for anime
     minScores: 2 # sites with a score: IMDb, Metacritic, Rotten Tomatoes, Trakt and Letterboxd
     minRuntime: 20 # minutes
     # minYear: 2000
@@ -137,6 +138,13 @@ importer:
       filter:
         minUserRating: 4
 
+    # anime:
+    #   type: anilist
+    #   media: series
+    #   url: "anilist://trending" # or https://anilist.co/user/name/animelist/Planning
+    #   filter:
+    #     minAnilist: 80
+    #
     # watchlist:
     #   type: imdb
     #   url: "watchlist.csv" # exported from IMDb, next to this file

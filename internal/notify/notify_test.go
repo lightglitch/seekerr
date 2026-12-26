@@ -17,7 +17,7 @@ import (
 var movie = &media.Candidate{
 	Item: media.Item{
 		Type: media.Movie, Title: "Tom & <Jerry> [REC]", Year: 2026, Imdb: "tt1", Genre: []string{"Drama"}, Runtime: 100,
-		Ratings: media.Ratings{Imdb: 7.4, Trakt: 79, Letterboxd: 4.1},
+		Ratings: media.Ratings{Imdb: 7.4, Trakt: 79, Letterboxd: 4.1, Anilist: 84},
 	},
 	Overview: "A story.", Poster: "https://image/a.jpg",
 }
@@ -63,7 +63,7 @@ func TestAdded(t *testing.T) {
 		"telegram": `<b><a href="https://www.imdb.com/title/tt1">Tom &amp; &lt;Jerry&gt; [REC] (2026)</a></b>`,
 	} {
 		body := plain(got[name])
-		for _, want := range []string{title, "Added movie from releases", "IMDb 7.4 · Trakt 79% · Letterboxd 4.1", "Drama · 100 min", "A story.", "https://image/a.jpg"} {
+		for _, want := range []string{title, "Added movie from releases", "IMDb 7.4 · Trakt 79% · Letterboxd 4.1 · AniList 84%", "Drama · 100 min", "A story.", "https://image/a.jpg"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s: %s is missing from %s", name, want, body)
 			}

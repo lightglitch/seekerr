@@ -182,6 +182,7 @@ func facts(item media.Item) []string {
 	add(r.Metacritic > 0, "Metacritic %d", r.Metacritic)
 	add(r.Trakt > 0, "Trakt %d%%", r.Trakt)
 	add(r.Letterboxd > 0, "Letterboxd %.1f", r.Letterboxd)
+	add(r.Anilist > 0, "AniList %d%%", r.Anilist)
 	if len(item.Genre) > 0 {
 		details = append(details, strings.Join(item.Genre, ", "))
 	}

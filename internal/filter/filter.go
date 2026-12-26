@@ -23,6 +23,7 @@ type Config struct {
 	MinRottenTomatoes *int
 	MinTrakt          *int
 	MinLetterboxd     *float64
+	MinAnilist        *int
 	MinScores         *int // sites with a score
 	MinRuntime        *int
 	MinYear           *int
@@ -101,6 +102,7 @@ func (f *Filter) Reject(item media.Item) (reason string, nearMiss bool) {
 		critics("Rotten Tomatoes %d is below %d", r.RottenTomatoes, c.MinRottenTomatoes),
 		critics("Trakt %d is below %d", r.Trakt, c.MinTrakt),
 		critics("Letterboxd %.1f is below %.1f", r.Letterboxd, c.MinLetterboxd),
+		critics("AniList %d is below %d", r.Anilist, c.MinAnilist),
 		below("%d sites have a score, less than %d", r.Sites(), c.MinScores),
 		below("runtime %d is below %d", item.Runtime, c.MinRuntime),
 		below("year %d is below %d", item.Year, c.MinYear),

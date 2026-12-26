@@ -117,7 +117,7 @@ func TestRatingsWithoutMDBList(t *testing.T) {
 }
 
 func TestEveryFilterSettingCanBeInTheFile(t *testing.T) {
-	const settings = `{ limit: 5, minImdb: 7.5, minVotes: 10, minMetacritic: 1, minRottenTomatoes: 2, minTrakt: 3, minLetterboxd: 3.5,
+	const settings = `{ limit: 5, minImdb: 7.5, minVotes: 10, minMetacritic: 1, minRottenTomatoes: 2, minTrakt: 3, minLetterboxd: 3.5, minAnilist: 4,
       minScores: 4, minRuntime: 5, minYear: 6, minUserRating: 4.5, genres: [A], excludeGenres: [B], exclude: ["Year < 1"] }`
 	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
 	c, err := load(t, minimal+"      filter: "+settings+"\n  filter: "+settings+"\n  seriesFilter: "+settings+"\n")

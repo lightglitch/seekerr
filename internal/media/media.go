@@ -29,9 +29,10 @@ type Ratings struct {
 	Metacritic     int
 	Trakt          int     // from 0 to 100, needs MDBList
 	Letterboxd     float64 // from 0 to 5, needs MDBList
+	Anilist        int     // from 0 to 100, only for anime
 }
 
-// Sites is the number of sites with a score.
+// Sites is the number of sites with a score. AniList does not count, because it only has anime.
 func (r Ratings) Sites() int {
 	count := 0
 	for _, known := range []bool{r.Imdb > 0, r.RottenTomatoes > 0, r.Metacritic > 0, r.Trakt > 0, r.Letterboxd > 0} {
@@ -48,7 +49,7 @@ func (r Ratings) Sites() int {
 type Item struct {
 	Type         Type
 	Title        string
-	OtherTitle   string // a translation, only from feeds
+	OtherTitle   string // a translation, only from feeds and AniList
 	Year         int
 	Imdb         string
 	Tmdb         int

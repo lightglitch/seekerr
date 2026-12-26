@@ -37,6 +37,7 @@ go run . check | init | import --dry-run | cron | version
 | `internal/lists` | List sites, one file each, behind the `source` interface |
 | `internal/filter` | Simple filters and Expr rules |
 | `internal/omdb`, `internal/mdblist` | Ratings, with a cache. MDBList is optional |
+| `internal/anilist` | Anime: lists, scores and the IDs that connect them to TheTVDB |
 | `internal/arr` | Radarr and Sonarr, on a shared client |
 | `internal/importer` | Decides what to do with each item |
 | `internal/notify` | Messages. Each service is a function in `formats.go` |

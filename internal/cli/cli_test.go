@@ -14,6 +14,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
@@ -79,6 +80,10 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, w.omdbRuntime, rating)
 	case "mdblist/imdb/movie/tt65", "mdblist/imdb/show/" + imdbID("Some Show"):
 		reply(`{"ratings":[{"source":"imdb","value":1,"score":10},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82}]}`)
+	case "ids":
+		reply(`[{"type":"TV","anilist_id":1,"tvdb_id":77}]`)
+	case "anilist":
+		reply(`{"data":{"Page":{"media":[{"id":1,"averageScore":74}]}}}`)
 	case "slack":
 		body, _ := io.ReadAll(r.Body)
 		w.messages = append(w.messages, string(body))
@@ -341,6 +346,42 @@ func TestRulesSeeTheDataOfEveryService(t *testing.T) {
 				t.Errorf("%s, rule %s: got %q, want %q (%+v)", test.service, rule, got, want, results)
 			}
 		}
+	}
+}
+
+func TestAnilistScores(t *testing.T) {
+	for _, test := range []struct {
+		status       int
+		filter, want string
+		wantAnilist  bool
+	}{
+		{0, "{ minAnilist: 74 }", "feed:added", true},
+		{0, "{ minAnilist: 75 }", "feed:near miss", true},
+		{0, "{ exclude: ['Ratings.Anilist == 74'] }", "feed:rejected", true},
+		{http.StatusTooManyRequests, "{ minAnilist: 74 }", "feed:failed", true},
+		{http.StatusTooManyRequests, "{ minImdb: 7 }", "feed:added", false},
+	} {
+		w := newWorld(t)
+		w.feed = []string{"Some.Show.S01E01.720p.WEB"}
+		if test.status != 0 {
+			w.broken["POST anilist"] = test.status
+		}
+		app := w.app(t, `
+  lists:
+    feed: { type: rss, media: series, url: "URL/feed", filter: `+test.filter+` }
+`)
+		anime, ok := app.Ratings[len(app.Ratings)-1].(*anilist.Client)
+		if ok != test.wantAnilist {
+			t.Fatalf("%s: AniList is used: %t", test.filter, ok)
+		}
+		if ok {
+			anime.URL, anime.MapURL, anime.Pause = w.URL+"/anilist", w.URL+"/ids", 0
+		}
+		results, err := app.Run(t.Context(), importer.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expect(t, results, test.want)
 	}
 }
 

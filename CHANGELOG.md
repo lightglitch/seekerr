@@ -13,11 +13,12 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 
 - Series, through Sonarr 4. Lists have a new `media` setting: `movie`, `series` or `both`.
 - Settings `quality`, `rootFolder` and `monitor` for single lists.
-- List types `mdblist`, `tmdb` and `letterboxd`, and Trakt shows and watchlists.
+- List types `anilist`, `mdblist`, `tmdb` and `letterboxd`, and Trakt shows and watchlists.
 - Commands `init`, to create a configuration, and `check`, to test it.
 - `import --dry-run`, which shows what would be added and why the rest is rejected.
 - Simple filters such as `minImdb`, `minVotes`, `genres` and `excludeGenres`, and a separate `seriesFilter`.
 - Optional Trakt and Letterboxd ratings from MDBList, with the filters `minTrakt` and `minLetterboxd`.
+- Scores of anime from AniList, with the filter `minAnilist`.
 - Filter `minScores`, for the number of sites that need to have a score.
 - Notifications through Discord and Telegram, and `check --notify` to test them.
 - Events `ADDED_SERIES`, and `PROBLEMS` for lists and services that stop working.

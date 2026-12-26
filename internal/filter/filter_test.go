@@ -54,6 +54,7 @@ func TestSettings(t *testing.T) {
 		{"MinRottenTomatoes", Config{MinRottenTomatoes: ptr(70)}, media.Item{Ratings: ratings{RottenTomatoes: 70}}, media.Item{Ratings: ratings{RottenTomatoes: 69}}, "Rotten Tomatoes 69 is below 70"},
 		{"MinTrakt", Config{MinTrakt: ptr(70)}, media.Item{Ratings: ratings{Trakt: 70}}, media.Item{Ratings: ratings{Trakt: 69}}, "Trakt 69 is below 70"},
 		{"MinLetterboxd", Config{MinLetterboxd: ptr(3.5)}, media.Item{Ratings: ratings{Letterboxd: 3.5}}, media.Item{Ratings: ratings{Letterboxd: 3.4}}, "Letterboxd 3.4 is below 3.5"},
+		{"MinAnilist", Config{MinAnilist: ptr(75)}, media.Item{Ratings: ratings{Anilist: 75}}, media.Item{Ratings: ratings{Anilist: 74}}, "AniList 74 is below 75"},
 		{"MinScores", Config{MinScores: ptr(2)}, media.Item{Ratings: ratings{Imdb: 8, Trakt: 80}}, media.Item{Ratings: ratings{Imdb: 8}}, "1 sites have a score, less than 2"},
 		{"MinRuntime", Config{MinRuntime: ptr(60)}, media.Item{Runtime: 60}, media.Item{Runtime: 59}, "runtime 59 is below 60"},
 		{"MinYear", Config{MinYear: ptr(2000)}, media.Item{Year: 2000}, media.Item{Year: 1999}, "year 1999 is below 2000"},
@@ -93,7 +94,7 @@ func TestRuleFields(t *testing.T) {
 	item := media.Item{
 		Type: media.Series, Title: "The Wire", OtherTitle: "Bajo escucha", Year: 2002, Imdb: "tt0306414", Tmdb: 1438, Tvdb: 79126,
 		ImdbVotes: 400000, Genre: []string{"Crime", "Drama"}, Language: []string{"English"}, Runtime: 59,
-		Ratings:      media.Ratings{Imdb: 9.3, RottenTomatoes: 95, Metacritic: 91, Trakt: 93, Letterboxd: 4.5},
+		Ratings:      media.Ratings{Imdb: 9.3, RottenTomatoes: 95, Metacritic: 91, Trakt: 93, Letterboxd: 4.5, Anilist: 88},
 		CountRatings: 3, UserRating: 5, Seasons: 5, Status: "ended", Network: "HBO",
 	}
 	// Each rule is true for this item.
@@ -113,6 +114,7 @@ func TestRuleFields(t *testing.T) {
 		"Ratings.RottenTomatoes": `Ratings.RottenTomatoes == 95`,
 		"Ratings.Metacritic":     `Ratings.Metacritic == 91`,
 		"Ratings.Trakt":          `Ratings.Trakt == 93`,
+		"Ratings.Anilist":        `Ratings.Anilist == 88`,
 		"Ratings.Letterboxd":     `Ratings.Letterboxd >= 4.5`,
 		"CountRatings":           `CountRatings == 3`,
 		"UserRating":             `UserRating == 5`,

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lightglitch/seekerr/v2/internal/anilist"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -36,7 +37,10 @@ func serve(t *testing.T, pages map[string]string) (*Reader, string) {
 	}))
 	t.Cleanup(server.Close)
 	client := &httpx.Client{}
+	anime := anilist.New(client)
+	anime.URL, anime.MapURL, anime.Pause = server.URL+"/graphql", server.URL+"/ids", 0
 	return &Reader{map[string]source{
+		"anilist":    &aniList{anime},
 		"imdb":       &imdb{client},
 		"letterboxd": &letterboxd{url: server.URL + "/", http: client},
 		"mdblist":    &mdblist{server.URL, client},
@@ -64,9 +68,13 @@ func TestSources(t *testing.T) {
 		"/users/me/lists/x/items/shows?1": `[{"rank":1,"show":{"title":"B","year":2002,"ids":{"tvdb":6}}}]`,
 		"/users/me/lists/x/items/shows?2": `[{"rank":2,"show":{"title":"C","year":2003,"ids":{"tvdb":7}}}]`,
 		"/feed":                           `<rss version="2.0"><channel><item><title>A.2001.1080p.BluRay</title></item><item><title>A.2001.720p.BluRay</title></item><item><title>B.S01E01.720p</title></item></channel></rss>`,
-		"/me/watchlist/":                  `<div data-item-slug="a" data-item-name="A (2001)"></div><a class="next" href="#">x</a>`,
-		"/me/watchlist/page/2/":           `<div data-item-slug="b" data-item-name="B &amp; C (2002)"></div>`,
-		"/me/list/empty/":                 `<html></html>`,
+		"/ids":                            `[{"type":"TV","anilist_id":1,"tvdb_id":6}]`,
+		// One answer for both queries.
+		"/graphql": `{"data":{"Page":{"media":[{"id":1,"title":{"romaji":"A"},"format":"TV","startDate":{"year":2001}}]},
+			"MediaListCollection":{"lists":[{"entries":[{"media":{"id":2,"title":{"romaji":"B"},"format":"MOVIE","startDate":{"year":2002}}}]}]}}}`,
+		"/me/watchlist/":        `<div data-item-slug="a" data-item-name="A (2001)"></div><a class="next" href="#">x</a>`,
+		"/me/watchlist/page/2/": `<div data-item-slug="b" data-item-name="B &amp; C (2002)"></div>`,
+		"/me/list/empty/":       `<html></html>`,
 		"/me/rss/": `<rss version="2.0" xmlns:letterboxd="https://letterboxd.com" xmlns:tmdb="https://themoviedb.org"><channel>
 			<item><title>A list</title></item>
 			<item><title>A, 2001</title><letterboxd:filmTitle>A</letterboxd:filmTitle><letterboxd:filmYear>2001</letterboxd:filmYear>
@@ -83,6 +91,9 @@ func TestSources(t *testing.T) {
 		{"tmdb", "https://www.themoviedb.org/list/7-name", series, "series B 0  2 0"},
 		{"trakt", "trakt://movies/popular", movies, "movie A 2001 tt1 1 0"},
 		{"trakt", "https://trakt.tv/users/me/lists/x?sort=rank,asc", series, "series B 2002  0 6|series C 2003  0 7"},
+		{"anilist", "anilist://trending", series, "series A 2001  0 6"},
+		{"anilist", "https://anilist.co/user/me/animelist/Completed", both, "movie B 2002  0 0"},
+		{"anilist", "https://anilist.co/user/me/", movies, "movie B 2002  0 0"},
 		{"rss", url + "/feed", movies, "movie A 2001  0 0"},
 		{"rss", url + "/feed", both, "movie A 2001  0 0|series B 0  0 0"},
 		{"imdb", csv, movies, "movie A, B 2001 tt1 0 0"},
@@ -118,9 +129,12 @@ func TestSources(t *testing.T) {
 }
 
 func TestCheck(t *testing.T) {
-	reader := NewReader(Keys{Trakt: "key", Tmdb: "key"}, &httpx.Client{})
+	reader := NewReader(Keys{Trakt: "key", Tmdb: "key"}, &httpx.Client{}, nil)
 	for _, list := range []List{
 		{Type: "torrent"},
+		{Type: "anilist", URL: "anilist://best", Media: series},
+		{Type: "anilist", URL: "https://anilist.co/user/me/animelist/Favourites", Media: series},
+		{Type: "anilist", URL: "https://anilist.co/anime/1", Media: series},
 		{Type: "imdb", URL: "https://www.imdb.com/list/ls016522954/", Media: movies},
 		{Type: "trakt", URL: "trakt://movies/trending", Media: series},
 		{Type: "tmdb", URL: "tmdb://upcoming", Media: both},
@@ -132,7 +146,7 @@ func TestCheck(t *testing.T) {
 			t.Errorf("accepted %+v", list)
 		}
 	}
-	if NewReader(Keys{}, &httpx.Client{}).Check(List{Type: "tmdb", URL: "tmdb://trending", Media: movies}) == nil {
+	if NewReader(Keys{}, &httpx.Client{}, nil).Check(List{Type: "tmdb", URL: "tmdb://trending", Media: movies}) == nil {
 		t.Error("accepted a TMDB list without a key")
 	}
 }
