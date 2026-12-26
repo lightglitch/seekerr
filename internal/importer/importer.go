@@ -20,7 +20,7 @@ import (
 type Library interface {
 	Name() string
 	Media() media.Type
-	Connect(ctx context.Context) (warning string, err error)
+	Connect(ctx context.Context) error
 	Existing(ctx context.Context) ([]media.Item, error)
 	Excluded(ctx context.Context) ([]media.Item, error)
 	Lookup(ctx context.Context, item media.Item) (*media.Candidate, error)
@@ -51,13 +51,15 @@ type Importer struct {
 	}
 	Ratings  []Ratings // each one adds to the ones before
 	Notifier interface {
-		Send(ctx context.Context, event notify.Event) error
+		Send(ctx context.Context, event notify.Event) (delivered int, err error)
 	}
 
 	// told has the near misses already sent, so that cron does not repeat them.
 	told media.Index
 	// problems has the ones of the last import, for the same reason.
 	problems string
+	// failures has the failed items already sent, with the reason.
+	failures map[string]bool
 }
 
 // Options changes an import.
@@ -121,7 +123,7 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 	}
 	i.sendNearMisses(ctx, options, results, shelves)
 	i.sendSummary(ctx, options, notify.FinishAllFeeds, "", results)
-	i.sendProblems(ctx, options, problems)
+	i.sendProblems(ctx, options, problems, results)
 	return results, errors.Join(problems...)
 }
 
@@ -145,12 +147,8 @@ func (i *Importer) connect(ctx context.Context, selected []List) (map[media.Type
 }
 
 func (i *Importer) load(ctx context.Context, library Library) (*shelf, error) {
-	warning, err := library.Connect(ctx)
-	if err != nil {
+	if err := library.Connect(ctx); err != nil {
 		return nil, err
-	}
-	if warning != "" {
-		i.Logger.Warn().Msg(warning)
 	}
 	existing, err := library.Existing(ctx)
 	if err != nil {
@@ -412,7 +410,7 @@ func (i *Importer) sendNearMisses(ctx context.Context, options Options, results 
 	}
 }
 
-// sendSummary tells what was added, unless nothing happened.
+// sendSummary tells what was added, if anything.
 func (i *Importer) sendSummary(ctx context.Context, options Options, name, list string, results []Result) {
 	event := notify.Event{Name: name, List: list}
 	for _, r := range results {
@@ -429,33 +427,57 @@ func (i *Importer) sendSummary(ctx context.Context, options Options, name, list 
 		}
 		event.Lines = append(event.Lines, notify.Line{Item: &r.Item})
 	}
-	if event.Movies+event.Series+event.Failed > 0 {
+	if event.Movies+event.Series > 0 {
 		i.send(ctx, options, event)
 	}
 }
 
-// sendProblems tells about lists and services that do not work, when that changes.
-func (i *Importer) sendProblems(ctx context.Context, options Options, problems []error) {
+// sendProblems tells about lists and services that do not work, when that changes, and about items
+// that failed, once.
+func (i *Importer) sendProblems(ctx context.Context, options Options, problems []error, results []Result) {
+	if ctx.Err() != nil { // when stopping, the only problem is that
+		return
+	}
 	event := notify.Event{Name: notify.Problems}
 	text := ""
 	for _, problem := range problems {
-		event.Lines = append(event.Lines, notify.Line{Text: problem.Error()})
 		text += problem.Error() + "\n"
 	}
-	// When stopping, the only problem is that.
-	if text != i.problems && ctx.Err() == nil && i.send(ctx, options, event) {
-		i.problems = text
+	if text != i.problems {
+		for _, problem := range problems {
+			event.Lines = append(event.Lines, notify.Line{Text: problem.Error()})
+		}
+	}
+	var failures []string
+	for _, r := range results {
+		failure := r.Item.String() + ": " + r.Reason
+		if r.Outcome != Failed || i.failures[failure] || slices.Contains(failures, failure) {
+			continue
+		}
+		failures = append(failures, failure)
+		event.Lines = append(event.Lines, notify.Line{Item: &r.Item, Text: r.Reason})
+	}
+	if (text == i.problems && len(failures) == 0) || !i.send(ctx, options, event) {
+		return
+	}
+	i.problems = text
+	if i.failures == nil {
+		i.failures = map[string]bool{}
+	}
+	for _, failure := range failures {
+		i.failures[failure] = true
 	}
 }
 
-// send reports whether the event was sent.
+// send reports whether the event was sent. One service is enough, because sending it again would
+// repeat it on the ones that work.
 func (i *Importer) send(ctx context.Context, options Options, event notify.Event) bool {
 	if options.DryRun {
 		return false
 	}
-	if err := i.Notifier.Send(ctx, event); err != nil {
+	delivered, err := i.Notifier.Send(ctx, event)
+	if err != nil {
 		i.Logger.Error().Err(err).Msg("Notification failed")
-		return false
 	}
-	return true
+	return err == nil || delivered > 0
 }

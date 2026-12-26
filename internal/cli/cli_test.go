@@ -486,6 +486,45 @@ func TestProblemsAndSummaries(t *testing.T) {
 	step("added 1 movie and 0 series", "problems of the last import are solved")
 	w.library = `[{"title":"Movie A","tmdbId":65}]`
 	step()
+
+	// Radarr refuses the additions.
+	w.library = "[]"
+	w.broken["POST Radarr/api/v3/movie"] = http.StatusBadRequest
+	step("Movie A")
+	step() // the same failure
+	w.feed = []string{"Movie A", "Movie B"}
+	step("Movie B")
+	if strings.Contains(w.messages[0], "Movie A") {
+		t.Errorf("a failure was sent again: %s", w.messages[0])
+	}
+}
+
+func TestBrokenWebhookDoesNotRepeatTheOthers(t *testing.T) {
+	w := newWorld(t)
+	w.broken["GET feed"] = http.StatusForbidden
+	w.broken["POST gotify"] = http.StatusBadGateway
+	app := w.app(t, feedList)
+	notifier, err := notify.New(map[string]config.Webhook{"slack": {Webhook: w.URL + "/slack"}, "gotify": {Webhook: w.URL + "/gotify"}}, &httpx.Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Notifier = notifier
+	for range 2 {
+		_, _ = app.Run(t.Context(), importer.Options{})
+	}
+	if got := strings.Count(strings.Join(w.messages, ""), "403 Forbidden"); got != 1 {
+		t.Errorf("sent the problem %d times: %v", got, w.messages)
+	}
+}
+
+func TestUnknownRootFolder(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_RADARR_ROOTFOLDER", "/wrong")
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	results, err := w.app(t, feedList).Run(t.Context(), importer.Options{})
+	if err == nil || !strings.Contains(err.Error(), `Radarr does not have the root folder "/wrong"`) || len(results)+len(w.added) != 0 {
+		t.Errorf("got %v and %v", results, err)
+	}
 }
 
 func TestRuntimeOfTheLibrary(t *testing.T) {

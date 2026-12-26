@@ -71,6 +71,7 @@ type Importer struct {
 
 type List struct {
 	Type, URL, Media string
+	Anime            bool // a feed with Japanese titles
 	Filter           filter.Config
 
 	// These replace the settings of Radarr or Sonarr.
@@ -285,6 +286,11 @@ func (c *Config) validate() error {
 	check((s.Sonarr.URL == "") == (s.Sonarr.APIKey == ""), "services.sonarr needs both url and apiKey")
 	check(s.Radarr.URL != "" || s.Sonarr.URL != "", "configure services.radarr, services.sonarr or both")
 	check(s.Omdb.APIKey != "", "services.omdb.apiKey is missing, get a free key at https://www.omdbapi.com/apikey.aspx")
+	if strings.EqualFold(s.Radarr.MinimumAvailability, "preDB") {
+		c.warn("Radarr no longer has the minimumAvailability \"preDB\", so seekerr uses \"released\"")
+		s.Radarr.MinimumAvailability = "released"
+	}
+	oneOf("services.radarr.minimumAvailability", &s.Radarr.MinimumAvailability, "announced", "inCinemas", "released", "tba")
 	oneOf("services.sonarr.seriesType", &s.Sonarr.SeriesType, "standard", "daily", "anime")
 	oneOf("services.sonarr.monitor", &s.Sonarr.Monitor, monitors...)
 	check(len(c.Importer.Lists) > 0, "importer.lists needs at least one list")
@@ -320,11 +326,15 @@ func (l List) Types() []media.Type {
 func (i Importer) FilterFor(list List, t media.Type) filter.Config {
 	base := i.Filter
 	if t == media.Series {
-		rating, votes := 7.0, 1000
-		base = filter.Config{MinImdb: &rating, MinVotes: &votes}
+		base = filter.Config{}
 		if i.SeriesFilter != nil {
 			base = *i.SeriesFilter
 		}
+	}
+	// Without any filter, everything in the lists would be added.
+	if base.Empty() {
+		rating, votes := 7.0, 1000
+		base.MinImdb, base.MinVotes = &rating, &votes
 	}
 	return filter.Merge(base, list.Filter)
 }

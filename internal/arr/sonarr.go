@@ -27,17 +27,17 @@ func NewSonarr(cfg config.Sonarr, http *httpx.Client) *Sonarr {
 // Media is always media.Series.
 func (s *Sonarr) Media() media.Type { return media.Series }
 
-// Connect checks the settings. The warning is a problem that may not matter.
-func (s *Sonarr) Connect(ctx context.Context) (string, error) {
-	options, warning, err := s.connect(ctx, media.Target{Quality: s.cfg.Quality, RootFolder: s.cfg.RootFolder})
+// Connect checks the settings.
+func (s *Sonarr) Connect(ctx context.Context) error {
+	options, err := s.connect(ctx, media.Target{Quality: s.cfg.Quality, RootFolder: s.cfg.RootFolder})
 	if err != nil {
-		return "", err
+		return err
 	}
 	major, _, _ := strings.Cut(options.Version, ".")
 	if n, err := strconv.Atoi(major); err == nil && n < 4 {
-		return "", fmt.Errorf("version %s of Sonarr is too old, seekerr needs version 4", options.Version)
+		return fmt.Errorf("version %s of Sonarr is too old, seekerr needs version 4", options.Version)
 	}
-	return warning, nil
+	return nil
 }
 
 // Existing returns the series in the library.

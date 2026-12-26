@@ -24,6 +24,7 @@ type Client struct {
 	last   time.Time
 	ids    *mapping
 	scores map[int]score
+	titles map[string]found
 }
 
 type score struct {
@@ -37,7 +38,7 @@ func New(client *httpx.Client) *Client {
 		URL:    "https://graphql.anilist.co",
 		MapURL: "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json",
 		Pause:  2100 * time.Millisecond,
-		http:   client, scores: map[int]score{},
+		http:   client, scores: map[int]score{}, titles: map[string]found{},
 	}
 }
 
@@ -49,6 +50,7 @@ type entry struct {
 	StartDate    struct{ Year int }
 	AverageScore int
 	IsAdult      bool
+	Synonyms     []string
 }
 
 const fields = "id title{romaji english} format startDate{year} averageScore isAdult"

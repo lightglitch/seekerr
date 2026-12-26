@@ -8,6 +8,7 @@ You need to change:
 - **IMDb lists.** IMDb blocks programs from reading its pages, so these lists show an error and are skipped. Export the
   list as CSV and set `url` to the file, or find a copy on [MDBList](https://mdblist.com).
 - **RARBG.** The site is gone, so remove the list.
+- **Filters**, if you had none: movies now need an IMDb rating of 7 and 1000 votes. Set `minImdb: 0` in `filter` to add everything.
 - **`minimumAvailability` and `limit`**, if you did not set them: the defaults are now `released` and 100.
 
 You can clean up, but do not need to:

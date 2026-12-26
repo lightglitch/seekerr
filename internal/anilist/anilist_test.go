@@ -181,3 +181,40 @@ func TestFailures(t *testing.T) {
 		t.Errorf("read the mapping %d times, want 1", s.maps)
 	}
 }
+
+func TestIdentify(t *testing.T) {
+	blue, second := anime(1, "Ao wo Hako", `"Blue Box"`, "TV", 2020, 0), anime(2, "Ao wo Hako Season 2", "null", "TV", 2023, 0)
+	announced, remake := anime(400, "Ao wo Hako 3rd Season", "null", "TV", 0, 0), anime(5, "Ao wo Hako", "null", "TV", 2024, 0)
+	film := anime(8, "Ao wo Hako", "null", "MOVIE", 2001, 0)
+	for name, test := range map[string]struct {
+		item    media.Item
+		answers []string
+		tvdb    int
+	}{
+		"title":                {media.Item{Title: "Ao o Hako"}, []string{page(false, blue, second, film)}, 10},
+		"announced season":     {media.Item{Title: "Ao wo Hako"}, []string{page(false, blue, announced)}, 10},
+		"other season name":    {media.Item{Title: "Ao wo Hako 2nd Season"}, []string{page(false), page(false, blue, second)}, 10},
+		"exact season":         {media.Item{Title: "Ao wo Hako Season 2"}, []string{page(false, second, remake)}, 10},
+		"translation":          {media.Item{Title: "Unknown", OtherTitle: "Blue Box"}, []string{page(false), page(false, blue)}, 10},
+		"remake":               {media.Item{Title: "Ao wo Hako"}, []string{page(false, blue, remake)}, 0},
+		"remake with the year": {media.Item{Title: "Ao wo Hako", Year: 2024}, []string{page(false, blue, remake)}, 50},
+		"similar title":        {media.Item{Title: "Ao wo"}, []string{page(false, blue)}, 0},
+	} {
+		s := &site{answers: test.answers}
+		c := s.client(t)
+		for range 2 {
+			item := test.item
+			item.Type = media.Series
+			if err := c.Identify(t.Context(), &item); err != nil || item.Tvdb != test.tvdb || item.Title != test.item.Title {
+				t.Errorf("%s: got %+v, %v", name, item, err)
+			}
+		}
+		if s.calls != len(test.answers) {
+			t.Errorf("%s: made %d calls, want %d", name, s.calls, len(test.answers))
+		}
+	}
+	s := &site{status: http.StatusTooManyRequests}
+	if err := s.client(t).Identify(t.Context(), &media.Item{Type: media.Series, Title: "A"}); err == nil {
+		t.Error("a failure must not look like an unknown title")
+	}
+}

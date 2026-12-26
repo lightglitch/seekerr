@@ -48,13 +48,10 @@ func checkCommand(path *string) *cobra.Command {
 			}
 			var connected []importer.Library
 			for _, library := range app.Libraries {
-				warning, err := library.Connect(ctx)
+				err := library.Connect(ctx)
 				report(library.Name(), "", err)
 				if err == nil {
 					connected = append(connected, library)
-				}
-				if warning != "" {
-					say(out, "[warn]  %s", warning)
 				}
 			}
 			checkRatings(ctx, app, report)
@@ -127,6 +124,7 @@ func checkList(ctx context.Context, app *importer.Importer, connected []importer
 			}
 		}
 	}
+	list.Limit = 1
 	items, err := app.Reader.Read(ctx, list.List)
 	if err != nil || len(items) == 0 {
 		return "", err

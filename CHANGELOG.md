@@ -18,6 +18,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - `import --dry-run`, which shows what would be added and why the rest is rejected.
 - Simple filters such as `minImdb`, `minVotes`, `genres` and `excludeGenres`, and a separate `seriesFilter`.
 - Optional Trakt and Letterboxd ratings from MDBList, with the filters `minTrakt` and `minLetterboxd`.
+- Setting `anime` for feeds with Japanese titles, which are found in AniList.
 - Scores of anime from AniList, with the filter `minAnilist`.
 - Filter `minScores`, for the number of sites that need to have a score.
 - Notifications through Discord and Telegram, and `check --notify` to test them.
@@ -28,6 +29,9 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 
 ### Changed
 
+- Movies need an IMDb rating of 7 and 1000 votes when there is no `filter`. Before, everything was added.
+- A `rootFolder` that Radarr does not have is an error, because Radarr refuses every addition to it.
+- The Docker tag `latest` is now the last release. Changes that are not released yet have the tag `edge`.
 - Release names are read by a built-in Go adaptation of [GuessIt](https://github.com/guessit-io/guessit), under the
   LGPL v3 or later. The Docker image no longer has Python.
 - `services.resty` is now `services.http`, with 2 retries by default.

@@ -170,3 +170,35 @@ func TestListTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultFilter(t *testing.T) {
+	for settings, want := range map[string]float64{
+		"":                                  7,
+		"  filter: { limit: 5 }\n":          7,
+		"  filter: { minImdb: 0 }\n":        0, // everything, on purpose
+		"  filter: { minMetacritic: 50 }\n": 0,
+	} {
+		c, err := load(t, minimal+settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := 0.0
+		if f := c.Importer.FilterFor(c.Importer.Lists["one"], "movie"); f.MinImdb != nil {
+			got = *f.MinImdb
+		}
+		if got != want {
+			t.Errorf("%q: got %v, want %v", settings, got, want)
+		}
+	}
+}
+
+func TestMinimumAvailability(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_RADARR_MINIMUMAVAILABILITY", "preDB")
+	if c, err := load(t, minimal); err != nil || len(c.Warnings) != 1 || c.Services.Radarr.MinimumAvailability != "released" {
+		t.Errorf("got %+v, %v", c, err)
+	}
+	t.Setenv("SEEKERR_SERVICES_RADARR_MINIMUMAVAILABILITY", "soon")
+	if _, err := load(t, minimal); err == nil {
+		t.Error("accepted an unknown value")
+	}
+}

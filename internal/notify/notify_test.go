@@ -43,7 +43,7 @@ func send(t *testing.T, event Event, events ...string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := n.Send(t.Context(), event); err != nil {
+	if _, err := n.Send(t.Context(), event); err != nil {
 		t.Fatal(err)
 	}
 	return got
@@ -179,8 +179,8 @@ func TestMistakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = n.Send(t.Context(), Event{Name: StartFeed})
-	if err == nil || calls != 2 || strings.Contains(err.Error(), "SECRET") {
+	delivered, err := n.Send(t.Context(), Event{Name: StartFeed})
+	if err == nil || calls != 2 || delivered != 1 || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("got %d calls and %v", calls, err)
 	}
 	var reports []string

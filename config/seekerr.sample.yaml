@@ -82,7 +82,7 @@ notifications:
 importer:
   nearMisses: false # notify about items with only one score that is too low, by at most 10%
 
-  # What movies need to be added. There are no filters by default.
+  # What movies need to be added. Without this section: minImdb 7 and minVotes 1000.
   filter:
     limit: 100 # items to read from each list, 0 for 1000
     minImdb: 7
@@ -148,6 +148,12 @@ importer:
     # watchlist:
     #   type: imdb
     #   url: "watchlist.csv" # exported from IMDb, next to this file
+    #
+    # animeReleases:
+    #   type: rss
+    #   media: series
+    #   url: "https://nyaa.si/?page=rss&q=1080p&c=1_2&f=0&u=Erai-raws"
+    #   anime: true # find Japanese titles in AniList
     #
     # releases:
     #   type: rss

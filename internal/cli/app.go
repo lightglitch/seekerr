@@ -50,7 +50,7 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 
 	for name, l := range cfg.Importer.Lists {
 		list := importer.List{Filters: map[media.Type]*filter.Filter{}}
-		list.List = lists.List{Name: name, Type: l.Type, URL: l.URL, Media: l.Types(), Dir: filepath.Dir(cfg.Path)}
+		list.List = lists.List{Name: name, Type: l.Type, URL: l.URL, Media: l.Types(), Anime: l.Anime, Dir: filepath.Dir(cfg.Path)}
 		list.Target = media.Target{Quality: l.Quality, RootFolder: l.RootFolder, Monitor: l.Monitor}
 		for _, t := range list.Media {
 			f, err := filter.New(cfg.Importer.FilterFor(l, t))

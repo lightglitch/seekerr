@@ -118,26 +118,26 @@ func (c *client) Options(ctx context.Context) (*Options, error) {
 	return options, nil
 }
 
-// connect reads the options and checks the default quality profile and root folder. An unknown folder
-// is only a warning, because Radarr and Sonarr have the last word on it.
-func (c *client) connect(ctx context.Context, defaults media.Target) (options *Options, warning string, err error) {
+// connect reads the options and checks the default quality profile and root folder. Radarr and
+// Sonarr refuse every addition to an unknown folder.
+func (c *client) connect(ctx context.Context, defaults media.Target) (options *Options, err error) {
 	c.options = nil
 	if options, err = c.Options(ctx); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if _, err := options.profile(c.name, defaults.Quality); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if defaults.RootFolder == "" {
 		if len(options.RootFolders) != 1 {
-			return nil, "", fmt.Errorf("set the rootFolder of %s to one of: %s", c.name, strings.Join(options.RootFolders, ", "))
+			return nil, fmt.Errorf("set the rootFolder of %s to one of: %s", c.name, strings.Join(options.RootFolders, ", "))
 		}
 		defaults.RootFolder = options.RootFolders[0]
 	} else if err := options.folder(c.name, defaults.RootFolder); err != nil {
-		warning = err.Error()
+		return nil, err
 	}
 	c.options, c.defaults = options, defaults
-	return options, warning, nil
+	return options, nil
 }
 
 func (o *Options) profile(name, quality string) (int, error) {
@@ -149,7 +149,10 @@ func (o *Options) profile(name, quality string) (int, error) {
 }
 
 func (o *Options) folder(name, path string) error {
-	same := func(folder string) bool { return strings.TrimRight(folder, `/\`) == strings.TrimRight(path, `/\`) }
+	same := func(folder string) bool {
+		a, b := strings.TrimRight(folder, `/\`), strings.TrimRight(path, `/\`)
+		return a == b || (strings.Contains(a, `\`) && strings.EqualFold(a, b)) // Windows ignores case
+	}
 	if slices.ContainsFunc(o.RootFolders, same) {
 		return nil
 	}

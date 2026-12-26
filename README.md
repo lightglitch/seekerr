@@ -107,11 +107,14 @@ lists:
     monitor: all
 ```
 
+Feeds of anime often have Japanese titles, which Sonarr does not know. With `anime: true`, a list of type `rss` finds them
+in [AniList](#anilist) first. The first import of a feed can take some minutes.
+
 Lists run in alphabetical order, so an item in several lists gets the settings of the first one that accepts it.
 
 ### Filters
 
-`filter` is for movies and `seriesFilter` for series. A list can replace single values with its own `filter`.
+`filter` is for movies and `seriesFilter` for series. Without them, an item needs `minImdb: 7` and `minVotes: 1000`. A list can replace single values with its own `filter`.
 
 | Setting | An item needs |
 | --- | --- |
@@ -183,8 +186,8 @@ notifications:
 | --- | --- |
 | `ADDED_MOVIE`, `ADDED_SERIES` | Something was added, one message each |
 | `NEAR_MISSES` | There are new [near misses](#near-misses), in one message |
-| `PROBLEMS` | A list or service stopped working, or works again |
-| `FINISH_ALL_FEEDS` | An import added something or had failures, in one message |
+| `PROBLEMS` | A list or service stopped working or works again, or an item could not be added. Only once for each problem |
+| `FINISH_ALL_FEEDS` | An import added something, in one message |
 | `START_FEED`, `FINISH_FEED` | The same for each list |
 
 Without `events`, all of them are sent. `seekerr check --notify` sends a test message.

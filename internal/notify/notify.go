@@ -82,15 +82,20 @@ func New(webhooks map[string]config.Webhook, client *httpx.Client) (*Notifier, e
 	return n, nil
 }
 
-// Send delivers an event to the services that want it.
-func (n *Notifier) Send(ctx context.Context, event Event) error {
+// Send delivers an event to the services that want it, and returns how many got it.
+func (n *Notifier) Send(ctx context.Context, event Event) (delivered int, err error) {
 	var problems []error
 	for _, s := range n.services {
-		if len(s.events) == 0 || slices.Contains(s.events, event.Name) {
-			problems = append(problems, n.deliver(ctx, s, event.message()))
+		if len(s.events) > 0 && !slices.Contains(s.events, event.Name) {
+			continue
 		}
+		if err := n.deliver(ctx, s, event.message()); err != nil {
+			problems = append(problems, err)
+			continue
+		}
+		delivered++
 	}
-	return errors.Join(problems...)
+	return delivered, errors.Join(problems...)
 }
 
 // Test sends a message to every service, whatever its events, and reports the result of each.

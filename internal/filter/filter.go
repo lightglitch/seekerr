@@ -44,6 +44,12 @@ func Merge(base, override Config) Config {
 	return base
 }
 
+// Empty tells if no filter is set. A limit does not count.
+func (c Config) Empty() bool {
+	c.Limit = nil
+	return reflect.ValueOf(c).IsZero()
+}
+
 // Env is what rules can use: the fields of media.Item and Now().
 type Env struct {
 	media.Item

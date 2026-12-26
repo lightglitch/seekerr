@@ -27,10 +27,10 @@ func NewRadarr(cfg config.Radarr, http *httpx.Client) *Radarr {
 // Media is always media.Movie.
 func (r *Radarr) Media() media.Type { return media.Movie }
 
-// Connect checks the settings. The warning is a problem that may not matter.
-func (r *Radarr) Connect(ctx context.Context) (warning string, err error) {
-	_, warning, err = r.connect(ctx, media.Target{Quality: r.cfg.Quality, RootFolder: r.cfg.RootFolder})
-	return warning, err
+// Connect checks the settings.
+func (r *Radarr) Connect(ctx context.Context) error {
+	_, err := r.connect(ctx, media.Target{Quality: r.cfg.Quality, RootFolder: r.cfg.RootFolder})
+	return err
 }
 
 // Existing returns the movies in the library.

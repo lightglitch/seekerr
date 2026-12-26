@@ -44,7 +44,7 @@ func serve(t *testing.T, pages map[string]string) (*Reader, string) {
 		"imdb":       &imdb{client},
 		"letterboxd": &letterboxd{url: server.URL + "/", http: client},
 		"mdblist":    &mdblist{server.URL, client},
-		"rss":        &rss{client},
+		"rss":        &rss{client, anime},
 		"tmdb":       &tmdb{server.URL + "/", "key", client},
 		"trakt":      &trakt{server.URL + "/", "key", client},
 	}}, server.URL
@@ -132,6 +132,7 @@ func TestCheck(t *testing.T) {
 	reader := NewReader(Keys{Trakt: "key", Tmdb: "key"}, &httpx.Client{}, nil)
 	for _, list := range []List{
 		{Type: "torrent"},
+		{Type: "mdblist", URL: "https://mdblist.com/lists/me/top", Media: series, Anime: true},
 		{Type: "anilist", URL: "anilist://best", Media: series},
 		{Type: "anilist", URL: "https://anilist.co/user/me/animelist/Favourites", Media: series},
 		{Type: "anilist", URL: "https://anilist.co/anime/1", Media: series},
@@ -148,5 +149,26 @@ func TestCheck(t *testing.T) {
 	}
 	if NewReader(Keys{}, &httpx.Client{}, nil).Check(List{Type: "tmdb", URL: "tmdb://trending", Media: movies}) == nil {
 		t.Error("accepted a TMDB list without a key")
+	}
+}
+
+func TestAnimeFeed(t *testing.T) {
+	reader, url := serve(t, map[string]string{
+		"/ids":     `[{"type":"TV","anilist_id":1,"tvdb_id":6}]`,
+		"/graphql": `{"data":{"Page":{"media":[{"id":1,"title":{"romaji":"Ao no Hako","english":"Blue Box"},"format":"TV"}]}}}`,
+		"/feed": `<rss version="2.0"><channel><item><title>[Erai-raws] Ao no Hako - 11 [1080p CR WEB-DL AVC AAC][MultiSub][C429C78D]</title></item>
+			<item><title>[Erai-raws] Other - 12 [1080p CR WEB-DL AVC AAC][MultiSub][C429C78D]</title></item></channel></rss>`,
+	})
+	list := List{Type: "rss", URL: url + "/feed", Media: series, Limit: 10}
+	for anime, want := range map[bool]int{false: 0, true: 6} {
+		list.Anime = anime
+		items, err := reader.Read(t.Context(), list)
+		if err != nil || len(items) != 2 || items[0].Tvdb != want || items[1].Tvdb != 0 {
+			t.Errorf("anime %t: got %+v, %v", anime, items, err)
+		}
+	}
+	list.URL = url + "/PASSKEY/feed"
+	if _, err := reader.Read(t.Context(), list); err == nil || strings.Contains(err.Error(), "PASSKEY") {
+		t.Errorf("got %v", err)
 	}
 }

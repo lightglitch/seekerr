@@ -36,7 +36,7 @@ func (s *imdb) read(ctx context.Context, list List, add func(media.Item) bool) e
 	var data []byte
 	var err error
 	if isWeb(list.URL) {
-		_, data, err = s.http.Do(ctx, httpx.Request{URL: list.URL})
+		_, data, err = s.http.Do(ctx, httpx.Request{URL: list.URL, Secret: true})
 	} else {
 		path := list.URL
 		if !filepath.IsAbs(path) {

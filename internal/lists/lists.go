@@ -3,6 +3,7 @@ package lists
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -20,6 +21,7 @@ type List struct {
 	URL   string
 	Media []media.Type
 	Limit int    // most items per media type
+	Anime bool   // look for the titles of a feed in AniList
 	Dir   string // folder of the configuration file, for relative paths
 }
 
@@ -44,7 +46,7 @@ func NewReader(keys Keys, client *httpx.Client, anime *anilist.Client) *Reader {
 		"imdb":       &imdb{client},
 		"letterboxd": newLetterboxd(client),
 		"mdblist":    &mdblist{"https://mdblist.com", client},
-		"rss":        &rss{client},
+		"rss":        &rss{client, anime},
 		"tmdb":       &tmdb{"https://api.themoviedb.org/3/", keys.Tmdb, client},
 		"trakt":      &trakt{"https://api.trakt.tv/", keys.Trakt, client},
 	}}
@@ -55,6 +57,9 @@ func (r *Reader) Check(list List) error {
 	s, ok := r.sources[strings.ToLower(list.Type)]
 	if !ok {
 		return fmt.Errorf("type is %q, but must be one of: %s", list.Type, strings.Join(slices.Sorted(maps.Keys(r.sources)), ", "))
+	}
+	if list.Anime && !strings.EqualFold(list.Type, "rss") {
+		return errors.New("anime is only for lists of type rss")
 	}
 	return s.check(list)
 }
