@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/lists"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
+	"github.com/lightglitch/seekerr/v2/internal/store"
 )
 
 // Library is Radarr or Sonarr.
@@ -54,12 +56,24 @@ type Importer struct {
 		Send(ctx context.Context, event notify.Event) (delivered int, err error)
 	}
 
-	// told has the near misses already sent, so that cron does not repeat them.
-	told media.Index
-	// problems has the ones of the last import, for the same reason.
-	problems string
-	// failures has the failed items already sent, with the reason.
-	failures map[string]bool
+	// Sent remembers messages, so that they are not repeated.
+	Sent Sent
+	// Saved has pointers to Sent and to the caches, which Store keeps for the next start.
+	Saved map[string]any
+	// Store is optional.
+	Store interface {
+		Save(parts map[string]any) error
+		AddRun(run store.Run) error
+	}
+	// Progress is called when a list starts and after each item. It is optional.
+	Progress func(list string, done, total int)
+}
+
+// Sent has what the user already knows.
+type Sent struct {
+	NearMisses map[media.Type]media.Index
+	Problems   string          // of the last import
+	Failures   map[string]bool // failed items, with the reason
 }
 
 // Options changes an import.
@@ -108,11 +122,13 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 		selected = i.Lists[at : at+1]
 	}
 
+	run := store.Run{Started: time.Now(), DryRun: options.DryRun}
 	shelves, problems := i.connect(ctx, selected)
 	var results []Result
 	for _, list := range selected {
 		found, err := i.runList(ctx, list, shelves, options)
 		results = append(results, found...)
+		run.Lists = append(run.Lists, record(list.Name, found, err))
 		if err == nil {
 			continue
 		}
@@ -124,7 +140,42 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 	i.sendNearMisses(ctx, options, results, shelves)
 	i.sendSummary(ctx, options, notify.FinishAllFeeds, "", results)
 	i.sendProblems(ctx, options, problems, results)
+	i.save(run, problems)
 	return results, errors.Join(problems...)
+}
+
+// record prepares the results of a list for the history.
+func record(name string, results []Result, err error) store.ListRun {
+	list := store.ListRun{Name: name}
+	if err != nil {
+		list.Error = err.Error()
+	}
+	for _, r := range results {
+		list.Items = append(list.Items, store.Item{
+			Type: r.Item.Type, Title: r.Item.Title, Year: r.Item.Year, Imdb: r.Item.Imdb, Tmdb: r.Item.Tmdb, Tvdb: r.Item.Tvdb,
+			Outcome: string(r.Outcome), Reason: r.Reason, Ratings: r.Item.Ratings,
+		})
+	}
+	return list
+}
+
+func (i *Importer) save(run store.Run, problems []error) {
+	if i.Store == nil {
+		return
+	}
+	run.Finished = time.Now()
+	for _, problem := range problems {
+		run.Problems = append(run.Problems, problem.Error())
+	}
+	if err := errors.Join(i.Store.Save(i.Saved), i.Store.AddRun(run)); err != nil {
+		i.Logger.Warn().Err(err).Msg("The history and the data for the next start were not saved")
+	}
+}
+
+func (i *Importer) progress(list string, done, total int) {
+	if i.Progress != nil {
+		i.Progress(list, done, total)
+	}
 }
 
 // connect loads the libraries that the lists need. A library that does not load is left out,
@@ -184,6 +235,7 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 			return nil, err
 		}
 	}
+	i.progress(list.Name, 0, 0)
 	i.send(ctx, options, notify.Event{Name: notify.StartFeed, List: list.Name})
 	items, err := i.Reader.Read(ctx, list.List)
 	if err != nil {
@@ -192,7 +244,8 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 	i.Logger.Info().Str("list", list.Name).Int("items", len(items)).Msg("Processing list.")
 
 	var results []Result
-	for _, item := range items {
+	for n, item := range items {
+		i.progress(list.Name, n, len(items))
 		if shelves[item.Type] == nil {
 			continue
 		}
@@ -388,17 +441,17 @@ func (i *Importer) sendNearMisses(ctx context.Context, options Options, results 
 	if !options.NearMisses || options.DryRun {
 		return
 	}
-	if i.told == nil {
-		i.told = media.Index{}
+	if i.Sent.NearMisses == nil {
+		i.Sent.NearMisses = map[media.Type]media.Index{}
 	}
 	event := notify.Event{Name: notify.NearMisses}
-	found := media.Index{}
+	found := map[media.Type]media.Index{media.Movie: {}, media.Series: {}}
 	for _, r := range results {
 		// Another list can have other filters, and add it after all.
-		if r.Outcome != NearMiss || i.told.Has(r.Item) || found.Has(r.Item) || shelves[r.Item.Type].existing.Has(r.Item) {
+		if r.Outcome != NearMiss || i.Sent.NearMisses[r.Item.Type].Has(r.Item) || found[r.Item.Type].Has(r.Item) || shelves[r.Item.Type].existing.Has(r.Item) {
 			continue
 		}
-		found.Add(r.Item)
+		found[r.Item.Type].Add(r.Item)
 		event.Lines = append(event.Lines, notify.Line{Item: &r.Item, Text: r.Reason})
 	}
 	if len(event.Lines) == 0 || !i.send(ctx, options, event) {
@@ -406,7 +459,10 @@ func (i *Importer) sendNearMisses(ctx context.Context, options Options, results 
 	}
 	// The message has the first ones. The others are for the next import.
 	for _, line := range event.Lines[:min(len(event.Lines), notify.MaxLines)] {
-		i.told.Add(*line.Item)
+		if i.Sent.NearMisses[line.Item.Type] == nil {
+			i.Sent.NearMisses[line.Item.Type] = media.Index{}
+		}
+		i.Sent.NearMisses[line.Item.Type].Add(*line.Item)
 	}
 }
 
@@ -443,7 +499,7 @@ func (i *Importer) sendProblems(ctx context.Context, options Options, problems [
 	for _, problem := range problems {
 		text += problem.Error() + "\n"
 	}
-	if text != i.problems {
+	if text != i.Sent.Problems {
 		for _, problem := range problems {
 			event.Lines = append(event.Lines, notify.Line{Text: problem.Error()})
 		}
@@ -451,21 +507,21 @@ func (i *Importer) sendProblems(ctx context.Context, options Options, problems [
 	var failures []string
 	for _, r := range results {
 		failure := r.Item.String() + ": " + r.Reason
-		if r.Outcome != Failed || i.failures[failure] || slices.Contains(failures, failure) {
+		if r.Outcome != Failed || i.Sent.Failures[failure] || slices.Contains(failures, failure) {
 			continue
 		}
 		failures = append(failures, failure)
 		event.Lines = append(event.Lines, notify.Line{Item: &r.Item, Text: r.Reason})
 	}
-	if (text == i.problems && len(failures) == 0) || !i.send(ctx, options, event) {
+	if (text == i.Sent.Problems && len(failures) == 0) || !i.send(ctx, options, event) {
 		return
 	}
-	i.problems = text
-	if i.failures == nil {
-		i.failures = map[string]bool{}
+	i.Sent.Problems = text
+	if i.Sent.Failures == nil {
+		i.Sent.Failures = map[string]bool{}
 	}
 	for _, failure := range failures {
-		i.failures[failure] = true
+		i.Sent.Failures[failure] = true
 	}
 }
 

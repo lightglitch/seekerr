@@ -1,15 +1,12 @@
 package cli
 
 import (
-	"fmt"
 	"io"
-	"strings"
 	"text/tabwriter"
-	"time"
 
-	"github.com/robfig/cron/v3"
 	"github.com/spf13/cobra"
 
+	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 )
 
@@ -20,14 +17,15 @@ func importCommand(path *string) *cobra.Command {
 		Short: "Import the lists once.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, app, _, err := start(*path, cmd.ErrOrStderr())
+			p, err := start(*path, cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
+			defer p.close()
 			if !cmd.Flags().Changed("near-misses") && !cmd.Flags().Changed("revision") {
-				options.NearMisses = cfg.Importer.NearMisses
+				options.NearMisses = p.cfg.Importer.NearMisses
 			}
-			results, err := app.Run(cmd.Context(), options)
+			results, err := p.app.Run(cmd.Context(), options)
 			if options.DryRun {
 				printResults(cmd.OutOrStdout(), results)
 			}
@@ -61,37 +59,19 @@ func cronCommand(path *string) *cobra.Command {
 		Short: "Keep running and import the lists on a schedule.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg, app, log, err := start(*path, cmd.ErrOrStderr())
+			p, err := start(*path, cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
+			defer p.close()
 			if schedule == "" {
-				schedule = cfg.Cron
+				schedule = p.cfg.Cron
 			}
-			times, err := cron.ParseStandard(schedule)
+			d, err := daemon.New(p.app, p.log, daemon.Settings{Schedule: schedule, NearMisses: p.cfg.Importer.NearMisses})
 			if err != nil {
-				return fmt.Errorf("invalid schedule: %w", err)
+				return err
 			}
-			ctx := cmd.Context()
-			for {
-				// Waiting here, after the import, means that two imports never run together.
-				next := times.Next(time.Now())
-				if next.IsZero() {
-					return fmt.Errorf("the schedule %q never happens", schedule)
-				}
-				log.Info().Msgf("Next import at %s.", next.Format(time.DateTime))
-				select {
-				case <-ctx.Done():
-					log.Info().Msg("Stopped.")
-					return nil
-				case <-time.After(time.Until(next)):
-				}
-				if _, err := app.Run(ctx, importer.Options{NearMisses: cfg.Importer.NearMisses}); err != nil {
-					for _, line := range strings.Split(err.Error(), "\n") {
-						log.Error().Msg(line)
-					}
-				}
-			}
+			return d.Run(cmd.Context())
 		},
 	}
 	cmd.Flags().StringVarP(&schedule, "schedule", "s", "", "use this schedule instead of the configured one")

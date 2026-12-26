@@ -25,6 +25,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Events `ADDED_SERIES`, and `PROBLEMS` for lists and services that stop working.
 - Setting `importer.nearMisses` and event `NEAR_MISSES`, for items with only one score that is a bit too low.
 - Warnings about unknown settings, to find typing mistakes.
+- A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.
 - Tests, and checks for every pull request.
 
 ### Changed
@@ -37,7 +38,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - `services.resty` is now `services.http`, with 2 retries by default.
 - A list without a `limit` reads 100 items instead of 1000.
 - The default of `monitored` is now `true`, and of `minimumAvailability` is `released`.
-- OMDb answers are kept in memory for a day, to stay under the limit of free keys.
+- Ratings are kept for a day, also after a restart, to stay under the limits of free keys.
 - Notifications show all known ratings, genres and runtime, and no longer show unknown scores as 0.
 - `FINISH_FEED` and `FINISH_ALL_FEEDS` list what was added, and are not sent when nothing happened.
 - An item rejected by one list can still be added by another one with other filters.

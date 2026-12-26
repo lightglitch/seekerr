@@ -21,6 +21,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
+	"github.com/lightglitch/seekerr/v2/internal/store"
 )
 
 // world fakes Radarr, Sonarr, OMDb, Slack and an RSS feed in one server.
@@ -514,6 +515,47 @@ func TestBrokenWebhookDoesNotRepeatTheOthers(t *testing.T) {
 	}
 	if got := strings.Count(strings.Join(w.messages, ""), "403 Forbidden"); got != 1 {
 		t.Errorf("sent the problem %d times: %v", got, w.messages)
+	}
+}
+
+func TestRestart(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A", "Movie B"}
+	w.ratings[imdbID("Movie A")] = "6.8"
+	cfg, err := config.Load(w.configure(t, "\n  nearMisses: true\n  filter: { minImdb: 7 }"+feedList))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Notifications["slack"] = config.Webhook{Webhook: w.URL + "/slack", Events: []string{"NEAR_MISSES", "PROBLEMS"}}
+	db, err := store.Open(store.Path(cfg.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	w.broken["POST Radarr/api/v3/movie"] = http.StatusBadRequest
+	for start, want := range []int{2, 0} { // the near miss and the failure
+		app, err := newApp(cfg, zerolog.Nop())
+		if err != nil {
+			t.Fatal(err)
+		}
+		app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+		connectStore(app, db)
+		w.messages = nil
+		results, err := app.Run(t.Context(), importer.Options{NearMisses: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expect(t, results, "feed:near miss feed:failed")
+		if got := strings.Join(w.messages, "\n"); strings.Count(got, "Movie A")+strings.Count(got, "Movie B") < want || (want == 0 && strings.Contains(got, "Movie")) {
+			t.Errorf("start %d: got %v", start, w.messages)
+		}
+	}
+	if w.omdbCalls != 2 {
+		t.Errorf("made %d OMDb calls, want 2", w.omdbCalls)
+	}
+	runs, err := db.Runs()
+	if err != nil || len(runs) != 2 || runs[0].Lists[0].Counts["failed"] != 1 || runs[0].Lists[0].Counts["near miss"] != 1 {
+		t.Errorf("wrong history: %+v, %v", runs, err)
 	}
 }
 

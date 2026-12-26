@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/lightglitch/seekerr/v2/internal/cache"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -24,7 +24,7 @@ type client struct {
 	http *httpx.Client
 
 	// Lookups are slow and rejected items come back in every import, so answers are kept for a day.
-	lookups map[string]lookup
+	lookups cache.Cache[json.RawMessage]
 
 	// Set by connect.
 	options  *Options
@@ -32,7 +32,7 @@ type client struct {
 }
 
 func newClient(name, url, key string, http *httpx.Client) client {
-	return client{lookups: map[string]lookup{}, name: name, url: strings.TrimRight(strings.TrimSpace(url), "/"), key: key, http: http}
+	return client{name: name, url: strings.TrimRight(strings.TrimSpace(url), "/"), key: key, http: http}
 }
 
 // Name is "Radarr" or "Sonarr".
@@ -63,21 +63,16 @@ func (c *client) get(ctx context.Context, endpoint string, query map[string]stri
 	return c.call(ctx, http.MethodGet, endpoint, query, nil, out)
 }
 
-type lookup struct {
-	data    json.RawMessage
-	expires time.Time
-}
-
 func (c *client) lookup(ctx context.Context, endpoint string, query map[string]string) (json.RawMessage, error) {
 	key := fmt.Sprint(endpoint, query)
-	if hit, ok := c.lookups[key]; ok && time.Now().Before(hit.expires) {
-		return hit.data, nil
+	if data, ok := c.lookups.Get(key); ok {
+		return data, nil
 	}
 	var data json.RawMessage
 	if err := c.get(ctx, endpoint, query, &data); err != nil {
 		return nil, err
 	}
-	c.lookups[key] = lookup{data, time.Now().Add(24 * time.Hour)}
+	c.lookups.Put(key, data)
 	return data, nil
 }
 

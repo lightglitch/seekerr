@@ -21,6 +21,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
+	"github.com/lightglitch/seekerr/v2/internal/store"
 )
 
 // newApp connects all the parts.
@@ -67,8 +68,34 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 		list.Err = cmp.Or(list.Err, reader.Check(list.List))
 		app.Lists = append(app.Lists, list)
 	}
+	app.Saved = saved(app, anime)
 	slices.SortFunc(app.Lists, func(a, b importer.List) int { return cmp.Compare(a.Name, b.Name) })
 	return app, nil
+}
+
+// saved lists what is kept between restarts.
+func saved(app *importer.Importer, anime *anilist.Client) map[string]any {
+	parts := map[string]any{"sent": &app.Sent, "anilist scores": &anime.Scores, "anilist titles": &anime.Titles}
+	for _, ratings := range app.Ratings {
+		switch r := ratings.(type) {
+		case *omdb.Client:
+			parts["omdb"] = &r.Cache
+		case *mdblist.Client:
+			parts["mdblist"] = &r.Cache
+		}
+	}
+	return parts
+}
+
+// connectStore restores what was saved after the last import.
+func connectStore(app *importer.Importer, db *store.DB) {
+	if db == nil {
+		return
+	}
+	app.Store = db
+	if err := db.Load(app.Saved); err != nil {
+		app.Logger.Warn().Msg(err.Error())
+	}
 }
 
 func newLogger(cfg config.Logger, console io.Writer) (zerolog.Logger, error) {
@@ -94,19 +121,40 @@ func newLogger(cfg config.Logger, console io.Writer) (zerolog.Logger, error) {
 	return zerolog.New(zerolog.MultiLevelWriter(writers...)).Level(level).With().Timestamp().Logger(), nil
 }
 
-// start loads the configuration for the commands that import.
-func start(path string, console io.Writer) (*config.Config, *importer.Importer, zerolog.Logger, error) {
+// program is what the commands that import need.
+type program struct {
+	cfg *config.Config
+	app *importer.Importer
+	log zerolog.Logger
+	db  *store.DB // nil when it does not open
+}
+
+func start(path string, console io.Writer) (*program, error) {
 	cfg, err := config.Load(path)
 	if err != nil {
-		return nil, nil, zerolog.Nop(), err
+		return nil, err
 	}
 	log, err := newLogger(cfg.Logger, console)
 	if err != nil {
-		return nil, nil, log, err
+		return nil, err
 	}
 	for _, warning := range cfg.Warnings {
 		log.Warn().Msg(warning)
 	}
 	app, err := newApp(cfg, log)
-	return cfg, app, log, err
+	if err != nil {
+		return nil, err
+	}
+	db, err := store.Open(store.Path(cfg.Path))
+	if err != nil {
+		log.Warn().Err(err).Msg("There is no history, and a restart forgets the ratings")
+	}
+	connectStore(app, db)
+	return &program{cfg, app, log, db}, nil
+}
+
+func (p *program) close() {
+	if p.db != nil {
+		_ = p.db.Close()
+	}
 }

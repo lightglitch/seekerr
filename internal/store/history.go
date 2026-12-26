@@ -1,0 +1,99 @@
+package store
+
+import (
+	"database/sql"
+	"encoding/json"
+	"time"
+)
+
+// Runs returns the imports, newest first.
+func (s *DB) Runs() ([]Run, error) {
+	runs, err := collect(s.db, func(scan func(...any) error) (r Run, err error) {
+		var started, finished int64
+		var problems []byte
+		if err := scan(&r.ID, &started, &finished, &r.DryRun, &problems); err != nil {
+			return r, err
+		}
+		r.Started, r.Finished = time.UnixMilli(started), time.UnixMilli(finished)
+		return r, json.Unmarshal(problems, &r.Problems)
+	}, "SELECT id, started, finished, dry_run, problems FROM runs ORDER BY id DESC")
+	if err != nil {
+		return nil, err
+	}
+	type count struct {
+		run                  int64
+		list, error, outcome string
+		items                int
+	}
+	counts, err := collect(s.db, func(scan func(...any) error) (c count, err error) {
+		return c, scan(&c.run, &c.list, &c.error, &c.outcome, &c.items)
+	}, `SELECT lists.run, lists.name, lists.error, COALESCE(items.outcome, ''), COUNT(items.id)
+		FROM lists LEFT JOIN items ON items.run = lists.run AND items.list = lists.name
+		GROUP BY lists.run, lists.name, items.outcome ORDER BY lists.run DESC, lists.name`)
+	if err != nil {
+		return nil, err
+	}
+	at := map[int64]int{}
+	for i := range runs {
+		at[runs[i].ID] = i
+	}
+	for _, c := range counts {
+		i, ok := at[c.run]
+		if !ok { // added in the meantime
+			continue
+		}
+		run := &runs[i]
+		if n := len(run.Lists); n == 0 || run.Lists[n-1].Name != c.list {
+			run.Lists = append(run.Lists, ListRun{Name: c.list, Error: c.error, Counts: map[string]int{}})
+		}
+		if c.outcome != "" {
+			run.Lists[len(run.Lists)-1].Counts[c.outcome] = c.items
+		}
+	}
+	return runs, nil
+}
+
+// Query selects items. Empty fields match everything.
+type Query struct {
+	Run                 int64
+	List, Outcome, Text string
+	Limit, Offset       int
+}
+
+// Items returns the items of the history, from the newest import to the oldest, and how many there are.
+func (s *DB) Items(q Query) (items []Item, total int, err error) {
+	const where = ` FROM items JOIN runs ON runs.id = items.run
+		WHERE (?1 = 0 OR run = ?1) AND (?2 = '' OR list = ?2) AND (?3 = '' OR outcome = ?3)
+		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0)`
+	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	items, err = collect(s.db, func(scan func(...any) error) (i Item, err error) {
+		var started int64
+		var ratings []byte
+		if err := scan(&i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings); err != nil {
+			return i, err
+		}
+		i.Started = time.UnixMilli(started)
+		return i, json.Unmarshal(ratings, &i.Ratings)
+	}, "SELECT run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings"+where+
+		" ORDER BY run DESC, items.id LIMIT ?5 OFFSET ?6", q.Run, q.List, q.Outcome, q.Text, q.Limit, q.Offset)
+	return items, total, err
+}
+
+// collect reads all rows.
+func collect[T any](db *sql.DB, read func(scan func(...any) error) (T, error), query string, args ...any) (all []T, err error) {
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		one, err := read(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, one)
+	}
+	return all, rows.Err()
+}

@@ -149,7 +149,7 @@ not exist is 0.
 
 With `importer.nearMisses: true`, Seekerr tells you about items that were almost added, so you can decide yourself. These
 pass every filter but one score, which is at most 10% too low: "Trakt 67 is below 70". `import --dry-run` always shows
-them. This only works for the simple score filters, not for `exclude` rules. Restarting Seekerr can repeat a message.
+them. This only works for the simple score filters, not for `exclude` rules.
 
 #### Trakt and Letterboxd ratings
 
@@ -191,6 +191,11 @@ notifications:
 | `START_FEED`, `FINISH_FEED` | The same for each list |
 
 Without `events`, all of them are sent. `seekerr check --notify` sends a test message.
+
+### Saved data
+
+Seekerr keeps ratings, what it already told you and the last 100 imports in a database next to the configuration, such as
+`seekerr.db`. So a restart does not repeat messages, or use up the daily limit of OMDb. You can delete it.
 
 ### Environment variables
 

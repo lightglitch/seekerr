@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/lightglitch/seekerr/v2/internal/cache"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -19,17 +19,12 @@ type Client struct {
 	URL   string
 	key   string
 	http  *httpx.Client
-	cache map[string]cached
-}
-
-type cached struct {
-	answer  *answer // nil when not found
-	expires time.Time
+	Cache cache.Cache[*answer] // nil when not found
 }
 
 // New creates a client.
 func New(key string, client *httpx.Client) *Client {
-	return &Client{URL: "https://www.omdbapi.com/", key: key, http: client, cache: map[string]cached{}}
+	return &Client{URL: "https://www.omdbapi.com/", key: key, http: client}
 }
 
 type answer struct {
@@ -60,8 +55,8 @@ func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
 
 func (c *Client) get(ctx context.Context, query map[string]string) (*answer, error) {
 	key := fmt.Sprint(query) // maps print in order
-	if hit, ok := c.cache[key]; ok && time.Now().Before(hit.expires) {
-		return hit.answer, nil
+	if a, ok := c.Cache.Get(key); ok {
+		return a, nil
 	}
 	query["apikey"] = c.key
 
@@ -87,7 +82,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 			return nil, fmt.Errorf("OMDb: %s", a.Error)
 		}
 	}
-	c.cache[key] = cached{a, time.Now().Add(24 * time.Hour)}
+	c.Cache.Put(key, a)
 	return a, nil
 }
 

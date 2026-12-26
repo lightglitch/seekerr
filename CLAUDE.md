@@ -41,6 +41,8 @@ go run . check | init | import --dry-run | cron | version
 | `internal/arr` | Radarr and Sonarr, on a shared client |
 | `internal/importer` | Decides what to do with each item |
 | `internal/notify` | Messages. Each service is a function in `formats.go` |
+| `internal/cache`, `internal/store` | Answers that are kept for a day, and the SQLite database with them and the history |
+| `internal/daemon` | The schedule. Only its goroutine may use the importer, which is not safe for others |
 | `internal/httpx` | The only place that makes HTTP calls |
 | `internal/media` | Shared types |
 | `guessit` | Reads release names. **LGPL**, see below |

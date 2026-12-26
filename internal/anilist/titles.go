@@ -3,16 +3,9 @@ package anilist
 import (
 	"context"
 	"regexp"
-	"time"
 
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
-
-// found is what a title search gave. The ID is 0 when nothing or several things match.
-type found struct {
-	id      int
-	expires time.Time
-}
 
 var (
 	seasonSuffix = regexp.MustCompile(`(?i)[\s:.,-]*\b(?:season \d+|(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|final) (?:season|cour)|part \d+)\s*$`)
@@ -64,8 +57,8 @@ func (c *Client) search(ctx context.Context, ids *mapping, title string, item me
 	if item.Year != 0 {
 		key += item.String()
 	}
-	if hit, ok := c.titles[key]; ok && time.Now().Before(hit.expires) {
-		return hit.id, nil
+	if id, ok := c.Titles.Get(key); ok {
+		return id, nil
 	}
 	id := 0
 	short := withoutSeason(title)
@@ -88,7 +81,7 @@ func (c *Client) search(ctx context.Context, ids *mapping, title string, item me
 			break
 		}
 	}
-	c.titles[key] = found{id, time.Now().Add(24 * time.Hour)}
+	c.Titles.Put(key, id)
 	return id, nil
 }
 

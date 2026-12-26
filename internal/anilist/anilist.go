@@ -7,9 +7,11 @@ package anilist
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/lightglitch/seekerr/v2/internal/cache"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -23,13 +25,8 @@ type Client struct {
 	http   *httpx.Client
 	last   time.Time
 	ids    *mapping
-	scores map[int]score
-	titles map[string]found
-}
-
-type score struct {
-	value   int
-	expires time.Time
+	Scores cache.Cache[int] // by ID
+	Titles cache.Cache[int] // IDs by title, 0 when nothing or several things match
 }
 
 // New creates a client.
@@ -38,7 +35,7 @@ func New(client *httpx.Client) *Client {
 		URL:    "https://graphql.anilist.co",
 		MapURL: "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json",
 		Pause:  2100 * time.Millisecond,
-		http:   client, scores: map[int]score{}, titles: map[string]found{},
+		http:   client,
 	}
 }
 
@@ -196,18 +193,17 @@ func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
 	if id == 0 {
 		return media.ErrNotFound
 	}
-	hit, ok := c.scores[id]
-	if !ok || time.Now().After(hit.expires) {
+	score, ok := c.Scores.Get(strconv.Itoa(id))
+	if !ok {
 		var answer struct{ Page struct{ Media []entry } }
 		if err := c.query(ctx, "query($id:Int){Page(perPage:1){media(id:$id){"+fields+"}}}", map[string]any{"id": id}, &answer); err != nil {
 			return err
 		}
-		hit = score{expires: time.Now().Add(24 * time.Hour)}
 		if len(answer.Page.Media) > 0 {
-			hit.value = answer.Page.Media[0].AverageScore
+			score = answer.Page.Media[0].AverageScore
 		}
-		c.scores[id] = hit
+		c.Scores.Put(strconv.Itoa(id), score)
 	}
-	item.Ratings.Anilist = hit.value
+	item.Ratings.Anilist = score
 	return nil
 }

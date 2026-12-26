@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 	"strconv"
-	"time"
 
+	"github.com/lightglitch/seekerr/v2/internal/cache"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 )
@@ -16,12 +16,7 @@ type Client struct {
 	URL   string
 	key   string
 	http  *httpx.Client
-	cache map[string]cached
-}
-
-type cached struct {
-	ratings []rating // nil when not found
-	expires time.Time
+	Cache cache.Cache[[]rating] // nil when not found
 }
 
 // rating is the score of one site. Value has the scale of the site and Score is from 0 to 100.
@@ -33,7 +28,7 @@ type rating struct {
 
 // New creates a client.
 func New(key string, client *httpx.Client) *Client {
-	return &Client{URL: "https://api.mdblist.com/", key: key, http: client, cache: map[string]cached{}}
+	return &Client{URL: "https://api.mdblist.com/", key: key, http: client}
 }
 
 // Enrich adds the Trakt and Letterboxd ratings to an item, and the other ones when they are
@@ -68,8 +63,8 @@ func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
 }
 
 func (c *Client) get(ctx context.Context, path string) ([]rating, error) {
-	if hit, ok := c.cache[path]; ok && time.Now().Before(hit.expires) {
-		return hit.ratings, nil
+	if ratings, ok := c.Cache.Get(path); ok {
+		return ratings, nil
 	}
 	answer := struct{ Ratings []rating }{Ratings: []rating{}}
 	_, err := c.http.JSON(ctx, httpx.Request{URL: c.URL + path, Query: map[string]string{"apikey": c.key}}, &answer)
@@ -81,7 +76,7 @@ func (c *Client) get(ctx context.Context, path string) ([]rating, error) {
 	case err != nil:
 		return nil, err
 	}
-	c.cache[path] = cached{answer.Ratings, time.Now().Add(24 * time.Hour)}
+	c.Cache.Put(path, answer.Ratings)
 	return answer.Ratings, nil
 }
 
