@@ -67,3 +67,31 @@ func TestSearchByTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestSeriesByTitle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"title":"Blue Box","year":2024,"tvdbId":1},{"title":"Dragon Ball Super","year":2015,"tvdbId":2},
+			{"title":"Ghosts (2019)","year":2019,"tvdbId":3},{"title":"Ghosts (2021)","year":2021,"tvdbId":4}]`)
+	}))
+	defer server.Close()
+	sonarr := NewSonarr(config.Sonarr{URL: server.URL, APIKey: "key"}, &httpx.Client{})
+	for _, test := range []struct {
+		item media.Item
+		want int
+	}{
+		{media.Item{Title: "Ao no Hako", OtherTitle: "Blue Box"}, 1},
+		{media.Item{Title: "Dragon Ball Super Beerus"}, 0},
+		{media.Item{Title: "Ghosts", Year: 2021}, 4},
+		{media.Item{Title: "Ghosts"}, 0}, // could be either
+		{media.Item{Title: "Ghosts", OtherTitle: "Blue Box"}, 0},
+		{media.Item{Tvdb: 3}, 3},
+	} {
+		got := 0
+		if found, err := sonarr.Lookup(t.Context(), test.item); err == nil {
+			got = found.Tvdb
+		}
+		if got != test.want {
+			t.Errorf("%+v: got %d, want %d", test.item, got, test.want)
+		}
+	}
+}

@@ -91,7 +91,7 @@ func TestUnknownScoresAreNotTooLow(t *testing.T) {
 
 func TestRuleFields(t *testing.T) {
 	item := media.Item{
-		Type: media.Series, Title: "The Wire", Year: 2002, Imdb: "tt0306414", Tmdb: 1438, Tvdb: 79126,
+		Type: media.Series, Title: "The Wire", OtherTitle: "Bajo escucha", Year: 2002, Imdb: "tt0306414", Tmdb: 1438, Tvdb: 79126,
 		ImdbVotes: 400000, Genre: []string{"Crime", "Drama"}, Language: []string{"English"}, Runtime: 59,
 		Ratings:      media.Ratings{Imdb: 9.3, RottenTomatoes: 95, Metacritic: 91, Trakt: 93, Letterboxd: 4.5},
 		CountRatings: 3, UserRating: 5, Seasons: 5, Status: "ended", Network: "HBO",
@@ -100,6 +100,7 @@ func TestRuleFields(t *testing.T) {
 	rules := map[string]string{
 		"Type":                   `Type == "series"`,
 		"Title":                  `Title contains "Wire"`,
+		"OtherTitle":             `OtherTitle == "Bajo escucha"`,
 		"Year":                   `Year < Now().Year()`,
 		"Imdb":                   `Imdb == "tt0306414"`,
 		"Tmdb":                   `Tmdb == 1438`,

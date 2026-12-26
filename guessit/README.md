@@ -18,6 +18,8 @@ vocabularies and title clean-up follow the original, and `testdata/guessit.json`
 Changes from the original (December 2026): rewritten in Go; only the type, title, year, season and episode are
 read; folders in a path are not used.
 
+`FullTitle` and `OtherTitle` are additions of this package.
+
 ## License
 
 Copyright (c) 2011 - 2020, The GuessIt contributors.

@@ -3,6 +3,7 @@ package arr
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
@@ -47,7 +48,12 @@ func (r *Radarr) Lookup(ctx context.Context, item media.Item) (*media.Candidate,
 	endpoint, query := "movie/lookup/tmdb", map[string]string{"tmdbId": strconv.Itoa(item.Tmdb)}
 	if item.Tmdb == 0 {
 		if item.Imdb == "" {
-			return r.search(ctx, item)
+			found, err := r.search(ctx, item)
+			if errors.Is(err, media.ErrNotFound) && item.OtherTitle != "" {
+				item.Title = item.OtherTitle
+				return r.search(ctx, item)
+			}
+			return found, err
 		}
 		endpoint, query = "movie/lookup/imdb", map[string]string{"imdbId": item.Imdb}
 	}

@@ -34,6 +34,10 @@ type Guess struct {
 	Year    int
 	Season  int
 	Episode int
+
+	// These are not in the original GuessIt in this form.
+	FullTitle  string // with the parts after a dash: "Dragon Ball Super Beerus"
+	OtherTitle string // in brackets after the title, often a translation
 }
 
 const (
@@ -125,6 +129,9 @@ var (
 
 	// Editions between the title and the year are upper case: "Alien DC (1979)".
 	edition = regexp.MustCompile(`[ ._(\[-]+(?:EXTENDED|UNRATED|UNCUT|REMASTERED|THEATRICAL|IMAX|PROPER|DC|SE|3D)[ ._)\]-]*$`)
+	// It needs a letter, because a number is a year or an episode.
+	inParentheses = regexp.MustCompile(`^\(([^()\[\]]*\p{L}[^()\[\]]*)\)`)
+
 	comma   = regexp.MustCompile(`(?i)^(.+?),\s*(the)$`)
 	dashes  = regexp.MustCompile(`[ ._]-+[ ._]|--+|[|/\\]|[ ._]\+[ ._]`)
 	decimal = regexp.MustCompile(`\d+(?:\.\d+)+`)
@@ -144,7 +151,9 @@ func Parse(name string) Guess {
 	if r.guess.Episode > 0 {
 		r.guess.Type = Episode
 	}
-	r.guess.Title = title(r.name[r.start:r.titleEnd()])
+	text := r.name[r.start:r.titleEnd()]
+	r.guess.Title = title(text)
+	r.guess.FullTitle, r.guess.OtherTitle = moreTitles(text)
 	if r.guess.Title == "" {
 		r.guess.Title = clean(r.name)
 	}
@@ -404,6 +413,23 @@ func title(text string) string {
 	}
 	text = clean(text)
 	return comma.ReplaceAllString(text, "$2 $1")
+}
+
+// moreTitles finds what title leaves out: the part after a dash, and another title in brackets, as in
+// "Ao no Hako (Blue Box)".
+func moreTitles(text string) (full, other string) {
+	full = text
+	if at := strings.IndexAny(text, "([{"); at > 0 && clean(text[:at]) != "" {
+		full = text[:at]
+		if m := inParentheses.FindStringSubmatch(text[at:]); m != nil && !tags.MatchString(m[1]) {
+			// A single word is more often a country or an edition: "The Office (US)".
+			if other = clean(m[1]); !strings.Contains(other, " ") {
+				other = ""
+			}
+		}
+	}
+	full = clean(dashes.ReplaceAllString(full, " "))
+	return comma.ReplaceAllString(full, "$2 $1"), other
 }
 
 // clean turns separators into spaces, but keeps the dots of "S.H.I.E.L.D." and of "2.0" in a name

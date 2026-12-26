@@ -53,6 +53,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Movies that Radarr refused could be reported as added.
 - Crashes when Radarr had an error, or when the configuration was missing.
 - A wrong Radarr API key or quality profile was accepted.
+- Anime releases with a translated title in brackets, or with a dash in the title, are matched to the right series.
 - Titles from feeds could be matched to the wrong movie, because OMDb was searched by title. Radarr and Sonarr now
   identify them.
 - New movies were rejected when OMDb did not have their runtime. Radarr and Sonarr are now asked for it.

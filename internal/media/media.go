@@ -48,6 +48,7 @@ func (r Ratings) Sites() int {
 type Item struct {
 	Type         Type
 	Title        string
+	OtherTitle   string // a translation, only from feeds
 	Year         int
 	Imdb         string
 	Tmdb         int

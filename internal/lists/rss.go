@@ -2,6 +2,7 @@ package lists
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -38,7 +39,7 @@ func (s *rss) read(ctx context.Context, list List, add func(media.Item) bool) er
 		if guess.Title == "" {
 			continue
 		}
-		item := media.Item{Type: media.Movie, Title: guess.Title, Year: guess.Year}
+		item := media.Item{Type: media.Movie, Title: cmp.Or(guess.FullTitle, guess.Title), OtherTitle: guess.OtherTitle, Year: guess.Year}
 		// A name without an episode looks like a movie, but a list of series knows better.
 		if guess.Type == guessit.Episode || onlySeries {
 			item.Type = media.Series

@@ -66,34 +66,54 @@ func (s *Sonarr) Lookup(ctx context.Context, item media.Item) (*media.Candidate,
 	if item.Tmdb != 0 {
 		searches = append(searches, search{fmt.Sprint("tmdb:", item.Tmdb), func(r media.Item) bool { return r.Tmdb == item.Tmdb }})
 	}
-	if item.Title != "" {
-		searches = append(searches, search{item.Title, func(r media.Item) bool {
-			// Sonarr adds the year to titles that are not unique: "Battlestar Galactica (2003)".
-			title := strings.TrimSuffix(r.Title, fmt.Sprintf(" (%d)", r.Year))
-			return media.NormalizeTitle(title) == media.NormalizeTitle(item.Title) && (item.Year == 0 || item.Year == r.Year)
-		}})
+	for _, title := range []string{item.Title, item.OtherTitle} {
+		if title != "" {
+			searches = append(searches, search{title, func(r media.Item) bool { return sameSeries(r, title, item.Year) }})
+		}
 	}
 	for _, search := range searches {
-		answer, err := s.lookup(ctx, "series/lookup", map[string]string{"term": search.term})
+		found, err := s.search(ctx, search.term, search.match)
 		if err != nil {
 			return nil, err
 		}
-		var results []json.RawMessage
-		if err := json.Unmarshal(answer, &results); err != nil {
-			return nil, err
+		if len(found) == 1 {
+			return found[0], nil
 		}
-		for _, data := range results {
-			candidate, err := decode(data, media.Series)
-			if err != nil {
-				return nil, err
-			}
-			// An ID that Sonarr does not know can become a title search, so check the result.
-			if candidate.Tvdb != 0 && search.match(candidate.Item) {
-				return candidate, nil
-			}
+		if len(found) > 1 { // choosing one would be a guess
+			return nil, media.ErrNotFound
 		}
 	}
 	return nil, media.ErrNotFound
+}
+
+func sameSeries(found media.Item, title string, year int) bool {
+	// Sonarr adds the year to titles that are not unique: "Battlestar Galactica (2003)".
+	name := strings.TrimSuffix(found.Title, fmt.Sprintf(" (%d)", found.Year))
+	return media.NormalizeTitle(name) == media.NormalizeTitle(title) && (year == 0 || year == found.Year)
+}
+
+// search returns the results that match. An ID that Sonarr does not know can become a title search,
+// so the results need this check.
+func (s *Sonarr) search(ctx context.Context, term string, match func(media.Item) bool) ([]*media.Candidate, error) {
+	answer, err := s.lookup(ctx, "series/lookup", map[string]string{"term": term})
+	if err != nil {
+		return nil, err
+	}
+	var results []json.RawMessage
+	if err := json.Unmarshal(answer, &results); err != nil {
+		return nil, err
+	}
+	var found []*media.Candidate
+	for _, data := range results {
+		candidate, err := decode(data, media.Series)
+		if err != nil {
+			return nil, err
+		}
+		if candidate.Tvdb != 0 && match(candidate.Item) {
+			found = append(found, candidate)
+		}
+	}
+	return found, nil
 }
 
 // Add adds a series found by Lookup.

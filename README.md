@@ -135,7 +135,7 @@ exclude:
   - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
-Rules can use `Type`, `Title`, `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
+Rules can use `Type`, `Title`, `OtherTitle` (a translation in brackets, only from feeds), `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
 `Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
 `Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
 not exist is 0.
