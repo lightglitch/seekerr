@@ -2,9 +2,16 @@ name: Release new stable version
 on:
   push:
     tags:
-      - v*.*.*
+      - v[0-9]+.[0-9]+.[0-9]+ # without pre-releases such as v2.0.0-rc.1
+permissions:
+  contents: read
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
   seekerr:
+    needs: test
+    permissions:
+      contents: write # to create the release
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -49,5 +56,6 @@ jobs:
         push: true
         build-args: VERSION=${{ env.RELEASE_VERSION }}
         tags: |
+          ${{ secrets.DOCKER_HUB_USERNAME }}/seekerr:latest
           ${{ secrets.DOCKER_HUB_USERNAME }}/seekerr:stable
           ${{ secrets.DOCKER_HUB_USERNAME }}/seekerr:${{ env.RELEASE_VERSION }}

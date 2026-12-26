@@ -26,7 +26,7 @@ go run . check | init | import --dry-run | cron | version
   Sonarr and send notifications. Tests use fake servers, see `internal/cli/cli_test.go`.
 - **Do not print or commit configuration files** other than `config/seekerr.sample.yaml`. They have real keys. Stage
   files by name, never `git add -A`.
-- **Do not push to `master` or push `v*.*.*` tags.** They publish Docker images and releases.
+- **Do not push to `master` or push `v*.*.*` tags.** They publish Docker images (`edge` for `master`, `latest` and `stable` for tags) and releases.
 
 ## Layout
 
