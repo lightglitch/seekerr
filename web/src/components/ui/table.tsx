@@ -5,7 +5,7 @@ import { cn } from "~/lib/utils"
 type TableProps = ComponentProps<"table">
 
 const Table = (props: TableProps) => (
-  <div class="relative w-full overflow-x-auto" data-slot="table-container">
+  <div class="relative w-full overflow-x-auto rounded-xl border bg-card" data-slot="table-container">
     <table data-slot="table" {...props} class={cn("w-full caption-bottom text-sm", props.class)} />
   </div>
 )

@@ -59,6 +59,8 @@ README table and the sample configuration.
 - `internal/config/testdata/v1.yaml` is a version 1 file that must keep working.
 - A new setting needs an entry in `defaults` in `internal/config`, or its environment variable is ignored.
 - The page has no sign-in: the API must never answer with keys, webhooks or addresses of lists. `TestWebHidesSecrets` checks it.
+- The headers `Remote-*` only give the name to show in the page. Anybody can send them, so they must never allow anything.
+- The colours of the page are in `web/src/app.css`. A new theme is a hue there and a name in `web/src/theme.ts`. The browser tests check the contrast.
 - `internal/config/edit.go` changes single settings in the YAML file. `web` and `logger` must stay out of it: they decide who can open the page and which files are written.
 - Try the page only with `TestDemo`, which has fake services. Its buttons start real imports otherwise.
 - When in doubt, do not add: an invalid rule, a missing rating because of an error, or a library that does not load

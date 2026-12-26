@@ -3,10 +3,15 @@ import { For } from "solid-js"
 import { Badge } from "~/components/ui/badge"
 import { outcomes } from "~/format"
 
-const variants: Record<string, "default" | "destructive" | "outline"> = {
-  added: "default",
-  "would add": "default",
-  failed: "destructive"
+const variants: Record<
+  string,
+  "success" | "info" | "destructive" | "warning" | "muted"
+> = {
+  added: "success",
+  "would add": "info",
+  failed: "destructive",
+  "near miss": "warning",
+  rejected: "muted"
 }
 
 export const Outcome = (props: { name: string; count?: number }) => (

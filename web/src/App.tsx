@@ -4,33 +4,39 @@ import {
   createSignal,
   Errored,
   Loading,
+  Match,
   onSettled,
-  Show
+  Show,
+  Switch
 } from "solid-js"
 
 import { api, message, type Import, type Status } from "~/api"
 import { ImportButtons } from "~/components/import-button"
+import {
+  Navigation,
+  pageOfAddress,
+  titleOf
+} from "~/components/navigation"
+import { SaveBar } from "~/components/save-bar"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import {
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger
+} from "~/components/ui/sidebar"
 import { createDraft } from "~/draft"
 import { ago, date } from "~/format"
 import { HistoryPage } from "~/pages/history"
-import { SettingsPage } from "~/pages/settings"
+import { sections, SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
-
-const tabs = ["status", "history", "settings"]
-const tabOfAddress = () => {
-  const tab = location.hash.slice(1)
-  return tabs.includes(tab) ? tab : tabs[0]!
-}
 
 export const App = () => {
   const [status, setStatus] = createSignal<Status>()
   const [offline, setOffline] = createSignal("")
   const [problem, setProblem] = createSignal("")
-  const [tab, setTab] = createSignal(tabOfAddress())
+  const [page, setPage] = createSignal(pageOfAddress())
 
   const draft = createDraft(() => void poll())
 
@@ -51,7 +57,7 @@ export const App = () => {
   }
   onSettled(() => {
     void poll()
-    const follow = () => setTab(tabOfAddress())
+    const follow = () => setPage(pageOfAddress())
     addEventListener("hashchange", follow)
     return () => {
       clearTimeout(timer)
@@ -74,22 +80,25 @@ export const App = () => {
   const start = (list: string, dryRun: boolean) =>
     void act(api.start(list, dryRun))
 
+  const section = () => sections.find((name) => name === page())
+
   return (
-    <div class="mx-auto flex max-w-6xl flex-col gap-6 p-4 sm:p-6">
-      <Show when={offline() || problem()}>
-        <Alert variant="destructive">
-          <AlertDescription>{offline() || problem()}</AlertDescription>
-        </Alert>
-      </Show>
-      <Show
-        when={status()}
-        fallback={<h1 class="text-xl font-semibold">Seekerr</h1>}
-      >
-        {(now) => (
-          <>
-            <header class="flex flex-wrap items-center justify-between gap-4">
+    <Show
+      when={status()}
+      fallback={
+        <p class="p-6 text-muted-foreground">{offline() || "Loading…"}</p>
+      }
+    >
+      {(now) => (
+        <SidebarProvider>
+          <Navigation page={page()} status={now()} />
+          <SidebarInset class="min-w-0">
+            <header class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-3 sm:px-6">
+              <SidebarTrigger class="-ml-2" />
               <div class="min-w-0 flex-1">
-                <h1 class="text-xl font-semibold">Seekerr</h1>
+                <h1 class="text-lg leading-tight font-semibold">
+                  {titleOf(page())}
+                </h1>
                 <Activity import={now().import} />
               </div>
               <Show
@@ -101,24 +110,19 @@ export const App = () => {
                 </Button>
               </Show>
             </header>
-            <Show when={!now().history}>
-              <Alert>
-                <AlertDescription>
-                  The history cannot be saved. The log of Seekerr says why.
-                </AlertDescription>
-              </Alert>
-            </Show>
-            <Tabs
-              value={tab()}
-              onValueChange={(value: unknown) => {
-                location.hash = String(value)
-              }}
-            >
-              <TabsList variant="line">
-                <TabsTrigger value="status">Status</TabsTrigger>
-                <TabsTrigger value="history">History</TabsTrigger>
-                <TabsTrigger value="settings">Settings</TabsTrigger>
-              </TabsList>
+            <div class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 sm:p-6">
+              <Show when={offline() || problem()}>
+                <Alert variant="destructive">
+                  <AlertDescription>{offline() || problem()}</AlertDescription>
+                </Alert>
+              </Show>
+              <Show when={!now().history}>
+                <Alert>
+                  <AlertDescription>
+                    The history cannot be saved. The log of Seekerr says why.
+                  </AlertDescription>
+                </Alert>
+              </Show>
               <Errored
                 fallback={(error, reset) => (
                   <Alert variant="destructive">
@@ -132,28 +136,34 @@ export const App = () => {
                 )}
               >
                 <Loading fallback={<p>Loading…</p>}>
-                  <TabsContent value="status" class="pt-4">
-                    <StatusPage status={now()} runs={runs()} onStart={start} />
-                  </TabsContent>
-                  <TabsContent value="history" class="pt-4">
-                    <HistoryPage
-                      runs={runs()}
-                      lists={now().lists.map((list) => list.name)}
-                    />
-                  </TabsContent>
-                  <TabsContent value="settings" class="pt-4">
-                    <SettingsPage draft={draft} />
-                  </TabsContent>
+                  <Switch>
+                    <Match when={page() === "status"}>
+                      <StatusPage
+                        status={now()}
+                        runs={runs()}
+                        onStart={start}
+                      />
+                    </Match>
+                    <Match when={page() === "history"}>
+                      <HistoryPage
+                        runs={runs()}
+                        lists={now().lists.map((list) => list.name)}
+                      />
+                    </Match>
+                    <Match when={section()}>
+                      {(name) => (
+                        <SettingsPage draft={draft} section={name()} />
+                      )}
+                    </Match>
+                  </Switch>
                 </Loading>
               </Errored>
-            </Tabs>
-            <footer class="text-xs text-muted-foreground">
-              Version {now().version}
-            </footer>
-          </>
-        )}
-      </Show>
-    </div>
+            </div>
+            <SaveBar draft={draft} />
+          </SidebarInset>
+        </SidebarProvider>
+      )}
+    </Show>
   )
 }
 

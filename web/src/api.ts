@@ -20,6 +20,7 @@ export type Status = {
   import: Import
   history: boolean
   lastRun: number
+  user: { name: string; email: string }
 }
 
 export type Connection = {

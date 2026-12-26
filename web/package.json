@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
+    "@lucide/solid": "1.96.0",
     "@solidjs/web": "2.0.6",
     "@ui-sdk/core": "0.1.0-beta.25",
     "@ui-sdk/solid": "0.1.0-beta.25",

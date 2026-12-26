@@ -2,6 +2,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -115,13 +116,26 @@ func (s *Server) knownHost(host string) bool {
 		slices.ContainsFunc(s.Hosts, func(known string) bool { return strings.EqualFold(known, host) }))
 }
 
-func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+// user is who signed in to the proxy in front of the page.
+type user struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// userOf reads the headers that proxies such as Tinyauth, Authelia and Authentik can add. Anybody
+// can send them, so they are only good to show a name, and must never allow anything.
+func userOf(r *http.Request) user {
+	return user{Name: cmp.Or(r.Header.Get("Remote-Name"), r.Header.Get("Remote-User")), Email: r.Header.Get("Remote-Email")}
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	answer := struct {
 		Overview
 		Import  daemon.Status `json:"import"`
 		History bool          `json:"history"`
 		LastRun int64         `json:"lastRun"` // changes when there is a new import to show
-	}{s.App.Overview(), s.Daemon.Status(), s.Store != nil, 0}
+		User    user          `json:"user"`
+	}{s.App.Overview(), s.Daemon.Status(), s.Store != nil, 0, userOf(r)}
 	if s.Store != nil {
 		var err error
 		if answer.LastRun, err = s.Store.LastRun(); err != nil {

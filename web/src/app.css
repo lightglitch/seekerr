@@ -2,3 +2,103 @@
 
 @import "tailwindcss";
 @import "./solid-ui.css";
+
+/*
+ * The themes. All colours of a theme come from one hue, so a new theme is one line here and one
+ * in theme.ts. The lightness is the same for all, which keeps the contrast.
+ */
+:root,
+[data-color="teal"] {
+  --hue: 195;
+  --strength: 1;
+}
+[data-color="blue"] {
+  --hue: 258;
+  --strength: 1.5;
+}
+[data-color="violet"] {
+  --hue: 295;
+  --strength: 1.6;
+}
+[data-color="rose"] {
+  --hue: 8;
+  --strength: 1.6;
+}
+[data-color="amber"] {
+  --hue: 65;
+  --strength: 1.1;
+}
+[data-color="graphite"] {
+  --hue: 260;
+  --strength: 0.12;
+}
+
+:root {
+  --tint: calc(0.012 * min(var(--strength), 1));
+  --background: oklch(0.982 calc(var(--tint) * 0.5) var(--hue));
+  --foreground: oklch(0.22 calc(var(--tint) * 2) var(--hue));
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.48 calc(0.1 * var(--strength)) var(--hue));
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 var(--tint) var(--hue));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.955 calc(var(--tint) * 0.8) var(--hue));
+  --muted-foreground: oklch(0.5 calc(var(--tint) * 1.6) var(--hue));
+  --accent: oklch(0.945 calc(var(--tint) * 1.6) var(--hue));
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.53 0.2 27);
+  --success: oklch(0.48 0.12 150);
+  --warning: oklch(0.5 0.11 65);
+  --border: oklch(0.91 var(--tint) var(--hue));
+  --input: oklch(0.86 var(--tint) var(--hue));
+  --ring: oklch(0.6 calc(0.1 * var(--strength)) var(--hue));
+  --sidebar: oklch(0.96 var(--tint) var(--hue));
+  --sidebar-foreground: oklch(0.32 calc(var(--tint) * 2) var(--hue));
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.91 calc(0.035 * var(--strength)) var(--hue));
+  --sidebar-accent-foreground: oklch(0.32 calc(0.07 * var(--strength)) var(--hue));
+  --sidebar-border: oklch(0.9 var(--tint) var(--hue));
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --background: oklch(0.19 var(--tint) var(--hue));
+  --foreground: oklch(0.95 calc(var(--tint) * 0.5) var(--hue));
+  --card: oklch(0.235 calc(var(--tint) * 1.2) var(--hue));
+  --popover: oklch(0.255 calc(var(--tint) * 1.2) var(--hue));
+  --primary: oklch(0.78 calc(0.095 * var(--strength)) var(--hue));
+  --primary-foreground: oklch(0.2 calc(0.03 * var(--strength)) var(--hue));
+  --secondary: oklch(0.3 calc(var(--tint) * 1.4) var(--hue));
+  --muted: oklch(0.29 calc(var(--tint) * 1.4) var(--hue));
+  --muted-foreground: oklch(0.74 calc(var(--tint) * 1.4) var(--hue));
+  --accent: oklch(0.32 calc(var(--tint) * 1.8) var(--hue));
+  --destructive: oklch(0.74 0.16 22);
+  --success: oklch(0.8 0.14 150);
+  --warning: oklch(0.83 0.13 80);
+  --border: oklch(0.33 calc(var(--tint) * 1.4) var(--hue));
+  --input: oklch(0.4 calc(var(--tint) * 1.4) var(--hue));
+  --ring: oklch(0.65 calc(0.1 * var(--strength)) var(--hue));
+  --sidebar: oklch(0.16 var(--tint) var(--hue));
+  --sidebar-foreground: oklch(0.84 var(--tint) var(--hue));
+  --sidebar-accent: oklch(0.31 calc(0.045 * var(--strength)) var(--hue));
+  --sidebar-accent-foreground: oklch(0.93 calc(0.04 * var(--strength)) var(--hue));
+  --sidebar-border: oklch(0.27 var(--tint) var(--hue));
+}
+
+@theme inline {
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+}

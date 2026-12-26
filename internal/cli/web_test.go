@@ -156,6 +156,15 @@ func TestWebImports(t *testing.T) {
 	}
 }
 
+func TestWebShowsTheUserOfTheProxy(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList))
+	_, body := s.call("GET", "/api/status", "", "Remote-User", "ana", "Remote-Email", "ana@example.com")
+	if !strings.Contains(body, `"user":{"name":"ana","email":"ana@example.com"}`) {
+		t.Errorf("got %s", body)
+	}
+}
+
 func TestWebRefusesRequests(t *testing.T) {
 	w := newWorld(t)
 	s := w.site(t, w.configure(t, feedList))

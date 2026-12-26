@@ -223,6 +223,10 @@ Changes on the page go to the configuration file, which keeps its comments, and 
 before is next to it, and ends in `.bak`. The page never shows keys, webhooks and addresses of feeds, but can replace
 them. The settings in `web` and `logger` can only be changed in the file, followed by a restart.
 
+The menu at the bottom of the side bar has the theme: light, dark or the one of your system, in six colours. Behind a
+proxy with sign-in, it also shows who you are, from the headers `Remote-User`, `Remote-Name` and `Remote-Email`. The
+name is only shown, it gives no permissions.
+
 ## Development
 
 You need Go. The version is in [go.mod](go.mod), and Go downloads it by itself.

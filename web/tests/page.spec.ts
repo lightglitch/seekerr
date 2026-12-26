@@ -8,6 +8,9 @@ const idle = (page: Page) =>
 const row = (page: Page, list: string) =>
   page.getByRole("row", { name: new RegExp("^" + list) })
 
+const open = (page: Page, name: string) =>
+  page.getByRole("link", { name, exact: true }).click()
+
 const save = (page: Page) =>
   page.getByRole("button", { name: "Save", exact: true })
 
@@ -32,7 +35,7 @@ test("imports and history", async ({ page }) => {
     .click()
   await expect(row(page, "feed")).toContainText("35 Added", { timeout: 30_000 })
 
-  await page.getByRole("tab", { name: "History" }).click()
+  await open(page, "History")
   const total = page.getByText("in total")
   await expect(total).toHaveText("Page 1 of 4, 156 in total")
   await page.getByRole("button", { name: "Next" }).click()
@@ -45,14 +48,14 @@ test("imports and history", async ({ page }) => {
   await expect(total).toHaveText("Page 1 of 1, 1 in total")
 
   await page.reload()
-  await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute(
-    "aria-selected",
-    "true"
+  await expect(page.getByRole("link", { name: "History" })).toHaveAttribute(
+    "aria-current",
+    "page"
   )
 })
 
 test("settings", async ({ page }) => {
-  await page.goto("/#settings")
+  await page.goto("/#lists")
   await page.getByRole("button", { name: /^popular/ }).click()
   await expect(page.getByRole("textbox", { name: "Address" })).toHaveAttribute(
     "placeholder",
@@ -68,9 +71,9 @@ test("settings", async ({ page }) => {
   await page.getByLabel("Rules").fill("Year < 1950\nYear < 1960")
   await expect(page.getByText("3 changes")).toBeVisible()
 
-  // Changes stay when looking at another tab.
-  await page.getByRole("tab", { name: "Status" }).click()
-  await page.getByRole("tab", { name: "Settings" }).click()
+  // Changes stay when looking at another page.
+  await open(page, "Status")
+  await open(page, "Lists")
   await expect(page.getByText("3 changes")).toBeVisible()
   await save(page).click()
   await expect(page.getByText("3 changes")).toBeHidden()
@@ -83,7 +86,7 @@ test("settings", async ({ page }) => {
 })
 
 test("lists can be added and removed", async ({ page }) => {
-  await page.goto("/#settings")
+  await page.goto("/#lists")
   await page.getByLabel("Name of the new list").fill("fresh")
   await page.getByRole("button", { name: "Add list" }).click()
   await page.getByLabel("Type").selectOption("anilist")
@@ -98,17 +101,101 @@ test("lists can be added and removed", async ({ page }) => {
   await page.getByRole("button", { name: "Remove this list" }).last().click()
   await save(page).click()
   await expect(save(page)).toBeHidden()
-  await page.getByRole("tab", { name: "Status" }).click()
+  await open(page, "Status")
   await expect(row(page, "fresh")).toBeVisible()
   await expect(row(page, "gone")).toBeHidden()
 })
 
 test("the address of Radarr needs its key", async ({ page }) => {
-  await page.goto("/#settings")
-  await page.getByRole("button", { name: "Radarr" }).click()
-  await page.getByLabel("Address").fill("http://evil.example")
+  await page.goto("/#libraries")
+  const address = page.getByLabel("Address").first()
+  await address.fill("http://evil.example")
   await save(page).click()
   await expect(page.getByRole("alert")).toContainText("apiKey again")
   await page.getByRole("button", { name: "Discard" }).click()
-  await expect(page.getByLabel("Address")).toHaveValue(/Radarr$/)
+  await expect(address).toHaveValue(/Radarr$/)
+})
+
+test("the theme is remembered", async ({ page }) => {
+  await page.goto("/")
+  for (const name of ["Dark", "Violet"]) {
+    const item = page.getByRole("menuitemradio", { name })
+    if (!(await item.isVisible())) {
+      await page.getByRole("button", { name: "Profile and theme" }).click()
+    }
+    await item.click()
+  }
+  const root = page.locator("html")
+  await expect(root).toHaveClass(/dark/)
+  await page.reload()
+  await expect(root).toHaveClass(/dark/)
+  await expect(root).toHaveAttribute("data-color", "violet")
+})
+
+test("the texts of all themes are easy to read", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.getByText("Connected")).toHaveCount(2)
+  const weak = await page.evaluate(() => {
+    const context = document.createElement("canvas").getContext("2d", {
+      willReadFrequently: true
+    })!
+    const root = document.documentElement
+    const light = (names: string[]) => {
+      context.clearRect(0, 0, 1, 1)
+      for (const name of names) {
+        const [color, alpha] = name.split("/")
+        context.globalAlpha = Number(alpha ?? 1)
+        context.fillStyle = getComputedStyle(root).getPropertyValue(
+          "--" + color
+        )
+        context.fillRect(0, 0, 1, 1)
+      }
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) =>
+        v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
+      )
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    // A text, and what is behind it from back to front.
+    const pairs: [string, ...string[]][] = [
+      ["foreground", "background"],
+      ["muted-foreground", "background"],
+      ["muted-foreground", "card"],
+      ["muted-foreground", "muted"],
+      ["primary-foreground", "primary"],
+      ["destructive", "card"],
+      ["primary", "card", "primary/0.12"],
+      ["success", "card", "success/0.12"],
+      ["warning", "card", "warning/0.15"],
+      ["sidebar-foreground", "sidebar"],
+      ["sidebar-accent-foreground", "sidebar-accent"]
+    ]
+    const found: string[] = []
+    for (const color of ["teal", "blue", "violet", "rose", "amber", "graphite"])
+      for (const dark of [false, true]) {
+        root.dataset.color = color
+        root.classList.toggle("dark", dark)
+        for (const [text, ...behind] of pairs) {
+          const [a, b] = [light([text]), light(behind)].sort((x, y) => y - x)
+          const contrast = (a! + 0.05) / (b! + 0.05)
+          if (contrast < 4.5)
+            found.push(`${color} ${dark} ${text}: ${contrast.toFixed(2)}`)
+        }
+      }
+    return found
+  })
+  expect(weak).toEqual([])
+})
+
+test("the menu opens on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto("/")
+  await expect(page.getByText("Connected")).toHaveCount(2)
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click()
+  await open(page, "Filters")
+  await expect(page.getByRole("heading", { name: "Filters" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Filters" })).toBeHidden()
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth > innerWidth
+  )
+  expect(wide).toBe(false)
 })

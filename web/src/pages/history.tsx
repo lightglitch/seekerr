@@ -45,7 +45,7 @@ const Runs = (props: {
   return (
     <section class="flex flex-col gap-2">
       <h2 class="text-base font-medium">Imports</h2>
-      <Table>
+      <Table class="[&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
             <TableHead>Started</TableHead>
@@ -156,7 +156,7 @@ const Items = (props: {
         </Show>
       </div>
       <Loading fallback={<p class="text-muted-foreground">Loading…</p>}>
-        <Table>
+        <Table class="[&_td]:px-4 [&_th]:px-4">
           <TableHeader>
             <TableRow>
               <TableHead>Title</TableHead>

@@ -1,0 +1,132 @@
+import {
+  Bell,
+  Clock,
+  Funnel,
+  History,
+  KeyRound,
+  LayoutDashboard,
+  Library,
+  ListVideo
+} from "@lucide/solid"
+import { For, Show, type Component } from "solid-js"
+
+import type { Status } from "~/api"
+import { Profile } from "~/components/profile"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  useSidebar
+} from "~/components/ui/sidebar"
+
+type Entry = { page: string; name: string; icon: Component }
+
+const groups: { name: string; entries: Entry[] }[] = [
+  {
+    name: "Imports",
+    entries: [
+      { page: "status", name: "Status", icon: LayoutDashboard },
+      { page: "history", name: "History", icon: History }
+    ]
+  },
+  {
+    name: "Settings",
+    entries: [
+      { page: "lists", name: "Lists", icon: ListVideo },
+      { page: "filters", name: "Filters", icon: Funnel },
+      { page: "libraries", name: "Radarr and Sonarr", icon: Library },
+      { page: "keys", name: "Keys", icon: KeyRound },
+      { page: "notifications", name: "Notifications", icon: Bell },
+      { page: "general", name: "Schedule", icon: Clock }
+    ]
+  }
+]
+
+const entries = groups.flatMap((group) => group.entries)
+
+export const titleOf = (page: string) =>
+  entries.find((entry) => entry.page === page)!.name
+
+/** pageOfAddress returns the page of an address such as "/#history". */
+export const pageOfAddress = () => {
+  const page = location.hash.slice(1)
+  return entries.some((entry) => entry.page === page) ? page : "status"
+}
+
+export const Navigation = (props: { page: string; status: Status }) => {
+  const { setOpenMobile } = useSidebar()
+  const broken = () => props.status.lists.filter((list) => list.error).length
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <div class="flex h-12 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:justify-center">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
+            <span class="size-6 bg-primary-foreground [mask:url(/logo.png)_center/contain_no-repeat]" />
+          </span>
+          <span class="text-lg font-semibold group-data-[collapsible=icon]:hidden">
+            Seekerr
+          </span>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label="Main">
+          <For each={groups}>
+            {(group) => (
+              <SidebarGroup>
+                <SidebarGroupLabel>{group.name}</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <For each={group.entries}>
+                      {(entry) => (
+                        <SidebarMenuItem>
+                          <SidebarMenuButton
+                            as="a"
+                            href={"#" + entry.page}
+                            tooltip={entry.name}
+                            isActive={props.page === entry.page}
+                            aria-current={
+                              props.page === entry.page ? "page" : undefined
+                            }
+                            onClick={() => setOpenMobile(false)}
+                          >
+                            <entry.icon />
+                            <span>{entry.name}</span>
+                          </SidebarMenuButton>
+                          <Show when={entry.page === "lists" && broken()}>
+                            <SidebarMenuBadge
+                              class="text-destructive"
+                              title="Lists with mistakes"
+                            >
+                              {broken()}
+                            </SidebarMenuBadge>
+                          </Show>
+                        </SidebarMenuItem>
+                      )}
+                    </For>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            )}
+          </For>
+        </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <Profile user={props.status.user} version={props.status.version} />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  )
+}

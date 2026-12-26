@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { createSignal, For, onSettled, Show } from "solid-js"
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js"
 
 import { api, type Connection } from "~/api"
 import {
@@ -19,6 +19,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
 import { Input } from "~/components/ui/input"
 import type { Draft } from "~/draft"
 
@@ -80,24 +81,22 @@ const webhooks: Record<string, { name: string; example: string }> = {
   }
 }
 
-export const SettingsPage = (props: { draft: Draft }) => {
+/** The sections of the settings, by their address. */
+export const sections = ["lists", "filters", "libraries", "keys", "notifications", "general"] as const
+export type SectionName = (typeof sections)[number]
+
+export const SettingsPage = (props: { draft: Draft; section: SectionName }) => {
   const [connections, setConnections] = createSignal<Connection[]>([])
-  const connect = () => void api.connections().then(setConnections, () => {})
   onSettled(() => {
-    // The changes stay when the user looks at another tab.
+    // The changes stay when the user looks at another page.
     if (!props.draft.count()) void props.draft.load()
-    connect()
-    const warn = (e: BeforeUnloadEvent) => {
-      if (props.draft.count()) e.preventDefault()
-    }
-    addEventListener("beforeunload", warn)
-    return () => removeEventListener("beforeunload", warn)
+    void api.connections().then(setConnections, () => {})
   })
   const options = (name: string) =>
     connections().find((service) => service.name === name)
 
   return (
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-6">
       <Show when={props.draft.settings()?.problem}>
         {(text) => (
           <Alert variant="destructive">
@@ -109,17 +108,20 @@ export const SettingsPage = (props: { draft: Draft }) => {
         )}
       </Show>
       <Show when={props.draft.settings()}>
-        <Accordion multiple defaultValue={["lists"]}>
-          <Section value="lists" title="Lists">
+        <Switch>
+          <Match when={props.section === "lists"}>
             <Lists draft={props.draft} options={options} />
-          </Section>
-          <Section value="movies" title="Filter for movies">
+          </Match>
+          <Match when={props.section === "filters"}>
+            <Section title="Movies">
             <Filter draft={props.draft} path="importer.filter" />
-          </Section>
-          <Section value="series" title="Filter for series">
+            </Section>
+            <Section title="Series">
             <Filter draft={props.draft} path="importer.seriesFilter" />
-          </Section>
-          <Section value="radarr" title="Radarr">
+            </Section>
+          </Match>
+          <Match when={props.section === "libraries"}>
+            <Section title="Radarr">
             <Library
               draft={props.draft}
               path="services.radarr"
@@ -144,8 +146,8 @@ export const SettingsPage = (props: { draft: Draft }) => {
                 label="Search right away"
               />
             </Library>
-          </Section>
-          <Section value="sonarr" title="Sonarr">
+            </Section>
+            <Section title="Sonarr">
             <Library
               draft={props.draft}
               path="services.sonarr"
@@ -175,8 +177,10 @@ export const SettingsPage = (props: { draft: Draft }) => {
                 label="Search right away"
               />
             </Library>
-          </Section>
-          <Section value="keys" title="Keys for ratings and lists">
+            </Section>
+          </Match>
+          <Match when={props.section === "keys"}>
+            <Section title="Services">
             <Grid>
               <SecretField
                 draft={props.draft}
@@ -203,36 +207,34 @@ export const SettingsPage = (props: { draft: Draft }) => {
                 help="Only for Trakt lists. It is the client ID of an application."
               />
             </Grid>
-          </Section>
-          <Section value="notifications" title="Notifications">
-            <Grid>
-              <For each={Object.entries(webhooks)}>
-                {([name, service]) => (
-                  <div class="flex flex-col gap-4">
-                    <SecretField
+            </Section>
+          </Match>
+          <Match when={props.section === "notifications"}>
+            <For each={Object.entries(webhooks)}>
+              {([name, service]) => (
+                <Section title={service.name}>
+                  <SecretField
+                    draft={props.draft}
+                    path={`notifications.${name}.webhook`}
+                    label="Webhook"
+                    placeholder={service.example}
+                    address
+                  />
+                  <Show when={props.draft.get(`notifications.${name}.webhook`)}>
+                    <ChecksField
                       draft={props.draft}
-                      path={`notifications.${name}.webhook`}
-                      label={`${service.name} webhook`}
-                      placeholder={service.example}
-                      address
+                      path={`notifications.${name}.events`}
+                      label="Events"
+                      options={events}
+                      help="Without a selection, all of them are sent."
                     />
-                    <Show
-                      when={props.draft.get(`notifications.${name}.webhook`)}
-                    >
-                      <ChecksField
-                        draft={props.draft}
-                        path={`notifications.${name}.events`}
-                        label={`Send to ${service.name}`}
-                        options={events}
-                        help="Without a selection, all of them are sent."
-                      />
-                    </Show>
-                  </div>
-                )}
-              </For>
-            </Grid>
-          </Section>
-          <Section value="general" title="Schedule and network">
+                  </Show>
+                </Section>
+              )}
+            </For>
+          </Match>
+          <Match when={props.section === "general"}>
+            <Section title="Schedule and network">
             <Grid>
               <TextField
                 draft={props.draft}
@@ -258,68 +260,31 @@ export const SettingsPage = (props: { draft: Draft }) => {
                 label="Retries after a temporary failure"
               />
             </Grid>
-          </Section>
-        </Accordion>
-        <p class="text-sm text-muted-foreground">
-          The settings of the log and of this page can only be changed in the
-          configuration file.
-        </p>
+            </Section>
+            <p class="text-sm text-muted-foreground">
+              The settings of the log and of this page can only be changed in
+              the configuration file.
+            </p>
+          </Match>
+        </Switch>
       </Show>
-      <SaveBar draft={props.draft} onSaved={connect} />
     </div>
   )
 }
 
-const SaveBar = (props: { draft: Draft; onSaved: () => void }) => (
-  <Show when={props.draft.count() || props.draft.problem()}>
-    <div class="sticky bottom-0 flex flex-col gap-2 border-t bg-background py-4">
-      <Show when={props.draft.problem()}>
-        <Alert variant="destructive">
-          <AlertDescription class="whitespace-pre-wrap">
-            {props.draft.problem()}
-          </AlertDescription>
-        </Alert>
-      </Show>
-      <div class="flex items-center gap-2">
-        <Button
-          disabled={props.draft.busy() || !props.draft.count()}
-          onClick={() => void props.draft.save().then(props.onSaved)}
-        >
-          Save
-        </Button>
-        <Button
-          variant="outline"
-          disabled={props.draft.busy()}
-          onClick={() => {
-            props.draft.discard()
-            void props.draft.load()
-          }}
-        >
-          Discard
-        </Button>
-        <span class="text-sm text-muted-foreground" aria-live="polite">
-          {props.draft.count() === 1
-            ? "1 change"
-            : `${props.draft.count()} changes`}
-        </span>
-      </div>
-    </div>
-  </Show>
-)
-
-const Section = (props: {
-  value: string
-  title: string
-  children: JSX.Element
-}) => (
-  <AccordionItem value={props.value}>
-    <AccordionTrigger>{props.title}</AccordionTrigger>
-    <AccordionContent class="px-1">{props.children}</AccordionContent>
-  </AccordionItem>
+const Section = (props: { title: string; children: JSX.Element }) => (
+  <Card>
+    <CardHeader>
+      <CardTitle>
+        <h2>{props.title}</h2>
+      </CardTitle>
+    </CardHeader>
+    <CardContent class="flex flex-col gap-6">{props.children}</CardContent>
+  </Card>
 )
 
 const Grid = (props: { children: JSX.Element }) => (
-  <div class="grid gap-6 pt-2 sm:grid-cols-2">{props.children}</div>
+  <div class="grid gap-6 lg:grid-cols-2">{props.children}</div>
 )
 
 const Library = (props: {
@@ -489,7 +454,7 @@ const Lists = (props: {
         multiple
         value={open()}
         onValueChange={(value: unknown) => setOpen(value as string[])}
-        class="rounded-lg border px-4"
+        class="rounded-xl border bg-card px-4"
       >
         <For each={props.draft.lists()}>
           {(list) => (
