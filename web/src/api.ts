@@ -70,6 +70,17 @@ export type Query = {
   offset: number
 }
 
+export type Hidden = { hidden: true; hint: string }
+
+export type Value = string | number | boolean | string[]
+
+export type Settings = {
+  revision: string
+  problem: string
+  values: Record<string, Value | Hidden>
+  locked: Record<string, string>
+}
+
 async function call<T>(method: string, path: string, body?: unknown) {
   let answer: Response
   try {
@@ -101,6 +112,9 @@ export const api = {
     ),
   start: (list: string, dryRun: boolean) =>
     call<null>("POST", "import", { list, dryRun }),
+  settings: () => call<Settings>("GET", "settings"),
+  save: (revision: string, changes: Record<string, Value | null>) =>
+    call<Settings>("PATCH", "settings", { revision, changes }),
   stop: () => call<null>("POST", "stop")
 }
 

@@ -14,11 +14,13 @@ import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
+import { createDraft } from "~/draft"
 import { ago, date } from "~/format"
 import { HistoryPage } from "~/pages/history"
+import { SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
 
-const tabs = ["status", "history"]
+const tabs = ["status", "history", "settings"]
 const tabOfAddress = () => {
   const tab = location.hash.slice(1)
   return tabs.includes(tab) ? tab : tabs[0]!
@@ -29,6 +31,8 @@ export const App = () => {
   const [offline, setOffline] = createSignal("")
   const [problem, setProblem] = createSignal("")
   const [tab, setTab] = createSignal(tabOfAddress())
+
+  const draft = createDraft(() => void poll())
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const poll = async () => {
@@ -113,6 +117,7 @@ export const App = () => {
               <TabsList variant="line">
                 <TabsTrigger value="status">Status</TabsTrigger>
                 <TabsTrigger value="history">History</TabsTrigger>
+                <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
               <Errored
                 fallback={(error, reset) => (
@@ -135,6 +140,9 @@ export const App = () => {
                       runs={runs()}
                       lists={now().lists.map((list) => list.name)}
                     />
+                  </TabsContent>
+                  <TabsContent value="settings" class="pt-4">
+                    <SettingsPage draft={draft} />
                   </TabsContent>
                 </Loading>
               </Errored>

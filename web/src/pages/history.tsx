@@ -1,13 +1,10 @@
 import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 
 import { api, type Item, type Run } from "~/api"
+import { Choice } from "~/components/choice"
 import { Counts, Outcome } from "~/components/outcome"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
-import {
-  NativeSelect,
-  NativeSelectOption
-} from "~/components/ui/native-select"
 import {
   Table,
   TableBody,
@@ -239,30 +236,4 @@ const ItemRow = (props: { item: Item }) => (
     <TableCell>{props.item.list}</TableCell>
     <TableCell>{date(props.item.started)}</TableCell>
   </TableRow>
-)
-
-const Choice = (props: {
-  label: string
-  every: string
-  options: Record<string, string>
-  value: string
-  onChange: (value: string) => void
-}) => (
-  <NativeSelect
-    aria-label={props.label}
-    onChange={(e: Event & { currentTarget: HTMLSelectElement }) =>
-      props.onChange(e.currentTarget.value)
-    }
-  >
-    <NativeSelectOption value="" selected={props.value === ""}>
-      {props.every}
-    </NativeSelectOption>
-    <For each={Object.entries(props.options)}>
-      {([value, name]) => (
-        <NativeSelectOption value={value} selected={props.value === value}>
-          {name}
-        </NativeSelectOption>
-      )}
-    </For>
-  </NativeSelect>
 )

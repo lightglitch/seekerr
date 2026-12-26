@@ -27,3 +27,4 @@
 /docker-compose.override.yml
 /internal/web/dist
 /web/node_modules
+/web/test-results

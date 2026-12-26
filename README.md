@@ -206,7 +206,8 @@ Settings outside of filters and lists can come from the environment, which is us
 ## Web page
 
 `seekerr cron` can also serve a page with the progress of an import, the state of your lists and services, and the last
-100 imports with the reason for each result. It has buttons to start an import or a dry run. Turn it on with:
+100 imports with the reason for each result. It has buttons to start an import or a dry run, and it can change the
+settings. Turn it on with:
 
 ```yaml
 web:
@@ -215,8 +216,12 @@ web:
 
 Then open port 8484 of that computer. With Docker, also publish the port, see [docker-compose.yml](docker-compose.yml).
 
-**The page has no sign-in.** Everybody who can open it can start imports. Use it only in a network that you trust, and
+**The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a network that you trust, and
 never open the port to the internet. When you give it a name in a proxy, add the name to `web.hosts`.
+
+Changes on the page go to the configuration file, which keeps its comments, and work without a restart. The file from
+before is next to it, and ends in `.bak`. The page never shows keys, webhooks and addresses of feeds, but can replace
+them. The settings in `web` and `logger` can only be changed in the file, followed by a restart.
 
 ## Development
 
@@ -234,6 +239,7 @@ The web page is in [web](web) and uses SolidJS. It also needs Node, with the ver
 
 ```sh
 cd web && npm ci && npm run build   # creates internal/web/dist
+npm test                            # tries the page in Chrome, with fake services
 cd .. && go build -tags web .       # seekerr with the page
 ```
 

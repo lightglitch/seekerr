@@ -20,6 +20,8 @@ jobs:
       - run: npm ci && npm run build
         working-directory: web
       - run: go vet ./... && go vet -tags web ./...
+      - run: npm test
+        working-directory: web
       - run: go test -race ./...
       - uses: golangci/golangci-lint-action@v9
         with:
