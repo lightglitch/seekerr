@@ -2,7 +2,6 @@
 package filter
 
 import (
-	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -31,7 +30,6 @@ type Config struct {
 	Genres            []string
 	ExcludeGenres     []string
 	Exclude           []string
-	Revision          []string
 }
 
 // Merge returns a copy of base with the values that are set in override.
@@ -58,30 +56,21 @@ type rule struct {
 
 // Filter is a checked configuration.
 type Filter struct {
-	cfg               Config
-	exclude, revision []rule
+	cfg     Config
+	exclude []rule
 }
 
 // New checks a configuration. An invalid rule is an error, so that a typo never lets items through.
 func New(cfg Config) (*Filter, error) {
-	compile := func(sources []string) ([]rule, error) {
-		var rules []rule
-		for _, source := range sources {
-			program, err := expr.Compile(source, expr.Env(Env{}), expr.AsBool())
-			if err != nil {
-				return nil, fmt.Errorf("invalid filter rule %q: %w", source, err)
-			}
-			rules = append(rules, rule{source, program})
-		}
-		return rules, nil
-	}
 	f := &Filter{cfg: cfg}
-	var err error
-	if f.exclude, err = compile(cfg.Exclude); err != nil {
-		return nil, err
+	for _, source := range cfg.Exclude {
+		program, err := expr.Compile(source, expr.Env(Env{}), expr.AsBool())
+		if err != nil {
+			return nil, fmt.Errorf("invalid filter rule %q: %w", source, err)
+		}
+		f.exclude = append(f.exclude, rule{source, program})
 	}
-	f.revision, err = compile(cfg.Revision)
-	return f, err
+	return f, nil
 }
 
 // Limit is the number of items to take from a list.
@@ -95,12 +84,19 @@ func (f *Filter) Limit() int {
 	return *f.cfg.Limit
 }
 
-// Reject returns the reason to reject an item, or nothing when it is good.
-func (f *Filter) Reject(item media.Item) string {
+// failure is a check that an item does not pass.
+type failure struct {
+	reason string // empty when it passes
+	close  bool   // a score that is almost enough
+}
+
+// Reject returns the reason to reject an item, or nothing when it is good. A near miss passes every
+// check but one score, which is at most 10% too low.
+func (f *Filter) Reject(item media.Item) (reason string, nearMiss bool) {
 	c, r := f.cfg, item.Ratings
-	reasons := []string{
+	failures := []failure{
 		below("IMDb votes %d is below %d", item.ImdbVotes, c.MinVotes),
-		below("IMDb rating %.1f is below %.1f", r.Imdb, c.MinImdb),
+		score("IMDb rating %.1f is below %.1f", r.Imdb, c.MinImdb),
 		critics("Metacritic %d is below %d", r.Metacritic, c.MinMetacritic),
 		critics("Rotten Tomatoes %d is below %d", r.RottenTomatoes, c.MinRottenTomatoes),
 		critics("Trakt %d is below %d", r.Trakt, c.MinTrakt),
@@ -108,30 +104,41 @@ func (f *Filter) Reject(item media.Item) string {
 		below("%d sites have a score, less than %d", r.Sites(), c.MinScores),
 		below("runtime %d is below %d", item.Runtime, c.MinRuntime),
 		below("year %d is below %d", item.Year, c.MinYear),
-		below("user rating %.1f is below %.1f", item.UserRating, c.MinUserRating),
+		score("user rating %.1f is below %.1f", item.UserRating, c.MinUserRating),
 	}
 	if len(c.Genres) > 0 && shared(c.Genres, item.Genre) == "" {
-		reasons = append(reasons, "none of the wanted genres")
+		failures = append(failures, failure{reason: "none of the wanted genres"})
 	}
 	if genre := shared(c.ExcludeGenres, item.Genre); genre != "" {
-		reasons = append(reasons, "excluded genre "+genre)
+		failures = append(failures, failure{reason: "excluded genre " + genre})
 	}
-	return cmp.Or(append(reasons, match(f.exclude, item))...)
+	failures = append(failures, failure{reason: match(f.exclude, item)})
+	failures = slices.DeleteFunc(failures, func(f failure) bool { return f.reason == "" })
+	if len(failures) == 0 {
+		return "", false
+	}
+	return failures[0].reason, len(failures) == 1 && failures[0].close
 }
 
-func below[T int | float64](reason string, value T, minimum *T) string {
+func below[T int | float64](reason string, value T, minimum *T) failure {
 	if minimum == nil || value >= *minimum {
-		return ""
+		return failure{}
 	}
-	return fmt.Sprintf(reason, value, *minimum)
+	return failure{reason: fmt.Sprintf(reason, value, *minimum)}
+}
+
+func score[T int | float64](reason string, value T, minimum *T) failure {
+	f := below(reason, value, minimum)
+	f.close = f.reason != "" && float64(value) >= 0.9*float64(*minimum)
+	return f
 }
 
 // critics is for scores that many titles do not have, so only a known score can be too low.
-func critics[T int | float64](reason string, value T, minimum *T) string {
+func critics[T int | float64](reason string, value T, minimum *T) failure {
 	if value == 0 {
-		return ""
+		return failure{}
 	}
-	return below(reason, value, minimum)
+	return score(reason, value, minimum)
 }
 
 func shared(wanted, genres []string) string {
@@ -156,9 +163,4 @@ func match(rules []rule, item media.Item) string {
 		}
 	}
 	return ""
-}
-
-// ForRevision reports whether a rejected item is still worth a notification.
-func (f *Filter) ForRevision(item media.Item) bool {
-	return len(f.revision) > 0 && match(f.revision, item) == ""
 }

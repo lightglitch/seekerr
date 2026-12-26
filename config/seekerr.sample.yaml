@@ -58,18 +58,29 @@ services:
   trakt:
     apiKey: "your-key"
 
-# Events: START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, REVISION_MOVIE, ADDED_SERIES,
-# REVISION_SERIES. Without events, all are sent. Without a webhook, nothing is.
+# Test them with "seekerr check --notify". Events:
+#   ADDED_MOVIE, ADDED_SERIES   something was added
+#   NEAR_MISSES                 what was almost good enough, see importer.nearMisses
+#   PROBLEMS                    a list or service stopped working, or works again
+#   FINISH_ALL_FEEDS            what an import added, in one message
+#   START_FEED, FINISH_FEED     the same for each list
+# Without events, all are sent. Without a webhook, nothing is.
 notifications:
+  discord:
+    webhook: "" # https://discord.com/api/webhooks/...
+    events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
   gotify:
     webhook: "" # http://192.168.1.100:8070/message?token=XXXX
-    events: [ADDED_MOVIE, ADDED_SERIES, FINISH_ALL_FEEDS]
+    events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
   slack:
     webhook: "" # https://hooks.slack.com/services/...
-    events: [ADDED_MOVIE, ADDED_SERIES, FINISH_ALL_FEEDS]
+    events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
+  telegram:
+    webhook: "" # https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>
+    events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
 
 importer:
-  revision: false # notify about rejected items that match the "revision" rules
+  nearMisses: false # notify about items with only one score that is too low, by at most 10%
 
   # What movies need to be added. There are no filters by default.
   filter:
@@ -87,9 +98,6 @@ importer:
     # excludeGenres: [Horror]
     exclude: # advanced rules, an item is rejected when one is true
       - "Year > Now().Year()"
-    revision:
-      - "ImdbVotes < 1000"
-      - "Ratings.Imdb < 6.5"
 
   # The same for series. Without this section: minImdb 7 and minVotes 1000.
   seriesFilter:

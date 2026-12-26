@@ -181,6 +181,7 @@ type resource struct {
 	Genres   []string
 	Status   string
 	Network  string
+	Runtime  int
 	Seasons  []struct{ SeasonNumber int }
 	Images   []struct{ CoverType, RemoteURL string }
 }
@@ -188,7 +189,7 @@ type resource struct {
 func (r resource) item(t media.Type) media.Item {
 	item := media.Item{
 		Type: t, Title: r.Title, Year: r.Year, Imdb: r.ImdbID, Tmdb: r.TmdbID, Tvdb: r.TvdbID,
-		Genre: r.Genres, Status: r.Status, Network: r.Network,
+		Genre: r.Genres, Runtime: r.Runtime, Status: r.Status, Network: r.Network,
 	}
 	for _, season := range r.Seasons {
 		if season.SeasonNumber > 0 { // 0 has the specials

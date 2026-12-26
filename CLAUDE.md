@@ -5,8 +5,8 @@ Guidance for Claude Code when working in this repository.
 ## Goal
 
 Seekerr is a small Go command line tool and daemon. It reads movie and series lists, gets ratings from OMDb, drops what
-does not pass the user's filters, adds the rest to Radarr (movies) and Sonarr (series), and notifies through Gotify or
-Slack. Users host it themselves, mostly on Docker: favour easy setup, readable errors and safe defaults.
+does not pass the user's filters, adds the rest to Radarr (movies) and Sonarr (series), and notifies through Discord,
+Gotify, Slack or Telegram. Users host it themselves, mostly on Docker: favour easy setup, readable errors and safe defaults.
 
 This is a personal open source project. Company release processes do not apply: no release announcements, no Slack
 posts, no "Release Notifications" section in the README. (`internal/notify` is a feature for end users.)
@@ -39,7 +39,7 @@ go run . check | init | import --dry-run | cron | version
 | `internal/omdb`, `internal/mdblist` | Ratings, with a cache. MDBList is optional |
 | `internal/arr` | Radarr and Sonarr, on a shared client |
 | `internal/importer` | Decides what to do with each item |
-| `internal/notify` | Gotify and Slack messages |
+| `internal/notify` | Messages. Each service is a function in `formats.go` |
 | `internal/httpx` | The only place that makes HTTP calls |
 | `internal/media` | Shared types |
 | `guessit` | Reads release names. **LGPL**, see below |

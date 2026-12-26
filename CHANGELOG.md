@@ -18,7 +18,9 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Simple filters such as `minImdb`, `minVotes`, `genres` and `excludeGenres`, and a separate `seriesFilter`.
 - Optional Trakt and Letterboxd ratings from MDBList, with the filters `minTrakt` and `minLetterboxd`.
 - Filter `minScores`, for the number of sites that need to have a score.
-- Events `ADDED_SERIES` and `REVISION_SERIES`.
+- Notifications through Discord and Telegram, and `check --notify` to test them.
+- Events `ADDED_SERIES`, and `PROBLEMS` for lists and services that stop working.
+- Setting `importer.nearMisses` and event `NEAR_MISSES`, for items with only one score that is a bit too low.
 - Warnings about unknown settings, to find typing mistakes.
 - Tests, and checks for every pull request.
 
@@ -30,6 +32,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - A list without a `limit` reads 100 items instead of 1000.
 - The default of `monitored` is now `true`, and of `minimumAvailability` is `released`.
 - OMDb answers are kept in memory for a day, to stay under the limit of free keys.
+- Notifications show all known ratings, genres and runtime, and no longer show unknown scores as 0.
+- `FINISH_FEED` and `FINISH_ALL_FEEDS` list what was added, and are not sent when nothing happened.
 - An item rejected by one list can still be added by another one with other filters.
 - `import` ends with an error code when a list or service fails.
 - The Go module is now `github.com/lightglitch/seekerr/v2`. All dependencies were updated.
@@ -37,6 +41,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 ### Removed
 
 - Reading IMDb web pages, which IMDb blocks. Use a CSV export or a copy of the list on MDBList.
+- The `revision` settings and events. Near misses replace them, without a second set of rules.
 - The `services.guessIt` and `guessIt` settings, which are ignored.
 
 ### Fixed
@@ -49,6 +54,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - A wrong Radarr API key or quality profile was accepted.
 - Titles from feeds could be matched to the wrong movie, because OMDb was searched by title. Radarr and Sonarr now
   identify them.
+- New movies were rejected when OMDb did not have their runtime. Radarr and Sonarr are now asked for it.
 - Movies were judged without ratings when OMDb had an error.
 - Environment variables were ignored for the settings of services.
 - `logger.timeFormat` was ignored.

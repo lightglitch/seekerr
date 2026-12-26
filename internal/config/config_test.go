@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,13 +39,16 @@ func TestVersion1FileStillWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	good := media.Item{Type: media.Movie, Year: 2020, Runtime: 100, ImdbVotes: 5000, CountRatings: 3, Ratings: media.Ratings{Imdb: 7.5, Metacritic: 80}}
-	if reason := f.Reject(good); reason != "" {
+	if reason, _ := f.Reject(good); reason != "" {
 		t.Errorf("rejected a good movie: %s", reason)
 	}
 	soSo := good
 	soSo.Ratings.Imdb = 6.8
-	if f.Reject(soSo) == "" || !f.ForRevision(soSo) {
-		t.Error("a movie between both limits must be for revision")
+	if reason, _ := f.Reject(soSo); reason == "" {
+		t.Error("accepted a movie below the limit")
+	}
+	if events := c.Notifications["slack"].Events; !slices.Contains(events, "NEAR_MISSES") || slices.Contains(events, "REVISION_MOVIE") {
+		t.Errorf("the revision event was not upgraded: %v", events)
 	}
 }
 
@@ -114,7 +118,7 @@ func TestRatingsWithoutMDBList(t *testing.T) {
 
 func TestEveryFilterSettingCanBeInTheFile(t *testing.T) {
 	const settings = `{ limit: 5, minImdb: 7.5, minVotes: 10, minMetacritic: 1, minRottenTomatoes: 2, minTrakt: 3, minLetterboxd: 3.5,
-      minScores: 4, minRuntime: 5, minYear: 6, minUserRating: 4.5, genres: [A], excludeGenres: [B], exclude: ["Year < 1"], revision: ["Year < 2"] }`
+      minScores: 4, minRuntime: 5, minYear: 6, minUserRating: 4.5, genres: [A], excludeGenres: [B], exclude: ["Year < 1"] }`
 	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
 	c, err := load(t, minimal+"      filter: "+settings+"\n  filter: "+settings+"\n  seriesFilter: "+settings+"\n")
 	if err != nil || len(c.Warnings) != 0 {
@@ -130,5 +134,19 @@ func TestEveryFilterSettingCanBeInTheFile(t *testing.T) {
 		if *f.MinImdb != 7.5 || *f.MinLetterboxd != 3.5 || *f.MinTrakt != 3 || f.Exclude[0] != "Year < 1" {
 			t.Errorf("%s: wrong values", name)
 		}
+	}
+}
+
+func TestRevisionBecomesNearMisses(t *testing.T) {
+	c, err := load(t, minimal+"  revision: true\n  filter: { revision: [\"Year < 2\"] }\nnotifications:\n  slack: { webhook: x, events: [REVISION_MOVIE] }\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if warnings := strings.Join(c.Warnings, "\n"); !c.Importer.NearMisses || strings.Count(warnings, "was replaced by") != 2 || len(c.Warnings) != 2 {
+		t.Errorf("got %v, %v", c.Importer.NearMisses, c.Warnings)
+	}
+	c, err = load(t, minimal+"  nearMisses: true\nnotifications:\n  slack: { webhook: x, events: [ADDED_MOVIE] }\n")
+	if err != nil || len(c.Warnings) != 1 || !strings.Contains(c.Warnings[0], "does nothing") {
+		t.Errorf("got %v, %v", c.Warnings, err)
 	}
 }

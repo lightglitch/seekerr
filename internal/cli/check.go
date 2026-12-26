@@ -11,10 +11,12 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/media"
+	"github.com/lightglitch/seekerr/v2/internal/notify"
 )
 
 func checkCommand(path *string) *cobra.Command {
-	return &cobra.Command{
+	var notifications bool
+	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Test the configuration, services and lists without changing anything.",
 		Args:  cobra.NoArgs,
@@ -49,6 +51,9 @@ func checkCommand(path *string) *cobra.Command {
 				}
 			}
 			checkRatings(ctx, app, report)
+			if notifications {
+				checkNotifications(ctx, cfg, app, report)
+			}
 			for _, list := range app.Lists {
 				if list.Err != nil {
 					report("list "+list.Name, "", list.Err)
@@ -71,6 +76,20 @@ func checkCommand(path *string) *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&notifications, "notify", false, "also send a test message to the notification services")
+	return cmd
+}
+
+func checkNotifications(ctx context.Context, cfg *config.Config, app *importer.Importer, report func(name, detail string, err error)) {
+	sent := false
+	for _, service := range cfg.Notifications {
+		sent = sent || service.Webhook != ""
+	}
+	if !sent {
+		report("notifications", "", errors.New("no service has a webhook"))
+		return
+	}
+	app.Notifier.(*notify.Notifier).Test(ctx, func(service string, err error) { report(service, ", sent a test message", err) })
 }
 
 func checkRatings(ctx context.Context, app *importer.Importer, report func(name, detail string, err error)) {

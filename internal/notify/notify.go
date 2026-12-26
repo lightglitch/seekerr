@@ -1,4 +1,4 @@
-// Package notify tells the user what an import did, through Gotify and Slack webhooks.
+// Package notify tells the user what an import did.
 package notify
 
 import (
@@ -20,22 +20,33 @@ const (
 	FinishFeed     = "FINISH_FEED"
 	FinishAllFeeds = "FINISH_ALL_FEEDS"
 	AddedMovie     = "ADDED_MOVIE"
-	RevisionMovie  = "REVISION_MOVIE"
 	AddedSeries    = "ADDED_SERIES"
-	RevisionSeries = "REVISION_SERIES"
+	NearMisses     = "NEAR_MISSES"
+	Problems       = "PROBLEMS"
 )
 
-var names = []string{StartFeed, FinishFeed, FinishAllFeeds, AddedMovie, RevisionMovie, AddedSeries, RevisionSeries}
+var names = []string{StartFeed, FinishFeed, FinishAllFeeds, AddedMovie, AddedSeries, NearMisses, Problems}
 
-// Event is something to tell the user. Item is only set for added and revision events.
+// MaxLines is the most lines in one message, because services reject long messages.
+const MaxLines = 15
+
+// Event is something to tell the user.
 type Event struct {
-	Name                   string
-	List                   string
+	Name string
+	List string
+	// Item is what was added, for added events.
+	Item *media.Candidate
+	// Movies, Series and Failed count items, for finish events.
 	Movies, Series, Failed int
-	Item                   *media.Candidate
+	// Lines has the added items, near misses or problems.
+	Lines []Line
 }
 
-var formats = map[string]func(Event) any{"gotify": gotify, "slack": slack}
+// Line is an item or a text in a message.
+type Line struct {
+	Item *media.Item
+	Text string
+}
 
 type service struct {
 	name, url string
@@ -56,7 +67,7 @@ func New(webhooks map[string]config.Webhook, client *httpx.Client) (*Notifier, e
 			continue
 		}
 		if formats[name] == nil {
-			return nil, fmt.Errorf("notifications.%s is not supported, only gotify and slack", name)
+			return nil, fmt.Errorf("notifications.%s is not supported, only: %s", name, strings.Join(slices.Sorted(maps.Keys(formats)), ", "))
 		}
 		s := service{name: name, url: webhooks[name].Webhook}
 		for _, event := range webhooks[name].Events {
@@ -75,35 +86,123 @@ func New(webhooks map[string]config.Webhook, client *httpx.Client) (*Notifier, e
 func (n *Notifier) Send(ctx context.Context, event Event) error {
 	var problems []error
 	for _, s := range n.services {
-		if len(s.events) > 0 && !slices.Contains(s.events, event.Name) {
-			continue
-		}
-		_, _, err := n.http.Do(ctx, httpx.Request{Method: "POST", URL: s.url, Body: formats[s.name](event), Secret: true})
-		if err != nil {
-			problems = append(problems, fmt.Errorf("sending to %s: %w", s.name, err))
+		if len(s.events) == 0 || slices.Contains(s.events, event.Name) {
+			problems = append(problems, n.deliver(ctx, s, event.message()))
 		}
 	}
 	return errors.Join(problems...)
 }
 
-// text describes an event in one line.
-func (e Event) text() string {
+// Test sends a message to every service, whatever its events, and reports the result of each.
+func (n *Notifier) Test(ctx context.Context, report func(service string, err error)) {
+	for _, s := range n.services {
+		report(s.name, n.deliver(ctx, s, message{heading: "Seekerr can send notifications here"}))
+	}
+}
+
+func (n *Notifier) deliver(ctx context.Context, s service, m message) error {
+	_, _, err := n.http.Do(ctx, httpx.Request{Method: "POST", URL: s.url, Body: formats[s.name](m), Secret: true})
+	if err != nil {
+		return fmt.Errorf("sending to %s: %w", s.name, err)
+	}
+	return nil
+}
+
+// message is an event in words. Only the heading is always there.
+type message struct {
+	heading            string
+	title, link, image string // of an item
+	facts              []string
+	text               string
+	lines              []line
+	more               int // lines that did not fit
+}
+
+type line struct{ title, link, text string }
+
+func (e Event) message() message {
+	m := message{heading: e.heading()}
 	if e.Item != nil {
-		if e.Name == AddedMovie || e.Name == AddedSeries {
-			return "Added new " + string(e.Item.Type)
+		m.title, m.link, m.image = shorten(e.Item.String(), 200), link(e.Item.Item), e.Item.Poster
+		m.facts = facts(e.Item.Item)
+		m.text = shorten(e.Item.Overview, 1000)
+	}
+	for _, l := range e.Lines[:min(len(e.Lines), MaxLines)] {
+		if l.Item == nil {
+			m.lines = append(m.lines, line{text: shorten(l.Text, 200)})
+			continue
 		}
-		return "Found a " + string(e.Item.Type) + " for revision"
+		m.lines = append(m.lines, line{shorten(l.Item.String(), 80), link(*l.Item), shorten(l.Text, 80)})
 	}
-	if e.Name == StartFeed {
-		return "Start processing feed " + e.List
+	m.more = len(e.Lines) - len(m.lines)
+	return m
+}
+
+func (e Event) heading() string {
+	switch e.Name {
+	case AddedMovie, AddedSeries:
+		return "Added " + e.Item.Type + " from " + e.List
+	case StartFeed:
+		return "Importing " + e.List
+	case NearMisses:
+		return "Not added, but close"
+	case Problems:
+		if len(e.Lines) == 0 {
+			return "The problems of the last import are solved"
+		}
+		return "The import had problems"
 	}
-	text := "Finish processing all feeds"
+	text := "Import finished: "
 	if e.Name == FinishFeed {
-		text = "Finish processing feed " + e.List
+		text = "Finished " + e.List + ": "
 	}
-	text += fmt.Sprintf(", added %d movies and %d series", e.Movies, e.Series)
+	// "series" is the same for one and many.
+	movies := "movies"
+	if e.Movies == 1 {
+		movies = "movie"
+	}
+	text += fmt.Sprintf("added %d %s and %d series", e.Movies, movies, e.Series)
 	if e.Failed > 0 {
-		text += fmt.Sprintf(" (%d failed, see the log)", e.Failed)
+		text += fmt.Sprintf(", %d failed", e.Failed)
+	}
+	return text
+}
+
+// facts describes an item, without the scores that are not known.
+func facts(item media.Item) []string {
+	var scores, details []string
+	add := func(known bool, format string, value any) {
+		if known {
+			scores = append(scores, fmt.Sprintf(format, value))
+		}
+	}
+	r := item.Ratings
+	add(r.Imdb > 0, "IMDb %.1f", r.Imdb)
+	add(r.RottenTomatoes > 0, "Rotten Tomatoes %d%%", r.RottenTomatoes)
+	add(r.Metacritic > 0, "Metacritic %d", r.Metacritic)
+	add(r.Trakt > 0, "Trakt %d%%", r.Trakt)
+	add(r.Letterboxd > 0, "Letterboxd %.1f", r.Letterboxd)
+	if len(item.Genre) > 0 {
+		details = append(details, strings.Join(item.Genre, ", "))
+	}
+	if item.Runtime > 0 {
+		details = append(details, fmt.Sprintf("%d min", item.Runtime))
+	}
+	if item.Network != "" {
+		details = append(details, item.Network)
+	}
+	var facts []string
+	for _, group := range [][]string{scores, details} {
+		if len(group) > 0 {
+			facts = append(facts, strings.Join(group, " · "))
+		}
+	}
+	return facts
+}
+
+func shorten(text string, limit int) string {
+	if runes := []rune(text); len(runes) > limit {
+		return string(runes[:limit]) + "…"
 	}
 	return text
 }
@@ -116,49 +215,4 @@ func link(item media.Item) string {
 		return fmt.Sprint("https://www.themoviedb.org/movie/", item.Tmdb)
 	}
 	return fmt.Sprint("https://www.thetvdb.com/?tab=series&id=", item.Tvdb)
-}
-
-func gotify(e Event) any {
-	title := "Seekerr"
-	if e.List != "" {
-		title += ": " + e.List
-	}
-	if e.Item == nil {
-		return map[string]any{"title": title, "message": e.text()}
-	}
-	r := e.Item.Ratings
-	message := fmt.Sprintf("%s [%s](%s), ratings: imdb %.1f/10, metacritic %d/100, rotten tomatoes %d%%",
-		e.text(), e.Item, link(e.Item.Item), r.Imdb, r.Metacritic, r.RottenTomatoes)
-	if e.Item.Poster != "" {
-		message += fmt.Sprintf("\n\n![%s](%s)", e.Item.Title, e.Item.Poster)
-	}
-	return map[string]any{
-		"title": title, "message": message,
-		"extras": map[string]any{"client::display": map[string]string{"contentType": "text/markdown"}},
-	}
-}
-
-func slack(e Event) any {
-	escape := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
-	section := func(text string) map[string]any {
-		return map[string]any{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": text}}
-	}
-	text := escape(e.text())
-	if e.Item == nil {
-		return map[string]any{"text": text, "blocks": []any{section(text)}}
-	}
-	overview := []rune(e.Item.Overview)
-	if len(overview) > 2000 { // Slack rejects long messages
-		overview = append(overview[:2000], '…')
-	}
-	r, title := e.Item.Ratings, escape(e.Item.String())
-	blocks := []any{
-		section(fmt.Sprintf("%s found in feed *%s*.", text, escape(e.List))),
-		section(fmt.Sprintf("<%s|%s>\n%s", link(e.Item.Item), title, escape(string(overview)))),
-		section(fmt.Sprintf("IMDB: *%.1f*/10 | METACRITIC: *%d*/100 | ROTTEN TOMATOES: *%d%%*", r.Imdb, r.Metacritic, r.RottenTomatoes)),
-	}
-	if e.Item.Poster != "" {
-		blocks = append(blocks, map[string]any{"type": "image", "image_url": e.Item.Poster, "alt_text": e.Item.Title})
-	}
-	return map[string]any{"text": text + ": " + title, "blocks": blocks}
 }

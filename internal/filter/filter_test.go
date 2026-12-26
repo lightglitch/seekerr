@@ -18,7 +18,8 @@ func reject(t *testing.T, cfg Config, item media.Item) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f.Reject(item)
+	reason, _ := f.Reject(item)
+	return reason
 }
 
 // fieldNames lists the fields of a struct, with the ones inside embedded and nested structs.
@@ -61,7 +62,7 @@ func TestSettings(t *testing.T) {
 		{"ExcludeGenres", Config{ExcludeGenres: []string{"horror"}}, media.Item{Genre: []string{"Drama"}}, media.Item{Genre: []string{"Drama", "Horror"}}, "excluded genre Horror"},
 		{"Exclude", Config{Exclude: []string{"Year < 2000", "Runtime > 200"}}, media.Item{Year: 2001}, media.Item{Year: 2001, Runtime: 201}, "rule: Runtime > 200"},
 	}
-	tested := map[string]bool{"Limit": true, "Revision": true} // these have their own tests
+	tested := map[string]bool{"Limit": true} // it has its own test
 	for _, test := range tests {
 		tested[test.setting] = true
 		if reflect.ValueOf(test.cfg).FieldByName(test.setting).IsNil() {
@@ -179,9 +180,6 @@ func TestInvalidRules(t *testing.T) {
 		if _, err := New(Config{Exclude: []string{source}}); err == nil {
 			t.Errorf("exclude accepted %q", source)
 		}
-		if _, err := New(Config{Revision: []string{source}}); err == nil {
-			t.Errorf("revision accepted %q", source)
-		}
 	}
 	// This one only fails with an item that has no genres.
 	if got := reject(t, Config{Exclude: []string{`Genre[0] == "Horror"`}}, media.Item{}); !strings.Contains(got, "rule failed") {
@@ -189,19 +187,42 @@ func TestInvalidRules(t *testing.T) {
 	}
 }
 
-func TestRevision(t *testing.T) {
-	f, err := New(Config{Revision: []string{"Ratings.Trakt < 60", "Ratings.Letterboxd < 3"}})
+func TestNearMiss(t *testing.T) {
+	f, err := New(Config{
+		MinImdb: ptr(7.0), MinVotes: ptr(1000), MinMetacritic: ptr(60), MinRottenTomatoes: ptr(70), MinTrakt: ptr(70),
+		MinLetterboxd: ptr(3.5), MinScores: ptr(3), MinRuntime: ptr(60), MinUserRating: ptr(4.0), Exclude: []string{"Year < 2000"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !f.ForRevision(media.Item{Ratings: media.Ratings{Trakt: 60, Letterboxd: 3}}) {
-		t.Error("no rule is true, so the item is for revision")
-	}
-	if f.ForRevision(media.Item{Ratings: media.Ratings{Trakt: 60, Letterboxd: 2.9}}) {
-		t.Error("a rule is true, so the item is not for revision")
-	}
-	if none, _ := New(Config{}); none.ForRevision(media.Item{}) {
-		t.Error("without rules nothing is for revision")
+	for name, test := range map[string]struct {
+		change func(*media.Item)
+		want   bool
+	}{
+		"good":                 {func(*media.Item) {}, false},
+		"IMDb":                 {func(i *media.Item) { i.Ratings.Imdb = 6.3 }, true},
+		"IMDb too low":         {func(i *media.Item) { i.Ratings.Imdb = 6.2 }, false},
+		"IMDb unknown":         {func(i *media.Item) { i.Ratings.Imdb = 0 }, false},
+		"Metacritic":           {func(i *media.Item) { i.Ratings.Metacritic = 54 }, true},
+		"Metacritic too low":   {func(i *media.Item) { i.Ratings.Metacritic = 53 }, false},
+		"Rotten Tomatoes":      {func(i *media.Item) { i.Ratings.RottenTomatoes = 63 }, true},
+		"Trakt":                {func(i *media.Item) { i.Ratings.Trakt = 67 }, true},
+		"Letterboxd":           {func(i *media.Item) { i.Ratings.Letterboxd = 3.3 }, true},
+		"user rating":          {func(i *media.Item) { i.UserRating = 3.7 }, true},
+		"two scores":           {func(i *media.Item) { i.Ratings.Trakt, i.Ratings.Imdb = 69, 6.9 }, false},
+		"a score and the rule": {func(i *media.Item) { i.Ratings.Trakt, i.Year = 69, 1999 }, false},
+		"votes":                {func(i *media.Item) { i.ImdbVotes = 999 }, false},
+		"runtime":              {func(i *media.Item) { i.Runtime = 59 }, false},
+		"rule":                 {func(i *media.Item) { i.Year = 1999 }, false},
+	} {
+		item := media.Item{
+			ImdbVotes: 5000, Runtime: 100, Year: 2020, UserRating: 5,
+			Ratings: media.Ratings{Imdb: 8, Metacritic: 80, RottenTomatoes: 80, Trakt: 80, Letterboxd: 4},
+		}
+		test.change(&item)
+		if reason, got := f.Reject(item); got != test.want {
+			t.Errorf("%s: got %v (%s)", name, got, reason)
+		}
 	}
 }
 

@@ -15,8 +15,10 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/lightglitch/seekerr/v2/internal/config"
+	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/mdblist"
+	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
 )
 
@@ -31,10 +33,12 @@ type world struct {
 	messages  []string          // bodies sent to Slack
 	ratings   map[string]string // IMDb ID to IMDb rating
 	omdbCalls int
+
+	omdbRuntime, runtime string // minutes, in OMDb and Radarr
 }
 
 func newWorld(t *testing.T) *world {
-	w := &world{library: "[]", excluded: "[]", broken: map[string]int{}, ratings: map[string]string{}}
+	w := &world{library: "[]", excluded: "[]", broken: map[string]int{}, ratings: map[string]string{}, omdbRuntime: "100 min", runtime: "0"}
 	w.Server = httptest.NewServer(w)
 	t.Cleanup(w.Close)
 	return w
@@ -71,8 +75,8 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		if !ok {
 			rating = "8.0"
 		}
-		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":"100 min","Genre":"Drama, Crime","Language":"English, French","imdbVotes":"12,345",
-			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, rating)
+		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":%q,"Genre":"Drama, Crime","Language":"English, French","imdbVotes":"12,345",
+			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, w.omdbRuntime, rating)
 	case "mdblist/imdb/movie/tt65", "mdblist/imdb/show/" + imdbID("Some Show"):
 		reply(`{"ratings":[{"source":"imdb","value":1,"score":10},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82}]}`)
 	case "slack":
@@ -112,7 +116,7 @@ func (w *world) serveLibrary(rw http.ResponseWriter, r *http.Request, path strin
 		title := strings.TrimSuffix(q.Get("term"), " 2020")
 		id := imdbID(title)
 		reply(`[{"title":"The Making of %[1]s","year":2020,"tmdbId":1,"imdbId":"tt1"},
-			{"title":%[1]q,"year":2020,"tmdbId":%[2]s,"imdbId":%[3]q}]`, title, strings.TrimPrefix(id, "tt"), id)
+			{"title":%[1]q,"year":2020,"tmdbId":%[2]s,"imdbId":%[3]q,"runtime":%[4]s}]`, title, strings.TrimPrefix(id, "tt"), id, w.runtime)
 	case endpoint == "movie/lookup/imdb":
 		reply(`{"title":"Found","year":2020,"tmdbId":%s,"imdbId":%q,"images":[]}`, strings.TrimPrefix(q.Get("imdbId"), "tt"), q.Get("imdbId"))
 	case endpoint == "series/lookup":
@@ -296,7 +300,7 @@ func TestSeries(t *testing.T) {
 	if show["tvdbId"] != 77.0 || show["seriesType"] != "standard" || options["monitor"] != "firstSeason" || options["searchForMissingEpisodes"] != false {
 		t.Errorf("wrong series sent to Sonarr: %v", show)
 	}
-	if !strings.Contains(strings.Join(w.messages, ""), "Added new series") {
+	if !strings.Contains(strings.Join(w.messages, ""), "Added series from feed") {
 		t.Errorf("no message about the series: %v", w.messages)
 	}
 }
@@ -360,21 +364,90 @@ func TestMDBListFailureIsNotAnAddition(t *testing.T) {
 	}
 }
 
-func TestRevisionIsSentOnce(t *testing.T) {
+func TestNearMissesAreSentOnce(t *testing.T) {
 	w := newWorld(t)
-	w.feed = []string{"Movie A", "Movie B"}
-	w.ratings["tt65"], w.ratings["tt66"] = "6.5", "3.0"
+	w.feed = []string{"Movie A", "Movie B", "Movie C"}
+	w.ratings["tt65"], w.ratings["tt66"], w.ratings["tt67"] = "6.5", "3.0", "6.6"
 	app := w.app(t, `
-  filter: { minImdb: 7, revision: ["Ratings.Imdb < 6"] }`+feedList)
-	for range 2 {
-		results, _ := app.Run(t.Context(), importer.Options{Revision: true})
-		expect(t, results, "feed:revision feed:rejected")
+  lists:
+    a: { type: rss, url: "URL/feed", filter: { minImdb: 7 } }
+    b: { type: rss, url: "URL/feed", filter: { minImdb: 6.6 } }
+`)
+	results, _ := app.Run(t.Context(), importer.Options{NearMisses: true})
+	expect(t, results, "a:near miss a:rejected a:near miss b:near miss b:rejected b:added")
+	// Movie C was added by the other list.
+	if len(w.messages) != 2 || strings.Count(w.messages[1], "Movie A") != 1 || strings.Contains(w.messages[1], "Movie C") {
+		t.Errorf("wrong messages: %v", w.messages)
 	}
-	if len(w.messages) != 1 {
-		t.Errorf("sent %d messages, want 1", len(w.messages))
+	w.library = `[{"title":"Movie C","tmdbId":67}]`
+	_, _ = app.Run(t.Context(), importer.Options{NearMisses: true})
+	if len(w.messages) != 2 {
+		t.Errorf("the near miss was sent again: %v", w.messages)
 	}
-	if w.omdbCalls > 4 {
-		t.Errorf("made %d OMDb calls, the second run must use the cache", w.omdbCalls)
+	if w.omdbCalls != 3 {
+		t.Errorf("made %d OMDb calls, the others must use the cache", w.omdbCalls)
+	}
+}
+
+func TestProblemsAndSummaries(t *testing.T) {
+	w := newWorld(t)
+	app := w.app(t, feedList)
+	notifier, err := notify.New(map[string]config.Webhook{"slack": {Webhook: w.URL + "/slack", Events: []string{"PROBLEMS", "FINISH_ALL_FEEDS"}}}, &httpx.Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Notifier = notifier
+	step := func(want ...string) {
+		t.Helper()
+		w.messages = nil
+		_, _ = app.Run(t.Context(), importer.Options{})
+		if len(w.messages) != len(want) {
+			t.Fatalf("got %v, want %v", w.messages, want)
+		}
+		for i := range want {
+			if !strings.Contains(w.messages[i], want[i]) {
+				t.Errorf("got %s, want %s", w.messages[i], want[i])
+			}
+		}
+	}
+	step() // an empty feed is not news
+	w.broken["GET feed"] = http.StatusForbidden
+	step("403 Forbidden")
+	step() // still the same problem
+	delete(w.broken, "GET feed")
+	w.feed = []string{"Movie A"}
+	step("added 1 movie and 0 series", "problems of the last import are solved")
+	w.library = `[{"title":"Movie A","tmdbId":65}]`
+	step()
+}
+
+func TestRuntimeOfTheLibrary(t *testing.T) {
+	for runtime, want := range map[string]string{"100": "feed:would add", "10": "feed:rejected"} {
+		w := newWorld(t)
+		w.feed = []string{"Movie A"}
+		w.omdbRuntime, w.runtime = "N/A", runtime
+		results, _ := w.app(t, "\n  filter: { minRuntime: 60 }"+feedList).Run(t.Context(), importer.Options{DryRun: true})
+		expect(t, results, want)
+	}
+}
+
+func TestCheckNotifications(t *testing.T) {
+	w := newWorld(t)
+	cfg, err := config.Load(w.configure(t, feedList))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := newApp(cfg, zerolog.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reports []string
+	report := func(name, _ string, err error) { reports = append(reports, fmt.Sprint(name, " ", err)) }
+	checkNotifications(t.Context(), cfg, app, report)
+	cfg.Notifications = nil
+	checkNotifications(t.Context(), cfg, app, report)
+	if len(w.messages) != 1 || strings.Join(reports, ", ") != "slack <nil>, notifications no service has a webhook" {
+		t.Errorf("got %v and %v", reports, w.messages)
 	}
 }
 

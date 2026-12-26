@@ -96,7 +96,9 @@ func (a *answer) apply(item *media.Item) {
 		item.Year = number(a.Year[:4])
 	}
 	item.ImdbVotes = number(a.ImdbVotes)
-	item.Runtime = number(strings.TrimSuffix(a.Runtime, " min"))
+	if runtime := number(strings.TrimSuffix(a.Runtime, " min")); runtime > 0 {
+		item.Runtime = runtime
+	}
 	item.Genre, item.Language = split(a.Genre), split(a.Language)
 	if item.Seasons == 0 {
 		item.Seasons = number(a.TotalSeasons)

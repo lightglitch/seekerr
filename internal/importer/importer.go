@@ -52,15 +52,17 @@ type Importer struct {
 		Send(ctx context.Context, event notify.Event) error
 	}
 
-	// revised has the revision items already sent, so that cron does not repeat them.
-	revised map[string]bool
+	// told has the near misses already sent, so that cron does not repeat them.
+	told media.Index
+	// problems has the ones of the last import, for the same reason.
+	problems string
 }
 
 // Options changes an import.
 type Options struct {
-	List     string // empty or "all" for every list
-	DryRun   bool   // only tell what would happen
-	Revision bool   // notify about rejected items that match the revision rules
+	List       string // empty or "all" for every list
+	DryRun     bool   // only tell what would happen
+	NearMisses bool   // notify about items that only fail one check
 }
 
 // Outcome is what happened to an item.
@@ -72,7 +74,7 @@ const (
 	Existing Outcome = "existing"
 	Excluded Outcome = "excluded"
 	Rejected Outcome = "rejected"
-	Revision Outcome = "revision"
+	NearMiss Outcome = "near miss"
 	Failed   Outcome = "failed"
 )
 
@@ -115,7 +117,9 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 			break // the other lists would fail too
 		}
 	}
-	i.send(ctx, options, summary(notify.FinishAllFeeds, "", results))
+	i.sendNearMisses(ctx, options, results, shelves)
+	i.sendSummary(ctx, options, notify.FinishAllFeeds, "", results)
+	i.sendProblems(ctx, options, problems)
 	return results, errors.Join(problems...)
 }
 
@@ -198,7 +202,7 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 		}
 		event.Str("list", list.Name).Msgf("[%s] %s", strings.ToUpper(string(result.Outcome)), result.Item)
 	}
-	i.send(ctx, options, summary(notify.FinishFeed, list.Name, results))
+	i.sendSummary(ctx, options, notify.FinishFeed, list.Name, results)
 	return results, nil
 }
 
@@ -235,8 +239,14 @@ func (j *job) run(ctx context.Context) (outcome Outcome, reason string, err erro
 	if err := j.rate(ctx); err != nil {
 		return "", "", err
 	}
-	if reason := j.list.Filters[j.item.Type].Reject(j.item); reason != "" {
-		return j.reject(ctx), reason, nil
+	reason, nearMiss, err := j.reject(ctx)
+	switch {
+	case err != nil:
+		return "", "", err
+	case nearMiss:
+		return NearMiss, reason, nil
+	case reason != "":
+		return Rejected, reason, nil
 	}
 	outcome, err = j.add(ctx)
 	return outcome, "", err
@@ -290,20 +300,23 @@ func (j *job) lookup(ctx context.Context) error {
 	return nil
 }
 
-// reject notifies about items for revision, once.
-func (j *job) reject(ctx context.Context) Outcome {
-	if !j.options.Revision || !j.list.Filters[j.item.Type].ForRevision(j.item) {
-		return Rejected
+func (j *job) reject(ctx context.Context) (reason string, nearMiss bool, err error) {
+	f := j.list.Filters[j.item.Type]
+	reason, nearMiss = f.Reject(j.item)
+	if reason == "" || j.item.Runtime != 0 {
+		return reason, nearMiss, nil
 	}
-	key := string(j.item.Type) + j.item.String()
-	if !j.options.DryRun && !j.revised[key] && j.lookup(ctx) == nil {
-		if j.revised == nil {
-			j.revised = map[string]bool{}
-		}
-		j.revised[key] = true
-		j.send(ctx, j.options, itemEvent(notify.RevisionMovie, notify.RevisionSeries, j.list.Name, j.item, j.candidate))
+	// OMDb often has no runtime for new titles. Ask the library when that can make a difference.
+	usual := j.item
+	usual.Runtime = 120
+	if other, close := f.Reject(usual); other != "" && !close {
+		return reason, nearMiss, nil
 	}
-	return Revision
+	if err := j.lookup(ctx); err != nil {
+		return "", false, err
+	}
+	reason, nearMiss = f.Reject(j.item)
+	return reason, nearMiss, nil
 }
 
 func (j *job) add(ctx context.Context) (Outcome, error) {
@@ -321,7 +334,7 @@ func (j *job) add(ctx context.Context) (Outcome, error) {
 		return "", err
 	}
 	j.shelf.existing.Add(j.item)
-	j.send(ctx, j.options, itemEvent(notify.AddedMovie, notify.AddedSeries, j.list.Name, j.item, j.candidate))
+	j.send(ctx, j.options, addedEvent(j.list.Name, j.item, j.candidate))
 	return Added, nil
 }
 
@@ -339,6 +352,9 @@ func complete(item *media.Item, found media.Item) {
 	if item.Year == 0 {
 		item.Year = found.Year
 	}
+	if item.Runtime == 0 {
+		item.Runtime = found.Runtime
+	}
 	if len(item.Genre) == 0 {
 		item.Genre = found.Genre
 	}
@@ -348,36 +364,88 @@ func complete(item *media.Item, found media.Item) {
 	item.Status, item.Network = found.Status, found.Network
 }
 
-func itemEvent(movie, series, list string, item media.Item, candidate *media.Candidate) notify.Event {
+func addedEvent(list string, item media.Item, candidate *media.Candidate) notify.Event {
 	shown := *candidate
-	shown.Ratings = item.Ratings
-	event := notify.Event{Name: movie, List: list, Item: &shown}
+	shown.Item = item // it has the ratings
+	shown.Title, shown.Year = candidate.Title, candidate.Year
+	event := notify.Event{Name: notify.AddedMovie, List: list, Item: &shown}
 	if item.Type == media.Series {
-		event.Name = series
+		event.Name = notify.AddedSeries
 	}
 	return event
 }
 
-func summary(name, list string, results []Result) notify.Event {
+// sendNearMisses sends the new near misses in one message.
+func (i *Importer) sendNearMisses(ctx context.Context, options Options, results []Result, shelves map[media.Type]*shelf) {
+	if !options.NearMisses || options.DryRun {
+		return
+	}
+	if i.told == nil {
+		i.told = media.Index{}
+	}
+	event := notify.Event{Name: notify.NearMisses}
+	found := media.Index{}
+	for _, r := range results {
+		// Another list can have other filters, and add it after all.
+		if r.Outcome != NearMiss || i.told.Has(r.Item) || found.Has(r.Item) || shelves[r.Item.Type].existing.Has(r.Item) {
+			continue
+		}
+		found.Add(r.Item)
+		event.Lines = append(event.Lines, notify.Line{Item: &r.Item, Text: r.Reason})
+	}
+	if len(event.Lines) == 0 || !i.send(ctx, options, event) {
+		return
+	}
+	// The message has the first ones. The others are for the next import.
+	for _, line := range event.Lines[:min(len(event.Lines), notify.MaxLines)] {
+		i.told.Add(*line.Item)
+	}
+}
+
+// sendSummary tells what was added, unless nothing happened.
+func (i *Importer) sendSummary(ctx context.Context, options Options, name, list string, results []Result) {
 	event := notify.Event{Name: name, List: list}
-	for _, result := range results {
+	for _, r := range results {
 		switch {
-		case result.Outcome == Failed:
+		case r.Outcome == Failed:
 			event.Failed++
-		case result.Outcome == Added && result.Item.Type == media.Movie:
+			continue
+		case r.Outcome != Added:
+			continue
+		case r.Item.Type == media.Movie:
 			event.Movies++
-		case result.Outcome == Added:
+		default:
 			event.Series++
 		}
+		event.Lines = append(event.Lines, notify.Line{Item: &r.Item})
 	}
-	return event
+	if event.Movies+event.Series+event.Failed > 0 {
+		i.send(ctx, options, event)
+	}
 }
 
-func (i *Importer) send(ctx context.Context, options Options, event notify.Event) {
+// sendProblems tells about lists and services that do not work, when that changes.
+func (i *Importer) sendProblems(ctx context.Context, options Options, problems []error) {
+	event := notify.Event{Name: notify.Problems}
+	text := ""
+	for _, problem := range problems {
+		event.Lines = append(event.Lines, notify.Line{Text: problem.Error()})
+		text += problem.Error() + "\n"
+	}
+	// When stopping, the only problem is that.
+	if text != i.problems && ctx.Err() == nil && i.send(ctx, options, event) {
+		i.problems = text
+	}
+}
+
+// send reports whether the event was sent.
+func (i *Importer) send(ctx context.Context, options Options, event notify.Event) bool {
 	if options.DryRun {
-		return
+		return false
 	}
 	if err := i.Notifier.Send(ctx, event); err != nil {
 		i.Logger.Error().Err(err).Msg("Notification failed")
+		return false
 	}
+	return true
 }

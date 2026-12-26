@@ -39,15 +39,18 @@ services:
   # trakt:
   #   apiKey: ""
 
+# Also discord and telegram, see the README. Test them with "seekerr check --notify".
 # notifications:
 #   gotify:
 #     webhook: "http://192.168.1.100:8070/message?token=XXXX"
-#     events: [ADDED_MOVIE, ADDED_SERIES]
+#     events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
 #   slack:
 #     webhook: "https://hooks.slack.com/services/..."
-#     events: [ADDED_MOVIE, ADDED_SERIES]
+#     events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
 
 importer:
+  # nearMisses: true # notify about items with only one score that is a bit too low
+
   # What movies need to be added. Lists can override single values with their own "filter".
   filter:
     limit: 100 # items to read from each list

@@ -8,7 +8,7 @@ Adds good movies to Radarr and good series to Sonarr, from lists on the internet
 [![Github Releases](https://img.shields.io/github/downloads/lightglitch/seekerr/total.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr/releases/)
 
 Seekerr reads your lists, gets the ratings of each title from OMDb, drops the ones that do not pass your
-filters and adds the rest. It can tell you about it on Gotify or Slack.
+filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or Telegram.
 
 - [Quick start](#quick-start)
 - [Commands](#commands)
@@ -49,7 +49,7 @@ On Linux, Docker creates the configuration as root: run `sudo chown $USER config
 | Command | What it does |
 | --- | --- |
 | `seekerr init` | Creates a configuration file, with the profiles and folders of your Radarr and Sonarr |
-| `seekerr check` | Tests everything without changing anything |
+| `seekerr check` | Tests everything without changing anything. `--notify` also sends a test message |
 | `seekerr import` | Imports once. `--dry-run` only shows the result, `--list name` uses a single list |
 | `seekerr cron` | Keeps running and imports on a schedule |
 | `seekerr version` | Prints the version |
@@ -125,8 +125,11 @@ Rules can use `Type`, `Title`, `Year`, `Genre`, `Language`, `Runtime`, `ImdbVote
 `Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
 not exist is 0.
 
-With `revision: true`, Seekerr also notifies you about rejected items for which every `revision` rule is false, so you
-can decide yourself.
+#### Near misses
+
+With `importer.nearMisses: true`, Seekerr tells you about items that were almost added, so you can decide yourself. These
+pass every filter but one score, which is at most 10% too low: "Trakt 67 is below 70". `import --dry-run` always shows
+them. This only works for the simple score filters, not for `exclude` rules. Restarting Seekerr can repeat a message.
 
 #### Trakt and Letterboxd ratings
 
@@ -140,13 +143,25 @@ scores that OMDb is missing. Almost every movie has a score on Trakt and Letterb
 notifications:
   gotify:
     webhook: "http://192.168.1.100:8070/message?token=XXXX"
-    events: [ADDED_MOVIE, ADDED_SERIES]
-  slack:
-    webhook: "https://hooks.slack.com/services/..."
+    events: [ADDED_MOVIE, ADDED_SERIES, PROBLEMS]
 ```
 
-The events are `START_FEED`, `FINISH_FEED`, `FINISH_ALL_FEEDS`, `ADDED_MOVIE`, `REVISION_MOVIE`, `ADDED_SERIES` and
-`REVISION_SERIES`. Without `events`, all of them are sent.
+| Service | `webhook` |
+| --- | --- |
+| `discord` | `https://discord.com/api/webhooks/...`, from the settings of a channel |
+| `gotify` | `http://host/message?token=XXXX`, with the token of an application |
+| `slack` | `https://hooks.slack.com/services/...` |
+| `telegram` | `https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>` |
+
+| Event | When |
+| --- | --- |
+| `ADDED_MOVIE`, `ADDED_SERIES` | Something was added, one message each |
+| `NEAR_MISSES` | There are new [near misses](#near-misses), in one message |
+| `PROBLEMS` | A list or service stopped working, or works again |
+| `FINISH_ALL_FEEDS` | An import added something or had failures, in one message |
+| `START_FEED`, `FINISH_FEED` | The same for each list |
+
+Without `events`, all of them are sent. `seekerr check --notify` sends a test message.
 
 ### Environment variables
 

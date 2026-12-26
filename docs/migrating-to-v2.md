@@ -13,6 +13,8 @@ You need to change:
 You can clean up, but do not need to:
 
 - `services.guessIt` and `guessIt` in lists are ignored. Seekerr reads release names itself.
+- `revision: true` now turns on `importer.nearMisses`, which needs no rules, and `REVISION_MOVIE` is now `NEAR_MISSES`. The
+  `revision` rules are ignored. Near misses only work with filters such as `minImdb`, not with `exclude` rules.
 - `services.resty` is now `services.http`.
 - Rules such as `Ratings.Imdb != 0 && Ratings.Imdb < 7` still work. `minImdb: 7` is shorter, and also rejects movies
   without a rating.

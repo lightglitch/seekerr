@@ -63,7 +63,7 @@ type Webhook struct {
 }
 
 type Importer struct {
-	Revision     bool
+	NearMisses   bool
 	Filter       filter.Config
 	SeriesFilter *filter.Config
 	Lists        map[string]List
@@ -110,9 +110,11 @@ var defaults = map[string]any{
 	"services.trakt.apiKey":   "",
 	"services.tmdb.apiKey":    "",
 
-	"notifications.gotify.webhook": "",
-	"notifications.slack.webhook":  "",
-	"importer.revision":            false,
+	"notifications.discord.webhook":  "",
+	"notifications.gotify.webhook":   "",
+	"notifications.slack.webhook":    "",
+	"notifications.telegram.webhook": "",
+	"importer.nearMisses":            false,
 }
 
 // DefaultPath is where a new configuration goes.
@@ -159,12 +161,17 @@ func Load(path string) (*Config, error) {
 	}
 	for _, key := range meta.Unused {
 		key = strings.ToLower(key)
-		if strings.HasSuffix(key, ".guessit") {
+		switch {
+		case key == "services.resty", key == "logger.time_format": // see upgrade
+		case strings.HasSuffix(key, ".guessit"):
 			c.warn("%q is no longer needed, seekerr reads release names itself", key)
-		} else if key != "services.resty" && key != "logger.time_format" {
+		case strings.HasSuffix(key, ".revision"):
+			c.warn("%q was replaced by \"importer.nearMisses\", which needs no rules", key)
+		default:
 			c.warn("%q is not a known setting, check the spelling", key)
 		}
 	}
+	c.upgradeEvents()
 	c.warnMissingRatings()
 	slices.Sort(c.Warnings)
 	return c, c.validate()
@@ -172,6 +179,32 @@ func Load(path string) (*Config, error) {
 
 func (c *Config) warn(format string, args ...any) {
 	c.Warnings = append(c.Warnings, fmt.Sprintf(format, args...))
+}
+
+// nearMisses is the name of the event in the notify package, which uses this one.
+const nearMisses = "NEAR_MISSES"
+
+// upgradeEvents reads the revision events of version 1.
+func (c *Config) upgradeEvents() {
+	heard := false
+	for name, service := range c.Notifications {
+		var events []string
+		for _, event := range service.Events {
+			event = strings.ToUpper(strings.TrimSpace(event))
+			if event == "REVISION_MOVIE" {
+				event = nearMisses
+			}
+			if !slices.Contains(events, event) {
+				events = append(events, event)
+			}
+		}
+		service.Events = events
+		c.Notifications[name] = service
+		heard = heard || (service.Webhook != "" && (len(events) == 0 || slices.Contains(events, nearMisses)))
+	}
+	if c.Importer.NearMisses && !heard {
+		c.warn("importer.nearMisses does nothing without a notification service that has the NEAR_MISSES event")
+	}
 }
 
 // warnMissingRatings finds filters that do nothing, because only MDBList has these ratings.
@@ -204,6 +237,9 @@ func (c *Config) upgrade(v *viper.Viper, file map[string]any) {
 				v.SetDefault("services.http."+key, value)
 			}
 		}
+	}
+	if old, ok := section("importer")["revision"]; ok {
+		v.SetDefault("importer.nearMisses", old)
 	}
 	if old, ok := section("logger")["time_format"]; ok {
 		c.warn("\"logger.time_format\" is now \"logger.timeFormat\"")

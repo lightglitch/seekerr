@@ -24,8 +24,8 @@ func importCommand(path *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !cmd.Flags().Changed("revision") {
-				options.Revision = cfg.Importer.Revision
+			if !cmd.Flags().Changed("near-misses") && !cmd.Flags().Changed("revision") {
+				options.NearMisses = cfg.Importer.NearMisses
 			}
 			results, err := app.Run(cmd.Context(), options)
 			if options.DryRun {
@@ -36,7 +36,9 @@ func importCommand(path *string) *cobra.Command {
 	}
 	cmd.Flags().StringVarP(&options.List, "list", "l", "all", "name of the list to import")
 	cmd.Flags().BoolVarP(&options.DryRun, "dry-run", "n", false, "show what would be added, without changing or sending anything")
-	cmd.Flags().BoolVarP(&options.Revision, "revision", "r", false, "notify about rejected items that match the revision rules")
+	cmd.Flags().BoolVar(&options.NearMisses, "near-misses", false, "notify about items that only fail one filter")
+	cmd.Flags().BoolVarP(&options.NearMisses, "revision", "r", false, "")
+	_ = cmd.Flags().MarkDeprecated("revision", "use --near-misses")
 	return cmd
 }
 
@@ -49,7 +51,7 @@ func printResults(w io.Writer, results []importer.Result) {
 		say(table, "%s\t%s\t%s\t%s\t%s", r.Outcome, r.List, r.Item.Type, r.Item, r.Reason)
 	}
 	_ = table.Flush()
-	say(w, "\nDry run, nothing was changed: %d of %d would be added.", count[importer.WouldAdd], len(results))
+	say(w, "\nDry run, nothing was changed: %d of %d would be added, and %d are near misses.", count[importer.WouldAdd], len(results), count[importer.NearMiss])
 }
 
 func cronCommand(path *string) *cobra.Command {
@@ -84,7 +86,7 @@ func cronCommand(path *string) *cobra.Command {
 					return nil
 				case <-time.After(time.Until(next)):
 				}
-				if _, err := app.Run(ctx, importer.Options{Revision: cfg.Importer.Revision}); err != nil {
+				if _, err := app.Run(ctx, importer.Options{NearMisses: cfg.Importer.NearMisses}); err != nil {
 					for _, line := range strings.Split(err.Error(), "\n") {
 						log.Error().Msg(line)
 					}
