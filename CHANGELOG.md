@@ -12,6 +12,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 ### Added
 
 - Series, through Sonarr 4. Lists have a new `media` setting: `movie`, `series` or `both`.
+- Settings `quality`, `rootFolder` and `monitor` for single lists.
 - List types `mdblist`, `tmdb` and `letterboxd`, and Trakt shows and watchlists.
 - Commands `init`, to create a configuration, and `check`, to test it.
 - `import --dry-run`, which shows what would be added and why the rest is rejected.

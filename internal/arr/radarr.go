@@ -28,7 +28,7 @@ func (r *Radarr) Media() media.Type { return media.Movie }
 
 // Connect checks the settings. The warning is a problem that may not matter.
 func (r *Radarr) Connect(ctx context.Context) (warning string, err error) {
-	_, warning, err = r.connect(ctx, r.cfg.Quality, r.cfg.RootFolder)
+	_, warning, err = r.connect(ctx, media.Target{Quality: r.cfg.Quality, RootFolder: r.cfg.RootFolder})
 	return warning, err
 }
 
@@ -109,8 +109,8 @@ func (r *Radarr) search(ctx context.Context, item media.Item) (*media.Candidate,
 }
 
 // Add adds a movie found by Lookup.
-func (r *Radarr) Add(ctx context.Context, candidate *media.Candidate) error {
-	return r.add(ctx, "movie", candidate, map[string]any{
+func (r *Radarr) Add(ctx context.Context, candidate *media.Candidate, target media.Target) error {
+	return r.add(ctx, "movie", candidate, target, map[string]any{
 		"minimumAvailability": r.cfg.MinimumAvailability,
 		"monitored":           r.cfg.Monitored,
 		"addOptions":          map[string]any{"searchForMovie": r.cfg.SearchForMovie},

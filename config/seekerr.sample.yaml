@@ -126,6 +126,10 @@ importer:
       url: "trakt://anticipated"
       filter: # replaces single values of the filter above
         limit: 20
+      # These replace the ones of Radarr or Sonarr:
+      # quality: "Ultra-HD"
+      # rootFolder: "/movies-4k"
+      # monitor: all # only for series
 
     friend:
       type: letterboxd

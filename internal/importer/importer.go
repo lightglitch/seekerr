@@ -24,7 +24,8 @@ type Library interface {
 	Existing(ctx context.Context) ([]media.Item, error)
 	Excluded(ctx context.Context) ([]media.Item, error)
 	Lookup(ctx context.Context, item media.Item) (*media.Candidate, error)
-	Add(ctx context.Context, candidate *media.Candidate) error
+	Check(target media.Target) error
+	Add(ctx context.Context, candidate *media.Candidate, target media.Target) error
 }
 
 // Ratings is a source of ratings.
@@ -36,6 +37,7 @@ type Ratings interface {
 type List struct {
 	lists.List
 	Filters map[media.Type]*filter.Filter
+	Target  media.Target
 	Err     error // why it cannot be used, which does not stop the other lists
 }
 
@@ -175,6 +177,14 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 	}
 	if !slices.ContainsFunc(list.Media, func(t media.Type) bool { return shelves[t] != nil }) {
 		return nil, errors.New("skipped, because its library is not available")
+	}
+	for _, t := range list.Media {
+		if shelves[t] == nil {
+			continue
+		}
+		if err := shelves[t].Check(list.Target); err != nil {
+			return nil, err
+		}
 	}
 	i.send(ctx, options, notify.Event{Name: notify.StartFeed, List: list.Name})
 	items, err := i.Reader.Read(ctx, list.List)
@@ -330,7 +340,7 @@ func (j *job) add(ctx context.Context) (Outcome, error) {
 		j.shelf.existing.Add(j.item)
 		return WouldAdd, nil
 	}
-	if err := j.shelf.Add(ctx, j.candidate); err != nil {
+	if err := j.shelf.Add(ctx, j.candidate, j.list.Target); err != nil {
 		return "", err
 	}
 	j.shelf.existing.Add(j.item)

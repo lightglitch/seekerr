@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
@@ -43,9 +44,13 @@ func checkCommand(path *string) *cobra.Command {
 				}
 				say(out, "[ok]    %s%s", name, detail)
 			}
+			var connected []importer.Library
 			for _, library := range app.Libraries {
 				warning, err := library.Connect(ctx)
 				report(library.Name(), "", err)
+				if err == nil {
+					connected = append(connected, library)
+				}
 				if warning != "" {
 					say(out, "[warn]  %s", warning)
 				}
@@ -55,20 +60,12 @@ func checkCommand(path *string) *cobra.Command {
 				checkNotifications(ctx, cfg, app, report)
 			}
 			for _, list := range app.Lists {
-				if list.Err != nil {
-					report("list "+list.Name, "", list.Err)
-					continue
-				}
-				items, err := app.Reader.Read(ctx, list.List)
-				if err == nil && len(items) == 0 {
+				example, err := checkList(ctx, app, connected, list)
+				if err == nil && example == "" {
 					say(out, "[warn]  list %s is empty", list.Name)
 					continue
 				}
-				example := ""
-				if len(items) > 0 {
-					example = ", such as " + items[0].String()
-				}
-				report("list "+list.Name, example, err)
+				report("list "+list.Name, ", such as "+example, err)
 			}
 			if failed {
 				return errors.New("some checks failed")
@@ -104,4 +101,23 @@ func checkRatings(ctx context.Context, app *importer.Importer, report func(name,
 		err = errors.New("the Trakt or Letterboxd rating of a famous movie is missing")
 	}
 	report("MDBList", fmt.Sprintf(", such as Trakt %d and Letterboxd %.1f", r.Trakt, r.Letterboxd), err)
+}
+
+// checkList returns the first item of a list.
+func checkList(ctx context.Context, app *importer.Importer, connected []importer.Library, list importer.List) (string, error) {
+	if list.Err != nil {
+		return "", list.Err
+	}
+	for _, library := range connected {
+		if slices.Contains(list.Media, library.Media()) {
+			if err := library.Check(list.Target); err != nil {
+				return "", err
+			}
+		}
+	}
+	items, err := app.Reader.Read(ctx, list.List)
+	if err != nil || len(items) == 0 {
+		return "", err
+	}
+	return items[0].String(), nil
 }

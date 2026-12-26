@@ -99,7 +99,7 @@ func (w *world) serveLibrary(rw http.ResponseWriter, r *http.Request, path strin
 	case endpoint == "qualityprofile":
 		reply(`[{"id":3,"name":"Any"},{"id":4,"name":"HD"}]`)
 	case endpoint == "rootfolder":
-		reply(`[{"path":"/media"}]`)
+		reply(`[{"path":"/media"},{"path":"/anime/"}]`)
 	case r.Method == http.MethodPost:
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -361,6 +361,32 @@ func TestMDBListFailureIsNotAnAddition(t *testing.T) {
 		if (err != nil) != (want == "") {
 			t.Errorf("status %d: got error %v", status, err)
 		}
+	}
+}
+
+func TestListTargets(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Some.Show.S01E01.720p", "Movie A"}
+	results, err := w.app(t, `
+  lists:
+    a: { type: rss, media: series, url: "URL/feed", quality: any, rootFolder: /anime, monitor: ALL }
+    b: { type: rss, url: "URL/feed", quality: Wrong }
+    c: { type: rss, url: "URL/feed", rootFolder: /wrong }
+    d: { type: rss, url: "URL/feed", quality: any }
+`).Run(t.Context(), importer.Options{})
+	expect(t, results, "a:added a:existing d:added")
+	for _, want := range []string{`list b: Radarr has no quality profile "Wrong"`, `list c: Radarr does not have the root folder "/wrong"`} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s is missing from %v", want, err)
+		}
+	}
+	show, movie := w.added[0], w.added[1]
+	options, _ := show["addOptions"].(map[string]any)
+	if show["qualityProfileId"] != 3.0 || show["rootFolderPath"] != "/anime" || options["monitor"] != "all" {
+		t.Errorf("wrong series sent to Sonarr: %v", show)
+	}
+	if movie["qualityProfileId"] != 3.0 || movie["rootFolderPath"] != "/media" {
+		t.Errorf("wrong movie sent to Radarr: %v", movie)
 	}
 }
 

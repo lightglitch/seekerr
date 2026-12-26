@@ -2,11 +2,13 @@
 package arr
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,8 +26,9 @@ type client struct {
 	// Lookups are slow and rejected items come back in every import, so answers are kept for a day.
 	lookups map[string]lookup
 
-	profileID  int
-	rootFolder string
+	// Set by connect.
+	options  *Options
+	defaults media.Target
 }
 
 func newClient(name, url, key string, http *httpx.Client) client {
@@ -115,41 +118,68 @@ func (c *client) Options(ctx context.Context) (*Options, error) {
 	return options, nil
 }
 
-// connect finds the quality profile and root folder. An unknown folder is only a warning, because
-// Radarr and Sonarr have the last word on it.
-func (c *client) connect(ctx context.Context, quality, rootFolder string) (options *Options, warning string, err error) {
+// connect reads the options and checks the default quality profile and root folder. An unknown folder
+// is only a warning, because Radarr and Sonarr have the last word on it.
+func (c *client) connect(ctx context.Context, defaults media.Target) (options *Options, warning string, err error) {
+	c.options = nil
 	if options, err = c.Options(ctx); err != nil {
 		return nil, "", err
 	}
-	c.profileID = 0
-	for i, name := range options.Profiles {
-		if strings.EqualFold(name, quality) {
-			c.profileID = options.profileIDs[i]
-		}
+	if _, err := options.profile(c.name, defaults.Quality); err != nil {
+		return nil, "", err
 	}
-	if c.profileID == 0 {
-		return nil, "", fmt.Errorf("%s has no quality profile %q, choose one of: %s", c.name, quality, strings.Join(options.Profiles, ", "))
-	}
-	c.rootFolder = rootFolder
-	if rootFolder == "" {
+	if defaults.RootFolder == "" {
 		if len(options.RootFolders) != 1 {
 			return nil, "", fmt.Errorf("set the rootFolder of %s to one of: %s", c.name, strings.Join(options.RootFolders, ", "))
 		}
-		c.rootFolder = options.RootFolders[0]
-		return options, "", nil
+		defaults.RootFolder = options.RootFolders[0]
+	} else if err := options.folder(c.name, defaults.RootFolder); err != nil {
+		warning = err.Error()
 	}
-	for _, folder := range options.RootFolders {
-		if strings.TrimRight(folder, `/\`) == strings.TrimRight(rootFolder, `/\`) {
-			return options, "", nil
+	c.options, c.defaults = options, defaults
+	return options, warning, nil
+}
+
+func (o *Options) profile(name, quality string) (int, error) {
+	i := slices.IndexFunc(o.Profiles, func(p string) bool { return strings.EqualFold(p, quality) })
+	if i < 0 {
+		return 0, fmt.Errorf("%s has no quality profile %q, choose one of: %s", name, quality, strings.Join(o.Profiles, ", "))
+	}
+	return o.profileIDs[i], nil
+}
+
+func (o *Options) folder(name, path string) error {
+	same := func(folder string) bool { return strings.TrimRight(folder, `/\`) == strings.TrimRight(path, `/\`) }
+	if slices.ContainsFunc(o.RootFolders, same) {
+		return nil
+	}
+	return fmt.Errorf("%s does not have the root folder %q, only: %s", name, path, strings.Join(o.RootFolders, ", "))
+}
+
+// Check finds mistakes in the settings of a list. It needs a connection.
+func (c *client) Check(target media.Target) error {
+	if c.options == nil {
+		return fmt.Errorf("not connected to %s", c.name)
+	}
+	if target.Quality != "" {
+		if _, err := c.options.profile(c.name, target.Quality); err != nil {
+			return err
 		}
 	}
-	return options, fmt.Sprintf("%s does not have the root folder %q, only: %s", c.name, rootFolder, strings.Join(options.RootFolders, ", ")), nil
+	if target.RootFolder != "" {
+		return c.options.folder(c.name, target.RootFolder)
+	}
+	return nil
 }
 
 // add sends a lookup result back, with the settings on top.
-func (c *client) add(ctx context.Context, endpoint string, candidate *media.Candidate, settings map[string]any) error {
-	if c.profileID == 0 {
+func (c *client) add(ctx context.Context, endpoint string, candidate *media.Candidate, target media.Target, settings map[string]any) error {
+	if c.options == nil {
 		return fmt.Errorf("not connected to %s", c.name)
+	}
+	profileID, err := c.options.profile(c.name, cmp.Or(target.Quality, c.defaults.Quality))
+	if err != nil {
+		return err
 	}
 	body := map[string]any{}
 	for key, value := range candidate.Raw {
@@ -158,7 +188,7 @@ func (c *client) add(ctx context.Context, endpoint string, candidate *media.Cand
 	for key, value := range settings {
 		body[key] = value
 	}
-	body["qualityProfileId"], body["rootFolderPath"] = c.profileID, c.rootFolder
+	body["qualityProfileId"], body["rootFolderPath"] = profileID, cmp.Or(target.RootFolder, c.defaults.RootFolder)
 
 	var added struct{ ID int }
 	if err := c.call(ctx, http.MethodPost, endpoint, nil, body, &added); err != nil {

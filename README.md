@@ -93,6 +93,21 @@ importer:
 | `imdb` | movies, series | `watchlist.csv` | A list [exported from IMDb](https://www.imdb.com/exports/), next to the configuration file. IMDb blocks reading its pages |
 | `rss` | movies, series | `https://example.com/rss` | Release names or plain titles |
 
+A list can have its own `quality`, `rootFolder` and, for series, `monitor`. They replace the ones of Radarr or Sonarr:
+
+```yaml
+lists:
+  anime:
+    type: mdblist
+    media: series
+    url: "https://mdblist.com/lists/snoak/trending-anime-shows"
+    quality: Anime
+    rootFolder: /tv/Anime
+    monitor: all
+```
+
+Lists run in alphabetical order, so an item in several lists gets the settings of the first one that accepts it.
+
 ### Filters
 
 `filter` is for movies and `seriesFilter` for series. A list can replace single values with its own `filter`.

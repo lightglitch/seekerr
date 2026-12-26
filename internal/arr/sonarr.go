@@ -1,6 +1,7 @@
 package arr
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,7 +29,7 @@ func (s *Sonarr) Media() media.Type { return media.Series }
 
 // Connect checks the settings. The warning is a problem that may not matter.
 func (s *Sonarr) Connect(ctx context.Context) (string, error) {
-	options, warning, err := s.connect(ctx, s.cfg.Quality, s.cfg.RootFolder)
+	options, warning, err := s.connect(ctx, media.Target{Quality: s.cfg.Quality, RootFolder: s.cfg.RootFolder})
 	if err != nil {
 		return "", err
 	}
@@ -96,11 +97,12 @@ func (s *Sonarr) Lookup(ctx context.Context, item media.Item) (*media.Candidate,
 }
 
 // Add adds a series found by Lookup.
-func (s *Sonarr) Add(ctx context.Context, candidate *media.Candidate) error {
-	return s.add(ctx, "series", candidate, map[string]any{
+func (s *Sonarr) Add(ctx context.Context, candidate *media.Candidate, target media.Target) error {
+	monitor := cmp.Or(target.Monitor, s.cfg.Monitor)
+	return s.add(ctx, "series", candidate, target, map[string]any{
 		"seriesType":   strings.ToLower(s.cfg.SeriesType),
 		"seasonFolder": s.cfg.SeasonFolder,
-		"monitored":    s.cfg.Monitor != "none",
-		"addOptions":   map[string]any{"monitor": s.cfg.Monitor, "searchForMissingEpisodes": s.cfg.SearchForMissing},
+		"monitored":    monitor != "none",
+		"addOptions":   map[string]any{"monitor": monitor, "searchForMissingEpisodes": s.cfg.SearchForMissing},
 	})
 }

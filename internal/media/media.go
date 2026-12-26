@@ -82,6 +82,13 @@ type Candidate struct {
 	Raw map[string]any
 }
 
+// Target is where a list puts its items. Empty values mean the ones of Radarr or Sonarr.
+type Target struct {
+	Quality    string
+	RootFolder string
+	Monitor    string // only for series
+}
+
 // Index finds items by any ID, or by title and year. Use one per media type, because TMDB numbers
 // movies and series separately.
 type Index map[string]bool

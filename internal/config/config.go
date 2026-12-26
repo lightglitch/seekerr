@@ -72,6 +72,9 @@ type Importer struct {
 type List struct {
 	Type, URL, Media string
 	Filter           filter.Config
+
+	// These replace the settings of Radarr or Sonarr.
+	Quality, RootFolder, Monitor string
 }
 
 // Every setting that can come from an environment variable needs a default, even an empty one.
@@ -247,6 +250,9 @@ func (c *Config) upgrade(v *viper.Viper, file map[string]any) {
 	}
 }
 
+// monitors are the choices of Sonarr.
+var monitors = []string{"all", "future", "missing", "existing", "firstSeason", "lastSeason", "pilot", "recent", "none"}
+
 func (c *Config) validate() error {
 	var problems []string
 	check := func(ok bool, format string, args ...any) {
@@ -269,13 +275,18 @@ func (c *Config) validate() error {
 	check(s.Radarr.URL != "" || s.Sonarr.URL != "", "configure services.radarr, services.sonarr or both")
 	check(s.Omdb.APIKey != "", "services.omdb.apiKey is missing, get a free key at https://www.omdbapi.com/apikey.aspx")
 	oneOf("services.sonarr.seriesType", &s.Sonarr.SeriesType, "standard", "daily", "anime")
-	oneOf("services.sonarr.monitor", &s.Sonarr.Monitor, "all", "future", "missing", "existing", "firstSeason", "lastSeason", "pilot", "recent", "none")
+	oneOf("services.sonarr.monitor", &s.Sonarr.Monitor, monitors...)
 	check(len(c.Importer.Lists) > 0, "importer.lists needs at least one list")
 	for name, list := range c.Importer.Lists {
 		if list.Media == "" {
 			list.Media = "movie"
 		}
 		oneOf("importer.lists."+name+".media", &list.Media, "movie", "series", "both")
+		check(list.Media != "both" || list.Quality+list.RootFolder == "", "importer.lists.%s has movies and series, so make a list for each to set quality or rootFolder", name)
+		if list.Monitor != "" {
+			check(list.Media != "movie", "importer.lists.%s.monitor is only for series", name)
+			oneOf("importer.lists."+name+".monitor", &list.Monitor, monitors...)
+		}
 		c.Importer.Lists[name] = list
 	}
 	if len(problems) == 0 {

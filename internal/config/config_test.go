@@ -150,3 +150,23 @@ func TestRevisionBecomesNearMisses(t *testing.T) {
 		t.Errorf("got %v, %v", c.Warnings, err)
 	}
 }
+
+func TestListTargets(t *testing.T) {
+	target := func(settings string) error {
+		_, err := load(t, minimal+"      "+strings.ReplaceAll(settings, "; ", "\n      ")+"\n")
+		return err
+	}
+	for settings, want := range map[string]string{
+		"quality: HD; rootFolder: /a":        "",
+		"media: series; monitor: LASTSEASON": "",
+		"media: both; monitor: all":          "",
+		"media: both; quality: HD":           "make a list for each",
+		"media: both; rootFolder: /a":        "make a list for each",
+		"media: movie; monitor: all":         "only for series",
+		"media: series; monitor: some":       "must be one of",
+	} {
+		if err := target(settings); (err == nil) != (want == "") || (err != nil && !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: got %v, want %q", settings, err, want)
+		}
+	}
+}
