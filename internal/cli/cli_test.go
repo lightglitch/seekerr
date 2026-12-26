@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -35,6 +36,7 @@ type world struct {
 	messages  []string          // bodies sent to Slack
 	ratings   map[string]string // IMDb ID to IMDb rating
 	omdbCalls int
+	slow      time.Duration // of OMDb
 
 	omdbRuntime, runtime string // minutes, in OMDb and Radarr
 }
@@ -72,6 +74,7 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		reply(`</channel></rss>`)
 	case "omdb":
 		w.omdbCalls++
+		time.Sleep(w.slow)
 		id := q.Get("i")
 		rating, ok := w.ratings[id]
 		if !ok {

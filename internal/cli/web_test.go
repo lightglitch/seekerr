@@ -1,0 +1,271 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"github.com/lightglitch/seekerr/v2/internal/config"
+	"github.com/lightglitch/seekerr/v2/internal/daemon"
+	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/omdb"
+	"github.com/lightglitch/seekerr/v2/internal/store"
+	"github.com/lightglitch/seekerr/v2/internal/web"
+)
+
+// site is the page of a daemon that uses the fake services.
+type site struct {
+	*httptest.Server
+	t      *testing.T
+	daemon *daemon.Daemon
+}
+
+func (w *world) site(t *testing.T, path string) *site {
+	t.Helper()
+	p, err := start(path, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+	d, err := daemon.New(p.app, zerolog.Nop(), daemon.Settings{Schedule: "0 0 1 1 *"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { _ = d.Run(ctx); close(done) }()
+	server := &web.Server{Daemon: d, Store: p.db, App: newWebApp(p.cfg)}
+	s := &site{httptest.NewServer(server.Handler()), t, d}
+	t.Cleanup(func() { s.Close(); cancel(); <-done; p.close() })
+	return s
+}
+
+// call returns the status and the body.
+func (s *site) call(method, path, body string, headers ...string) (int, string) {
+	s.t.Helper()
+	r, err := http.NewRequestWithContext(s.t.Context(), method, s.URL+path, strings.NewReader(body))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	for i := 0; i < len(headers); i += 2 {
+		r.Header.Set(headers[i], headers[i+1])
+		if headers[i] == "Host" {
+			r.Host = headers[i+1]
+		}
+	}
+	answer, err := http.DefaultClient.Do(r)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	defer func() { _ = answer.Body.Close() }()
+	data, _ := io.ReadAll(answer.Body)
+	return answer.StatusCode, string(data)
+}
+
+func (s *site) get(path string, into any) {
+	s.t.Helper()
+	status, body := s.call("GET", path, "")
+	if err := json.Unmarshal([]byte(body), into); err != nil || status != http.StatusOK {
+		s.t.Fatalf("%s: got %d %s", path, status, body)
+	}
+}
+
+// start waits for the end of the import.
+func (s *site) start(request string) {
+	s.t.Helper()
+	if status, body := s.call("POST", "/api/import", request); status != http.StatusAccepted {
+		s.t.Fatalf("got %d %s", status, body)
+	}
+	s.wait()
+}
+
+func (s *site) wait() {
+	s.t.Helper()
+	for range 500 {
+		if !s.daemon.Status().Running {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.t.Fatal("the import does not end")
+}
+
+func TestWebStatus(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList+`    broken: { type: wrong, url: x }`))
+	var status struct {
+		web.Overview
+		Import daemon.Status
+	}
+	s.get("/api/status", &status)
+	if len(status.Lists) != 2 || status.Lists[0].Error == "" || status.Lists[1].Media != "movie" || status.Import.Next.IsZero() {
+		t.Errorf("got %+v", status)
+	}
+	var connections []web.Connection
+	s.get("/api/connections", &connections)
+	if len(connections) != 2 || connections[0].Name != "Radarr" || connections[0].Error != "" || connections[1].Profiles[1] != "HD" {
+		t.Errorf("got %+v", connections)
+	}
+
+}
+
+func TestWebImports(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A", "Movie B"}
+	w.ratings[imdbID("Movie B")] = "2.0"
+	s := w.site(t, w.configure(t, "\n  filter: { minImdb: 7 }"+feedList+`    broken: { type: wrong, url: x }`))
+	s.start(`{"list":"feed","dryRun":true}`)
+	if len(w.added) != 0 {
+		t.Fatal("the dry run added something")
+	}
+	s.start(`{"dryRun":false}`)
+	if len(w.added) != 1 {
+		t.Errorf("added %d", len(w.added))
+	}
+	var status struct{ LastRun int64 }
+	s.get("/api/status", &status)
+	var runs []store.Run
+	s.get("/api/runs", &runs)
+	if len(runs) != 2 || runs[0].ID != status.LastRun || runs[0].DryRun || !runs[1].DryRun || len(runs[0].Lists) != 2 || runs[0].Lists[1].Counts["added"] != 1 || len(runs[0].Problems) != 1 {
+		t.Errorf("got %+v", runs)
+	}
+	var items struct {
+		Total int
+		Items []store.Item
+	}
+	s.get("/api/items?list=feed&text=movie&limit=1", &items)
+	if items.Total != 4 || len(items.Items) != 1 {
+		t.Errorf("got %+v", items)
+	}
+	s.get("/api/items?outcome=added&limit=10", &items)
+	if items.Total != 1 || items.Items[0].Title != "Movie A" || items.Items[0].Ratings.Imdb != 8 {
+		t.Errorf("got %+v", items)
+	}
+}
+
+func TestWebRefusesRequests(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList))
+	const dry = `{"dryRun":true}`
+	for _, test := range []struct {
+		method, path, body string
+		headers            []string
+		want               int
+	}{
+		{"POST", "/api/import", dry, []string{"Origin", "https://evil.example"}, http.StatusForbidden},
+		{"POST", "/api/import", dry, []string{"Sec-Fetch-Site", "cross-site"}, http.StatusForbidden},
+		{"POST", "/api/stop", "", []string{"Sec-Fetch-Site", "same-site"}, http.StatusForbidden},
+		{"GET", "/api/status", "", []string{"Host", "evil.example"}, http.StatusForbidden},
+		{"GET", "/api/status", "", []string{"Host", "nas:8484"}, http.StatusOK},
+		{"GET", "/api/status", "", []string{"Host", "[::1]:8484"}, http.StatusOK},
+		{"POST", "/api/import", `{}`, nil, http.StatusBadRequest}, // never guess that it is not a dry run
+		{"POST", "/api/import", `{"dryrunn":true}`, nil, http.StatusBadRequest},
+		{"POST", "/api/import", `{"dryRun":true,"list":"x"}`, nil, http.StatusNotFound},
+		{"GET", "/api/import", "", nil, http.StatusNotFound},
+		{"GET", "/api/wrong", "", nil, http.StatusNotFound},
+	} {
+		if status, body := s.call(test.method, test.path, test.body, test.headers...); status != test.want {
+			t.Errorf("%+v: got %d %s", test, status, body)
+		}
+	}
+	s.wait()
+	var runs []store.Run
+	if s.get("/api/runs", &runs); len(runs) != 0 {
+		t.Errorf("something was imported: %+v", runs)
+	}
+}
+
+func TestWebHidesSecrets(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	w.broken["GET omdb"] = http.StatusBadGateway
+	w.broken["GET private/PASSKEY"] = http.StatusBadGateway
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "MDBSECRET")
+	t.Setenv("SEEKERR_SERVICES_TRAKT_APIKEY", "TRAKTSECRET")
+	t.Setenv("SEEKERR_SERVICES_TMDB_APIKEY", "TMDBSECRET")
+	t.Setenv("SEEKERR_NOTIFICATIONS_DISCORD_WEBHOOK", "https://discord.com/api/webhooks/1/HOOKSECRET")
+	path := w.configure(t, feedList+`    private: { type: rss, url: "URL/private/PASSKEY?passkey=PASSKEY" }`)
+	s := w.site(t, path)
+	s.start(`{"dryRun":true}`)
+	all := ""
+	for _, path := range []string{"/api/status", "/api/connections", "/api/runs", "/api/items?limit=200"} {
+		_, body := s.call("GET", path, "")
+		all += body
+	}
+	if !strings.Contains(all, "502") {
+		t.Errorf("no errors to check: %s", all)
+	}
+	for _, secret := range []string{"OMDBSECRET", "MDBSECRET", "TRAKTSECRET", "TMDBSECRET", "HOOKSECRET", "PASSKEY", w.URL + "/slack"} {
+		if strings.Contains(all, secret) {
+			t.Errorf("%s is in %s", secret, all)
+		}
+	}
+}
+
+// TestDemo serves the page with fake services, to work on it without touching a real library:
+//
+//	SEEKERR_DEMO=127.0.0.1:8484 go test -tags web -run TestDemo -timeout 0 ./internal/cli
+func TestDemo(t *testing.T) {
+	address := os.Getenv("SEEKERR_DEMO")
+	if address == "" {
+		t.Skip("SEEKERR_DEMO is not set")
+	}
+	w := newWorld(t)
+	w.slow = 40 * time.Millisecond
+	for letter := range 26 {
+		title := "Movie " + string(rune('A'+letter))
+		w.feed = append(w.feed, title, "Another "+title+string(rune('a'+letter)))
+		w.ratings[imdbID(title)] = fmt.Sprintf("%.1f", 5+float64(letter)/8)
+	}
+	w.library = `[{"title":"x","tmdbId":70,"imdbId":"tt70"}]`
+	w.broken["GET gone"] = http.StatusBadGateway
+	s := w.site(t, w.configure(t, `
+  filter: { minImdb: 7 }
+  lists:
+    feed: { type: rss, url: "URL/feed" }
+    popular: { type: rss, media: both, url: "URL/feed", filter: { minImdb: 6 } }
+    gone: { type: rss, url: "URL/gone" }
+    typo: { type: wrong, url: x }
+`))
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Log("http://" + listener.Addr().String())
+	t.Error(http.Serve(listener, s.Config.Handler)) //nolint:gosec // only for development
+}
+
+func TestStopKeepsWhatWasDone(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A", "Movie B", "Movie C"}
+	cfg, err := config.Load(w.configure(t, feedList))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := newApp(cfg, zerolog.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+	ctx, stop := context.WithCancel(t.Context())
+	app.Progress = func(_ string, done, _ int) {
+		if done == 1 {
+			stop()
+		}
+	}
+	results, err := app.Run(ctx, importer.Options{})
+	expect(t, results, "feed:added")
+	if err == nil || err.Error() != "stopped before the end" {
+		t.Errorf("got %v", err)
+	}
+}

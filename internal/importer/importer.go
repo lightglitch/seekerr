@@ -110,6 +110,8 @@ type shelf struct {
 	existing, excluded media.Index
 }
 
+var errStopped = errors.New("stopped before the end")
+
 // Run imports the lists. The error is about lists and libraries that did not work. Problems with
 // single items are only in the results.
 func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
@@ -128,12 +130,19 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 	for _, list := range selected {
 		found, err := i.runList(ctx, list, shelves, options)
 		results = append(results, found...)
+		if ctx.Err() != nil && err != nil {
+			err = errStopped
+		}
 		run.Lists = append(run.Lists, record(list.Name, found, err))
 		if err == nil {
 			continue
 		}
+		if ctx.Err() != nil {
+			problems = append(problems, errStopped)
+			break
+		}
 		problems = append(problems, fmt.Errorf("list %s: %w", list.Name, err))
-		if ctx.Err() != nil || errors.Is(err, media.ErrRefused) {
+		if errors.Is(err, media.ErrRefused) {
 			break // the other lists would fail too
 		}
 	}
@@ -391,6 +400,8 @@ func (j *job) add(ctx context.Context) (Outcome, error) {
 		j.shelf.existing.Add(j.item)
 		return WouldAdd, nil
 	}
+	// Stopping in the middle would leave the user without knowing what was added.
+	ctx = context.WithoutCancel(ctx)
 	if err := j.shelf.Add(ctx, j.candidate, j.list.Target); err != nil {
 		return "", err
 	}

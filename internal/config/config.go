@@ -25,6 +25,7 @@ type Config struct {
 	Services      Services
 	Notifications map[string]Webhook
 	Importer      Importer
+	Web           Web
 
 	Path     string   `mapstructure:"-"` // the file that was read
 	Warnings []string `mapstructure:"-"` // old and unknown settings
@@ -33,6 +34,13 @@ type Config struct {
 type Logger struct {
 	Level, TimeFormat, File string
 	Color, Human            bool
+}
+
+// Web is the page to follow imports.
+type Web struct {
+	Enabled bool
+	Listen  string
+	Hosts   []string // names of a proxy in front of it
 }
 
 type Services struct {
@@ -119,6 +127,10 @@ var defaults = map[string]any{
 	"notifications.slack.webhook":    "",
 	"notifications.telegram.webhook": "",
 	"importer.nearMisses":            false,
+
+	"web.enabled": false,
+	"web.listen":  ":8484",
+	"web.hosts":   []string{},
 }
 
 // DefaultPath is where a new configuration goes.

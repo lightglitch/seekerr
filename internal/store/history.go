@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+// LastRun returns the ID of the newest import, or 0.
+func (s *DB) LastRun() (id int64, err error) {
+	err = s.db.QueryRow("SELECT COALESCE(MAX(id), 0) FROM runs").Scan(&id)
+	return id, err
+}
+
 // Runs returns the imports, newest first.
 func (s *DB) Runs() ([]Run, error) {
 	runs, err := collect(s.db, func(scan func(...any) error) (r Run, err error) {

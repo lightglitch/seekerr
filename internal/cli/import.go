@@ -56,7 +56,7 @@ func cronCommand(path *string) *cobra.Command {
 	var schedule string
 	cmd := &cobra.Command{
 		Use:   "cron",
-		Short: "Keep running and import the lists on a schedule.",
+		Short: "Keep running and import the lists on a schedule. It also has the web page.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := start(*path, cmd.ErrOrStderr())
@@ -71,7 +71,10 @@ func cronCommand(path *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return d.Run(cmd.Context())
+			if !p.cfg.Web.Enabled {
+				return d.Run(cmd.Context())
+			}
+			return serve(cmd.Context(), p, d)
 		},
 	}
 	cmd.Flags().StringVarP(&schedule, "schedule", "s", "", "use this schedule instead of the configured one")

@@ -26,13 +26,14 @@ type Settings struct {
 
 // Status is what the daemon is doing.
 type Status struct {
-	Next    time.Time // of the schedule
-	Running bool
-	DryRun  bool
-	Started time.Time
-	List    string
+	Next    time.Time `json:"next"` // of the schedule
+	Running bool      `json:"running"`
+	DryRun  bool      `json:"dryRun"`
+	Started time.Time `json:"started"`
+	List    string    `json:"list"`
 	// Done and Total count the items of the list. Total is 0 while reading it.
-	Done, Total int
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // Daemon runs imports. Only the goroutine of Run uses the importer, because it is not safe for more.

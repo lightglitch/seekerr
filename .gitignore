@@ -25,3 +25,5 @@
 !/config/seekerr.sample.yaml
 /docker/seekerr.yaml
 /docker-compose.override.yml
+/internal/web/dist
+/web/node_modules

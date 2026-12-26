@@ -138,36 +138,37 @@ func (s *DB) Save(parts map[string]any) error {
 
 // Run is an import.
 type Run struct {
-	ID                int64
-	Started, Finished time.Time
-	DryRun            bool
-	Problems          []string // of libraries and lists
-	Lists             []ListRun
+	ID       int64     `json:"id"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished"`
+	DryRun   bool      `json:"dryRun"`
+	Problems []string  `json:"problems"` // of libraries and lists
+	Lists    []ListRun `json:"lists"`
 }
 
 // ListRun is what an import did with a list.
 type ListRun struct {
-	Name   string
-	Error  string
-	Counts map[string]int // items by outcome, only when reading
-	Items  []Item         `json:"-"` // only when writing
+	Name   string         `json:"name"`
+	Error  string         `json:"error"`
+	Counts map[string]int `json:"counts"` // items by outcome, only when reading
+	Items  []Item         `json:"-"`      // only when writing
 }
 
 // Item is what an import did with an item.
 type Item struct {
-	Run     int64
-	Started time.Time
-	DryRun  bool
-	List    string
-	Type    media.Type
-	Title   string
-	Year    int
-	Imdb    string
-	Tmdb    int
-	Tvdb    int
-	Outcome string
-	Reason  string
-	Ratings media.Ratings
+	Run     int64         `json:"run"`
+	Started time.Time     `json:"started"`
+	DryRun  bool          `json:"dryRun"`
+	List    string        `json:"list"`
+	Type    media.Type    `json:"type"`
+	Title   string        `json:"title"`
+	Year    int           `json:"year"`
+	Imdb    string        `json:"imdb"`
+	Tmdb    int           `json:"tmdb"`
+	Tvdb    int           `json:"tvdb"`
+	Outcome string        `json:"outcome"`
+	Reason  string        `json:"reason"`
+	Ratings media.Ratings `json:"ratings"`
 }
 
 // AddRun adds an import to the history, and removes the oldest ones.

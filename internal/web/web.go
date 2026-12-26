@@ -1,0 +1,222 @@
+// Package web serves the page and its API.
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/lightglitch/seekerr/v2/internal/daemon"
+	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/store"
+)
+
+// Server has what the API needs.
+type Server struct {
+	Daemon *daemon.Daemon
+	Store  *store.DB // nil without a history
+	App    App
+	Hosts  []string // more names that the page may have
+}
+
+// App is what the page shows of the configuration. It must not have keys.
+type App interface {
+	Overview() Overview
+	Connections(ctx context.Context) []Connection
+}
+
+// Overview is the part of the configuration that needs no calls.
+type Overview struct {
+	Version  string   `json:"version"`
+	Warnings []string `json:"warnings"`
+	Ratings  []string `json:"ratings"` // names of the services
+	Lists    []List   `json:"lists"`
+}
+
+// List is a configured list.
+type List struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Media string `json:"media"`
+	Error string `json:"error"`
+}
+
+// Connection is the state of Radarr or Sonarr.
+type Connection struct {
+	Name        string   `json:"name"`
+	Error       string   `json:"error"`
+	Version     string   `json:"version"`
+	Profiles    []string `json:"profiles"`
+	RootFolders []string `json:"rootFolders"`
+}
+
+// Handler returns the page and its API.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/status", s.status)
+	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) { reply(w, s.App.Connections(r.Context())) })
+	mux.HandleFunc("GET /api/runs", s.runs)
+	mux.HandleFunc("GET /api/items", s.items)
+	mux.HandleFunc("POST /api/import", s.start)
+	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, _ *http.Request) {
+		s.Daemon.Stop()
+		reply(w, nil)
+	})
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "not found") })
+	mux.Handle("/", page(files))
+	// Other websites that the user visits must not use the API.
+	return s.protect(http.NewCrossOriginProtection().Handler(mux))
+}
+
+func (s *Server) protect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		if !s.knownHost(r.Host) {
+			fail(w, http.StatusForbidden, "this host name is not allowed, add it to web.hosts in the configuration")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// knownHost refuses names that a website could point to this server to read it (DNS rebinding).
+// Addresses and names of a local network cannot be used for that.
+func (s *Server) knownHost(host string) bool {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	host = strings.ToLower(strings.TrimSuffix(strings.Trim(host, "[]"), "."))
+	return host != "" && (net.ParseIP(host) != nil || !strings.Contains(host, ".") || strings.HasSuffix(host, ".local") ||
+		slices.ContainsFunc(s.Hosts, func(known string) bool { return strings.EqualFold(known, host) }))
+}
+
+func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+	answer := struct {
+		Overview
+		Import  daemon.Status `json:"import"`
+		History bool          `json:"history"`
+		LastRun int64         `json:"lastRun"` // changes when there is a new import to show
+	}{s.App.Overview(), s.Daemon.Status(), s.Store != nil, 0}
+	if s.Store != nil {
+		var err error
+		if answer.LastRun, err = s.Store.LastRun(); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	reply(w, answer)
+}
+
+func (s *Server) runs(w http.ResponseWriter, _ *http.Request) {
+	runs := []store.Run{}
+	if s.Store != nil {
+		found, err := s.Store.Runs()
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		runs = append(runs, found...)
+	}
+	reply(w, runs)
+}
+
+func (s *Server) items(w http.ResponseWriter, r *http.Request) {
+	form := r.URL.Query()
+	number := func(name string) int {
+		n, _ := strconv.Atoi(form.Get(name))
+		return max(n, 0)
+	}
+	query := store.Query{
+		Run: int64(number("run")), List: form.Get("list"), Outcome: form.Get("outcome"), Text: form.Get("text"),
+		Limit: min(max(number("limit"), 1), 200), Offset: number("offset"),
+	}
+	answer := struct {
+		Total int          `json:"total"`
+		Items []store.Item `json:"items"`
+	}{Items: []store.Item{}}
+	if s.Store != nil {
+		found, total, err := s.Store.Items(query)
+		if err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		answer.Total, answer.Items = total, append(answer.Items, found...)
+	}
+	reply(w, answer)
+}
+
+func (s *Server) start(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		List   string
+		DryRun *bool
+	}
+	// A request that is not clear must not become an import.
+	if !read(w, r, &request) {
+		return
+	}
+	if request.DryRun == nil {
+		fail(w, http.StatusBadRequest, "dryRun is missing")
+		return
+	}
+	if request.List != "" && !slices.ContainsFunc(s.App.Overview().Lists, func(l List) bool { return l.Name == request.List }) {
+		fail(w, http.StatusNotFound, "there is no list with that name")
+		return
+	}
+	err := s.Daemon.Start(importer.Options{List: request.List, DryRun: *request.DryRun})
+	if errors.Is(err, daemon.ErrBusy) {
+		fail(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusAccepted)
+	reply(w, nil)
+}
+
+func read(w http.ResponseWriter, r *http.Request, into any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		fail(w, http.StatusBadRequest, "the request is not valid: "+err.Error())
+		return false
+	}
+	return true
+}
+
+func reply(w http.ResponseWriter, answer any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(answer)
+}
+
+func fail(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
+
+// page serves the built files, or a note when they are not in this build.
+func page(files fs.FS) http.Handler {
+	if files == nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "This seekerr was built without the web page. Use a release, the Docker image, or see the README.", http.StatusNotFound)
+		})
+	}
+	server := http.FileServerFS(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The names of the assets change with their content.
+		cache := "no-cache"
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			cache = "public, max-age=31536000, immutable"
+		}
+		w.Header().Set("Cache-Control", cache)
+		server.ServeHTTP(w, r)
+	})
+}

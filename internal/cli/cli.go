@@ -17,7 +17,7 @@ import (
 // Set when building a release.
 var version, commit, date = "", "", ""
 
-func versionText() string {
+func versionNumber() string {
 	v := version
 	if v == "" {
 		v = "dev"
@@ -25,7 +25,11 @@ func versionText() string {
 			v = info.Main.Version
 		}
 	}
-	text := fmt.Sprintf("seekerr %s %s/%s", v, runtime.GOOS, runtime.GOARCH)
+	return v
+}
+
+func versionText() string {
+	text := fmt.Sprintf("seekerr %s %s/%s", versionNumber(), runtime.GOOS, runtime.GOARCH)
 	if commit != "" {
 		text += fmt.Sprintf(" (%s, %s)", commit, date)
 	}
