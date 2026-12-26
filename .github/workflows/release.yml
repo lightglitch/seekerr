@@ -24,6 +24,10 @@ jobs:
       with:
         go-version-file: go.mod
 
+    - uses: actions/setup-node@v6
+      with:
+        node-version-file: web/.node-version
+
     - name: Release via goreleaser
       uses: goreleaser/goreleaser-action@v7
       with:

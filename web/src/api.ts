@@ -1,0 +1,108 @@
+// The API of internal/web.
+
+export type Import = {
+  next: string
+  running: boolean
+  dryRun: boolean
+  started: string
+  list: string
+  done: number
+  total: number
+}
+
+export type List = { name: string; type: string; media: string; error: string }
+
+export type Status = {
+  version: string
+  warnings: string[]
+  ratings: string[]
+  lists: List[]
+  import: Import
+  history: boolean
+  lastRun: number
+}
+
+export type Connection = {
+  name: string
+  error: string
+  version: string
+  profiles: string[]
+  rootFolders: string[]
+}
+
+export type ListRun = {
+  name: string
+  error: string
+  counts: Record<string, number>
+}
+
+export type Run = {
+  id: number
+  started: string
+  finished: string
+  dryRun: boolean
+  problems: string[] | null
+  lists: ListRun[] | null
+}
+
+export type Item = {
+  run: number
+  started: string
+  dryRun: boolean
+  list: string
+  type: "movie" | "series"
+  title: string
+  year: number
+  imdb: string
+  tmdb: number
+  tvdb: number
+  outcome: string
+  reason: string
+  ratings: Record<string, number>
+}
+
+export type Query = {
+  run: number
+  list: string
+  outcome: string
+  text: string
+  limit: number
+  offset: number
+}
+
+async function call<T>(method: string, path: string, body?: unknown) {
+  let answer: Response
+  try {
+    answer = await fetch("/api/" + path, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body)
+    })
+  } catch {
+    throw new Error("Seekerr does not answer. Is it still running?")
+  }
+  const data = await answer.json().catch(() => null)
+  if (!answer.ok) {
+    throw new Error(data?.error ?? `Seekerr answered with ${answer.status}`)
+  }
+  return data as T
+}
+
+export const api = {
+  status: () => call<Status>("GET", "status"),
+  connections: () => call<Connection[]>("GET", "connections"),
+  runs: () => call<Run[]>("GET", "runs"),
+  items: (query: Query) =>
+    call<{ total: number; items: Item[] }>(
+      "GET",
+      "items?" +
+        new URLSearchParams(
+          Object.entries(query).map(([key, value]) => [key, String(value)])
+        )
+    ),
+  start: (list: string, dryRun: boolean) =>
+    call<null>("POST", "import", { list, dryRun }),
+  stop: () => call<null>("POST", "stop")
+}
+
+export const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)

@@ -11,5 +11,9 @@ services:
       TZ: Europe/Lisbon
       # Keys can be here instead of in the file:
       # SEEKERR_SERVICES_RADARR_APIKEY: ""
+      # The web page has no sign-in, so read "Web page" in the README before you turn it on:
+      # SEEKERR_WEB_ENABLED: "true"
+    # ports:
+    #   - "8484:8484"
     volumes:
       - ./config:/config

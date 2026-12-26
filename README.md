@@ -17,6 +17,7 @@ filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or
   - [Filters](#filters)
   - [Notifications](#notifications)
   - [Environment variables](#environment-variables)
+- [Web page](#web-page)
 - [Upgrading from version 1](docs/migrating-to-v2.md)
 - [Development](#development)
 - [Credits and license](#credits-and-license)
@@ -202,6 +203,21 @@ Seekerr keeps ratings, what it already told you and the last 100 imports in a da
 Settings outside of filters and lists can come from the environment, which is useful for keys. Use capitals and `_`:
 `services.radarr.apiKey` is `SEEKERR_SERVICES_RADARR_APIKEY`. `SEEKERR_CONFIG_PATH` is the folder of the configuration.
 
+## Web page
+
+`seekerr cron` can also serve a page with the progress of an import, the state of your lists and services, and the last
+100 imports with the reason for each result. It has buttons to start an import or a dry run. Turn it on with:
+
+```yaml
+web:
+  enabled: true
+```
+
+Then open port 8484 of that computer. With Docker, also publish the port, see [docker-compose.yml](docker-compose.yml).
+
+**The page has no sign-in.** Everybody who can open it can start imports. Use it only in a network that you trust, and
+never open the port to the internet. When you give it a name in a proxy, add the name to `web.hosts`.
+
 ## Development
 
 You need Go. The version is in [go.mod](go.mod), and Go downloads it by itself.
@@ -212,6 +228,17 @@ go test ./...    # uses fake services, so it needs no keys
 go run . check   # uses config/seekerr.yaml
 docker build -t seekerr .
 ```
+
+The web page is in [web](web) and uses SolidJS. It also needs Node, with the version of
+[web/.node-version](web/.node-version). `go build` works without it, and then has no page.
+
+```sh
+cd web && npm ci && npm run build   # creates internal/web/dist
+cd .. && go build -tags web .       # seekerr with the page
+```
+
+To work on the page with fake services, run
+`SEEKERR_DEMO=127.0.0.1:8484 go test -tags web -run TestDemo -timeout 0 ./internal/cli`, and `npm run dev` in `web`.
 
 Configuration files in `config/` are ignored by git, except for the sample, because they have keys.
 

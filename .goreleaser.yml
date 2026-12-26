@@ -1,8 +1,12 @@
 version: 2
 project_name: seekerr
+before:
+  hooks:
+    - npm --prefix web ci
+    - npm --prefix web run build
 builds:
   - binary: seekerr
-    flags: [-trimpath]
+    flags: [-trimpath, -tags=web]
     ldflags: >-
       -s -w
       -X github.com/lightglitch/seekerr/v2/internal/cli.version={{ .Version }}

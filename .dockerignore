@@ -6,4 +6,6 @@ docker
 .github
 .idea
 dist
+internal/web/dist
+web/node_modules
 var

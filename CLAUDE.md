@@ -17,6 +17,7 @@ posts, no "Release Notifications" section in the README. (`internal/notify` is a
 go build .
 go vet ./... && go test ./... && golangci-lint run ./...
 go test -v -run TestReference ./guessit   # lists every difference from the original GuessIt
+npm --prefix web ci && npm --prefix web run build && go build -tags web .   # with the web page
 go run . check | init | import --dry-run | cron | version
 ```
 
@@ -43,6 +44,8 @@ go run . check | init | import --dry-run | cron | version
 | `internal/notify` | Messages. Each service is a function in `formats.go` |
 | `internal/cache`, `internal/store` | Answers that are kept for a day, and the SQLite database with them and the history |
 | `internal/daemon` | The schedule. Only its goroutine may use the importer, which is not safe for others |
+| `internal/web` | The API and page of `cron`. `internal/cli/web.go` connects it |
+| `web` | The page: SolidJS 2, with solid-ui components in `src/components/ui`. Solid 2 differs a lot from 1, read `web/node_modules/solid-js/CHEATSHEET.md` first |
 | `internal/httpx` | The only place that makes HTTP calls |
 | `internal/media` | Shared types |
 | `guessit` | Reads release names. **LGPL**, see below |
@@ -55,6 +58,8 @@ README table and the sample configuration.
 - Field names of `media.Item` are used in the filter rules of users. Renaming one breaks their configuration.
 - `internal/config/testdata/v1.yaml` is a version 1 file that must keep working.
 - A new setting needs an entry in `defaults` in `internal/config`, or its environment variable is ignored.
+- The page has no sign-in: the API must never answer with keys, webhooks or addresses of lists. `TestWebHidesSecrets` checks it.
+- Try the page only with `TestDemo`, which has fake services. Its buttons start real imports otherwise.
 - When in doubt, do not add: an invalid rule, a missing rating because of an error, or a library that does not load
   must never end in an addition.
 - Errors must not contain query strings or webhook addresses. `httpx` takes care of it.

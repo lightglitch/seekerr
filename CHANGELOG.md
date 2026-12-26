@@ -25,6 +25,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Events `ADDED_SERIES`, and `PROBLEMS` for lists and services that stop working.
 - Setting `importer.nearMisses` and event `NEAR_MISSES`, for items with only one score that is a bit too low.
 - Warnings about unknown settings, to find typing mistakes.
+- A web page for `seekerr cron`, off by default, with the progress, the history and buttons to start imports.
 - A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.
 - Tests, and checks for every pull request.
 
