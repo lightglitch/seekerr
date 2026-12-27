@@ -1,8 +1,7 @@
-import { Bell, Clock, Film, Tv } from "@lucide/solid"
+import { Clock, Film, Tv } from "@lucide/solid"
 import {
   createEffect,
   createSignal,
-  For,
   Match,
   onSettled,
   Show,
@@ -10,47 +9,15 @@ import {
 } from "solid-js"
 
 import { api, type Connection, type List } from "~/api"
-import {
-  ChecksField,
-  ChoiceField,
-  SecretField,
-  SwitchField,
-  TextField
-} from "~/components/fields"
+import { ChoiceField, SwitchField, TextField } from "~/components/fields"
 import { DataServices } from "~/components/settings/data-services"
 import { Filter } from "~/components/settings/filter"
 import { Library } from "~/components/settings/library"
 import { Lists, monitors } from "~/components/settings/lists"
+import { Notifications } from "~/components/settings/notifications"
 import { Grid, Parts, Section } from "~/components/settings/section"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
-import { Badge } from "~/components/ui/badge"
 import type { Draft } from "~/draft"
-
-const events: Record<string, string> = {
-  ADDED_MOVIE: "A movie was added",
-  ADDED_SERIES: "A series was added",
-  NEAR_MISSES: "Near misses",
-  PROBLEMS: "Something stopped working",
-  FINISH_ALL_FEEDS: "Summary of an import",
-  START_FEED: "A list starts",
-  FINISH_FEED: "Summary of a list"
-}
-
-const webhooks: Record<string, { name: string; example: string }> = {
-  discord: {
-    name: "Discord",
-    example: "https://discord.com/api/webhooks/..."
-  },
-  gotify: {
-    name: "Gotify",
-    example: "http://192.168.1.100:8070/message?token=..."
-  },
-  slack: { name: "Slack", example: "https://hooks.slack.com/services/..." },
-  telegram: {
-    name: "Telegram",
-    example: "https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>"
-  }
-}
 
 /** The sections of the settings, by their address. */
 export const sections = [
@@ -193,44 +160,10 @@ export const SettingsPage = (props: {
             <DataServices draft={props.draft} />
           </Match>
           <Match when={props.section === "notifications"}>
-            <div class="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
-              <For each={Object.entries(webhooks)}>
-                {([name, service]) => {
-                  const path = `notifications.${name}`
-                  const on = () => !!props.draft.get(path + ".webhook")
-                  return (
-                    <Section
-                      title={service.name}
-                      side={
-                        <Badge variant={on() ? "success" : "muted"}>
-                          {on() ? "On" : "Off"}
-                        </Badge>
-                      }
-                    >
-                      <SecretField
-                        draft={props.draft}
-                        path={path + ".webhook"}
-                        label="Webhook"
-                        placeholder={service.example}
-                        address
-                      />
-                      <Show when={on()}>
-                        <ChecksField
-                          draft={props.draft}
-                          path={path + ".events"}
-                          label="Events"
-                          options={events}
-                          help="Without a selection, all of them are sent."
-                        />
-                      </Show>
-                    </Section>
-                  )
-                }}
-              </For>
-            </div>
+            <Notifications draft={props.draft} />
           </Match>
           <Match when={props.section === "general"}>
-            <div class="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+            <div class="grid gap-6 lg:grid-cols-2">
               <Section title="Imports" icon={<Clock />}>
                 <Grid>
                   <TextField
@@ -240,14 +173,6 @@ export const SettingsPage = (props: {
                     help="Minute, hour, day of the month, month and day of the week, such as 0 */2 * * * for every two hours."
                   />
                 </Grid>
-              </Section>
-              <Section title="Near misses" icon={<Bell />}>
-                <SwitchField
-                  draft={props.draft}
-                  path="importer.nearMisses"
-                  label="Notify about near misses"
-                  help="Items with only one score that is a bit too low."
-                />
               </Section>
               <Section
                 title="Network"

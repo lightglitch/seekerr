@@ -18,8 +18,8 @@ var movie = &media.Candidate{
 	Item: media.Item{
 		Type: media.Movie, Title: "Tom & <Jerry> [REC]", Year: 2026, Imdb: "tt1", Genre: []string{"Drama"}, Runtime: 100,
 		Ratings: media.Ratings{Imdb: 7.4, Trakt: 79, Letterboxd: 4.1, Anilist: 84},
+		About:   media.About{Overview: "A story.", Poster: "https://image/a.jpg"},
 	},
-	Overview: "A story.", Poster: "https://image/a.jpg",
 }
 
 // send delivers an event through the real client and returns what each service received.
@@ -116,7 +116,8 @@ func TestLongMessages(t *testing.T) {
 	for range MaxLines + 5 {
 		event.Lines = append(event.Lines, Line{&item, strings.Repeat("reason ", 100)})
 	}
-	added := Event{Name: AddedMovie, List: "a", Item: &media.Candidate{Item: item, Overview: long}}
+	item.About.Overview = long
+	added := Event{Name: AddedMovie, List: "a", Item: &media.Candidate{Item: item}}
 	for _, e := range []Event{event, added} {
 		m := e.message()
 		if e.Name == NearMisses && (len(m.lines) != MaxLines || m.more != 5) {

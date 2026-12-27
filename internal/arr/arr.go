@@ -224,6 +224,13 @@ func (r resource) item(t media.Type) media.Item {
 			item.Seasons++
 		}
 	}
+	item.About.Overview = r.Overview
+	for _, image := range r.Images {
+		if image.CoverType == "poster" && strings.HasPrefix(image.RemoteURL, "http") {
+			item.About.Poster = image.RemoteURL
+			break
+		}
+	}
 	return item
 }
 
@@ -233,13 +240,7 @@ func decode(data json.RawMessage, t media.Type) (*media.Candidate, error) {
 	if err := errors.Join(json.Unmarshal(data, &r), json.Unmarshal(data, &candidate.Raw)); err != nil {
 		return nil, err
 	}
-	candidate.Item, candidate.Overview = r.item(t), r.Overview
-	for _, image := range r.Images {
-		if image.CoverType == "poster" && strings.HasPrefix(image.RemoteURL, "http") {
-			candidate.Poster = image.RemoteURL
-			break
-		}
-	}
+	candidate.Item = r.item(t)
 	return candidate, nil
 }
 

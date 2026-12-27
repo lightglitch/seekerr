@@ -54,14 +54,64 @@ export function counts(run: Run) {
   return total
 }
 
-export function link(item: Item) {
-  if (/^tt\d+$/.test(item.imdb)) {
-    return `https://www.imdb.com/title/${item.imdb}/`
-  }
-  if (item.type === "movie" && item.tmdb) {
-    return `https://www.themoviedb.org/movie/${item.tmdb}`
-  }
-  return item.tvdb
-    ? `https://www.thetvdb.com/?tab=series&id=${item.tvdb}`
-    : undefined
+/** links has the pages of a title on other sites. */
+export function links(item: Item): [site: string, address: string][] {
+  const movie = item.type === "movie"
+  const imdb = /^tt\d+$/.test(item.imdb) && item.imdb
+  const found: [string, string | false | 0][] = [
+    ["IMDb", imdb && `https://www.imdb.com/title/${imdb}/`],
+    [
+      "TMDB",
+      item.tmdb &&
+        `https://www.themoviedb.org/${movie ? "movie" : "tv"}/${item.tmdb}`
+    ],
+    [
+      "TheTVDB",
+      item.tvdb && `https://www.thetvdb.com/?tab=series&id=${item.tvdb}`
+    ],
+    ["Trakt", imdb && `https://trakt.tv/search/imdb/${imdb}`],
+    [
+      "Letterboxd",
+      movie && item.tmdb && `https://letterboxd.com/tmdb/${item.tmdb}`
+    ],
+    [
+      "MDBList",
+      imdb && `https://mdblist.com/${movie ? "movie" : "show"}/${imdb}`
+    ]
+  ]
+  return found.filter((link): link is [string, string] => !!link[1])
 }
+
+/** scores has the known ratings, as their sites write them. */
+export function scores(item: Item): [site: string, score: string][] {
+  const write: [string, string, (score: number) => string][] = [
+    ["Imdb", "IMDb", (n) => n.toFixed(1)],
+    ["RottenTomatoes", "Rotten Tomatoes", (n) => `${n}%`],
+    ["Metacritic", "Metacritic", String],
+    ["Trakt", "Trakt", (n) => `${n}%`],
+    ["Letterboxd", "Letterboxd", (n) => n.toFixed(1)],
+    ["Anilist", "AniList", (n) => `${n}%`]
+  ]
+  return write.flatMap(([name, site, text]) => {
+    const score = item.ratings[name]
+    return score ? [[site, text(score)] as [string, string]] : []
+  })
+}
+
+/** facts is a line such as "Movie, 1 h 45 min, Drama, Crime". */
+export function facts(item: Item) {
+  const hours = Math.floor(item.runtime / 60)
+  const length = `${hours ? `${hours} h ` : ""}${item.runtime % 60} min`
+  return [
+    item.type === "movie" ? "Movie" : "Series",
+    ...(item.runtime ? [length] : []),
+    ...item.genres
+  ].join(", ")
+}
+
+/** picture asks TMDB for a small picture, because the original ones are very big. */
+export const picture = (address: string, width: number) =>
+  address.replace(
+    /^(https:\/\/image\.tmdb\.org\/t\/p\/)original\//,
+    `$1w${width}/`
+  )

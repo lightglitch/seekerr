@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -153,6 +154,34 @@ func TestWebImports(t *testing.T) {
 	s.get("/api/items?outcome=added&limit=10", &items)
 	if items.Total != 1 || items.Items[0].Title != "Movie A" || items.Items[0].Ratings.Imdb != 8 {
 		t.Errorf("got %+v", items)
+	}
+}
+
+func TestWebDescribesTitles(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A", "Movie B", "Movie C"}
+	w.library = `[{"title":"Movie B","tmdbId":66,"imdbId":"tt66","overview":"From the library.","genres":["Drama"],"runtime":90,
+		"images":[{"coverType":"poster","url":"/MediaCover/1/poster.jpg","remoteUrl":"https://image.tmdb.org/b.jpg"}]}]`
+	path := w.configure(t, feedList+`    csv: { type: imdb, url: list.csv, filter: { minImdb: 9 } }`)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "list.csv"), []byte("Const,Title,Title Type,Year\ntt90,Known by ID,Movie,2020\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := w.site(t, path)
+	s.start(`{"dryRun":false}`)
+	var found struct{ Items []store.Item }
+	s.get("/api/items?limit=10", &found)
+	got := map[string]string{}
+	for _, i := range found.Items {
+		got[i.Title] = fmt.Sprint(i.Outcome, "|", i.Overview, "|", i.Poster, "|", i.Genres, i.Runtime)
+	}
+	want := map[string]string{
+		"Movie A":     "added|The story of Movie A.|https://image.tmdb.org/t/p/original/tt65.jpg|[Drama Crime] 100",
+		"Movie B":     "existing|From the library.|https://image.tmdb.org/b.jpg|[Drama] 90",
+		"Movie C":     "added|The story of Movie C.|https://image.tmdb.org/t/p/original/tt67.jpg|[Drama Crime] 100",
+		"Known by ID": "rejected|The plot of OMDb.|https://m.media-amazon.com/x.jpg|[Drama Crime] 100", // Radarr was not asked
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %v", got)
 	}
 }
 

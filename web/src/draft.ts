@@ -44,15 +44,23 @@ export function createDraft(onSaved: () => void) {
   const [problem, setProblem] = createSignal("")
   const [busy, setBusy] = createSignal(false)
 
-  const accept = (now: Settings) => {
-    setSettings(now)
-    setChanges({})
-  }
-  const run = async (action: () => Promise<Settings>, done?: () => void) => {
+  /** run gets new settings. What the user typed in the meantime stays. */
+  const run = async (
+    action: () => Promise<Settings>,
+    sent: Changes = {},
+    done?: () => void
+  ) => {
     setBusy(true)
     setProblem("")
     try {
-      accept(await action())
+      setSettings(await action())
+      setChanges((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(
+            ([path, value]) => !(path in sent && sent[path] === value)
+          )
+        )
+      )
       done?.()
     } catch (error) {
       setProblem(message(error))
@@ -70,10 +78,14 @@ export function createDraft(onSaved: () => void) {
     busy,
     saved,
     load: () => run(api.settings),
-    save: () =>
-      run(async () => {
-        return api.save(settings()!.revision, ready(changes()))
-      }, onSaved),
+    save: () => {
+      const sent = changes()
+      return run(
+        async () => api.save(settings()!.revision, ready(sent)),
+        sent,
+        onSaved
+      )
+    },
     discard: () => {
       setProblem("")
       setChanges({})

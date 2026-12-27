@@ -66,6 +66,14 @@ type Item struct {
 	Seasons int
 	Status  string
 	Network string
+	// About is only to show the item. It is not always known, so rules cannot use it.
+	About About `expr:"-"`
+}
+
+// About describes an item to the user.
+type About struct {
+	Overview string
+	Poster   string // address of the picture
 }
 
 func (i Item) String() string {
@@ -78,8 +86,6 @@ func (i Item) String() string {
 // Candidate is what Radarr or Sonarr knows about an item, ready to be added.
 type Candidate struct {
 	Item
-	Overview string
-	Poster   string
 	// Raw is the complete answer, which is sent back to add the item.
 	Raw map[string]any
 }
@@ -127,6 +133,26 @@ func (x Index) Has(i Item) bool {
 		}
 	}
 	return false
+}
+
+// Catalog is an index that also returns the items.
+type Catalog map[string]*Item
+
+// Add stores an item.
+func (c Catalog) Add(i Item) {
+	for _, key := range keys(i) {
+		c[key] = &i
+	}
+}
+
+// Find returns an item with one of the same keys, or nil.
+func (c Catalog) Find(i Item) *Item {
+	for _, key := range keys(i) {
+		if found := c[key]; found != nil {
+			return found
+		}
+	}
+	return nil
 }
 
 // NormalizeTitle ignores case, punctuation and spaces, to compare titles.

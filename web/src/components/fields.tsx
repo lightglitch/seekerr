@@ -4,7 +4,6 @@ import { createUniqueId, For, Show } from "solid-js"
 import type { Hidden } from "~/api"
 import { Choice } from "~/components/choice"
 import { Button } from "~/components/ui/button"
-import { Checkbox } from "~/components/ui/checkbox"
 import {
   Field,
   FieldContent,
@@ -186,47 +185,6 @@ export const LinesField = (props: Common & { placeholder?: string }) => {
           props.draft.set(props.path, text === "" ? [] : text.split("\n"))
         }}
       />
-      <Help {...props} />
-    </Field>
-  )
-}
-
-/** ChecksField is a selection of fixed values. */
-export const ChecksField = (
-  props: Common & { options: Record<string, string> }
-) => {
-  const id = createUniqueId()
-  const chosen = () => {
-    const value = props.draft.get(props.path)
-    return Array.isArray(value) ? value : []
-  }
-  return (
-    <Field role="group" aria-labelledby={id}>
-      <div id={id} class="text-sm font-medium">
-        {props.label}
-      </div>
-      <For each={Object.entries(props.options)}>
-        {([value, name]) => (
-          <div class="flex items-center gap-2">
-            <Checkbox
-              id={`${id}-${value}`}
-              checked={chosen().includes(value)}
-              onCheckedChange={(on: boolean | "indeterminate") =>
-                props.draft.set(
-                  props.path,
-                  // Always in the same order, so that undoing a change is no change.
-                  Object.keys(props.options).filter((option) =>
-                    option === value ? on === true : chosen().includes(option)
-                  )
-                )
-              }
-            />
-            <FieldLabel for={`${id}-${value}`} class="font-normal">
-              {name}
-            </FieldLabel>
-          </div>
-        )}
-      </For>
       <Help {...props} />
     </Field>
   )

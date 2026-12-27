@@ -128,9 +128,9 @@ type line struct{ title, link, text string }
 func (e Event) message() message {
 	m := message{heading: e.heading()}
 	if e.Item != nil {
-		m.title, m.link, m.image = shorten(e.Item.String(), 200), link(e.Item.Item), e.Item.Poster
+		m.title, m.link, m.image = shorten(e.Item.String(), 200), link(e.Item.Item), e.Item.About.Poster
 		m.facts = facts(e.Item.Item)
-		m.text = shorten(e.Item.Overview, 1000)
+		m.text = shorten(e.Item.About.Overview, 1000)
 	}
 	for _, l := range e.Lines[:min(len(e.Lines), MaxLines)] {
 		if l.Item == nil {

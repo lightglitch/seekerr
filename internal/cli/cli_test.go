@@ -80,7 +80,7 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		if !ok {
 			rating = "8.0"
 		}
-		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":%q,"Genre":"Drama, Crime","Language":"English, French","imdbVotes":"12,345",
+		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":%q,"Genre":"Drama, Crime","Language":"English, French","Plot":"The plot of OMDb.","Poster":"https://m.media-amazon.com/x.jpg","imdbVotes":"12,345",
 			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, w.omdbRuntime, rating)
 	case "mdblist/imdb/movie/tt65", "mdblist/imdb/show/" + imdbID("Some Show"):
 		reply(`{"ratings":[{"source":"imdb","value":1,"score":10},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82}]}`)
@@ -125,7 +125,8 @@ func (w *world) serveLibrary(rw http.ResponseWriter, r *http.Request, path strin
 		title := strings.TrimSuffix(q.Get("term"), " 2020")
 		id := imdbID(title)
 		reply(`[{"title":"The Making of %[1]s","year":2020,"tmdbId":1,"imdbId":"tt1"},
-			{"title":%[1]q,"year":2020,"tmdbId":%[2]s,"imdbId":%[3]q,"runtime":%[4]s}]`, title, strings.TrimPrefix(id, "tt"), id, w.runtime)
+			{"title":%[1]q,"year":2020,"tmdbId":%[2]s,"imdbId":%[3]q,"runtime":%[4]s,"overview":"The story of %[1]s.",
+				"images":[{"coverType":"fanart","remoteUrl":"https://image.tmdb.org/t/p/original/fanart.jpg"},{"coverType":"poster","remoteUrl":"https://image.tmdb.org/t/p/original/%[3]s.jpg"}]}]`, title, strings.TrimPrefix(id, "tt"), id, w.runtime)
 	case endpoint == "movie/lookup/imdb":
 		reply(`{"title":"Found","year":2020,"tmdbId":%s,"imdbId":%q,"images":[]}`, strings.TrimPrefix(q.Get("imdbId"), "tt"), q.Get("imdbId"))
 	case endpoint == "series/lookup":

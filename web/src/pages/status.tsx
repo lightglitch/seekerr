@@ -4,6 +4,7 @@ import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 
 import { api, type List, type Run, type Status } from "~/api"
 import { ImportButtons } from "~/components/import-button"
+import { Latest } from "~/components/latest"
 import { Counts } from "~/components/outcome"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Badge } from "~/components/ui/badge"
@@ -27,6 +28,11 @@ export const StatusPage = (props: {
   <div class="flex flex-col gap-6">
     <Problems warnings={props.status.warnings} last={props.runs[0]} />
     <Tiles ratings={props.status.ratings} runs={props.runs} />
+    <Show when={props.runs.length}>
+      <Loading>
+        <Latest runs={props.runs} />
+      </Loading>
+    </Show>
     <section class="flex flex-col gap-2">
       <h2 class="text-base font-medium">Lists</h2>
       <Table class="stack [&_td]:px-4 [&_th]:px-4">
@@ -125,7 +131,7 @@ const Tiles = (props: { ratings: string[]; runs: Run[] }) => {
   return (
     <section
       aria-label="Services"
-      class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
     >
       <Tile title="Added" icon={<Plus />}>
         <p class="text-3xl font-semibold tabular-nums">{added()}</p>

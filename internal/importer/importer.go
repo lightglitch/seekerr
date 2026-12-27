@@ -2,6 +2,7 @@
 package importer
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -110,7 +111,8 @@ type Result struct {
 // shelf is the content of a library during an import.
 type shelf struct {
 	Library
-	existing, excluded media.Index
+	existing media.Catalog
+	excluded media.Index
 }
 
 var errStopped = errors.New("stopped before the end")
@@ -167,6 +169,7 @@ func record(name string, results []Result, err error) store.ListRun {
 		list.Items = append(list.Items, store.Item{
 			Type: r.Item.Type, Title: r.Item.Title, Year: r.Item.Year, Imdb: r.Item.Imdb, Tmdb: r.Item.Tmdb, Tvdb: r.Item.Tvdb,
 			Outcome: string(r.Outcome), Reason: r.Reason, Ratings: r.Item.Ratings,
+			Poster: r.Item.About.Poster, Overview: r.Item.About.Overview, Genres: r.Item.Genre, Runtime: r.Item.Runtime,
 		})
 	}
 	return list
@@ -233,7 +236,7 @@ func (i *Importer) load(ctx context.Context, library Library) (*shelf, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &shelf{library, media.Index{}, media.Index{}}
+	s := &shelf{library, media.Catalog{}, media.Index{}}
 	for _, item := range existing {
 		s.existing.Add(item)
 	}
@@ -353,7 +356,8 @@ func (j *job) identify(ctx context.Context) (Outcome, error) {
 
 // known runs again after each step that can find a new ID.
 func (j *job) known() Outcome {
-	if j.shelf.existing.Has(j.item) {
+	if found := j.shelf.existing.Find(j.item); found != nil {
+		complete(&j.item, *found)
 		return Existing
 	}
 	if j.shelf.excluded.Has(j.item) {
@@ -449,6 +453,8 @@ func complete(item *media.Item, found media.Item) {
 		item.Seasons = found.Seasons
 	}
 	item.Status, item.Network = found.Status, found.Network
+	item.About.Overview = cmp.Or(found.About.Overview, item.About.Overview)
+	item.About.Poster = cmp.Or(found.About.Poster, item.About.Poster)
 }
 
 func addedEvent(list string, item media.Item, candidate *media.Candidate) notify.Event {
@@ -474,7 +480,7 @@ func (i *Importer) sendNearMisses(ctx context.Context, options Options, results 
 	found := map[media.Type]media.Index{media.Movie: {}, media.Series: {}}
 	for _, r := range results {
 		// Another list can have other filters, and add it after all.
-		if r.Outcome != NearMiss || i.Sent.NearMisses[r.Item.Type].Has(r.Item) || found[r.Item.Type].Has(r.Item) || shelves[r.Item.Type].existing.Has(r.Item) {
+		if r.Outcome != NearMiss || i.Sent.NearMisses[r.Item.Type].Has(r.Item) || found[r.Item.Type].Has(r.Item) || shelves[r.Item.Type].existing.Find(r.Item) != nil {
 			continue
 		}
 		found[r.Item.Type].Add(r.Item)

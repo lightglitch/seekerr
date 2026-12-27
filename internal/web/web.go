@@ -73,6 +73,9 @@ type Connection struct {
 	RootFolders []string `json:"rootFolders"`
 }
 
+// posters are the servers with the pictures that Radarr, Sonarr and OMDb know.
+const posters = "https://image.tmdb.org https://artworks.thetvdb.com https://m.media-amazon.com"
+
 // Handler returns the page and its API.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -97,7 +100,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: "+posters+"; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		if !s.knownHost(r.Host) {

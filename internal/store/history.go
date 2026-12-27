@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -68,7 +69,7 @@ type Query struct {
 
 // Items returns the items of the history, from the newest import to the oldest, and how many there are.
 func (s *DB) Items(q Query) (items []Item, total int, err error) {
-	const where = ` FROM items JOIN runs ON runs.id = items.run
+	const where = ` FROM items JOIN runs ON runs.id = items.run LEFT JOIN titles ON titles.key = items.key
 		WHERE (?1 = 0 OR run = ?1) AND (?2 = '' OR list = ?2) AND (?3 = '' OR outcome = ?3)
 		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0)`
 	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text).Scan(&total); err != nil {
@@ -77,12 +78,18 @@ func (s *DB) Items(q Query) (items []Item, total int, err error) {
 	items, err = collect(s.db, func(scan func(...any) error) (i Item, err error) {
 		var started int64
 		var ratings []byte
-		if err := scan(&i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings); err != nil {
+		var genres string
+		if err := scan(&i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings,
+			&i.Poster, &i.Overview, &genres, &i.Runtime); err != nil {
 			return i, err
 		}
-		i.Started = time.UnixMilli(started)
+		i.Started, i.Genres = time.UnixMilli(started), []string{}
+		if genres != "" {
+			i.Genres = strings.Split(genres, genreSeparator)
+		}
 		return i, json.Unmarshal(ratings, &i.Ratings)
-	}, "SELECT run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings"+where+
+	}, `SELECT run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings,
+		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0)`+where+
 		" ORDER BY run DESC, items.id LIMIT ?5 OFFSET ?6", q.Run, q.List, q.Outcome, q.Text, q.Limit, q.Offset)
 	return items, total, err
 }

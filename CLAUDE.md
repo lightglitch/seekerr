@@ -60,6 +60,7 @@ README table and the sample configuration.
 - A new setting needs an entry in `defaults` in `internal/config`, or its environment variable is ignored.
 - The page has no sign-in: the API must never answer with keys, webhooks or addresses of lists. `TestWebHidesSecrets` checks it.
 - `webApp.Test` tries settings that are not saved. It goes through `Edit`, which asks for the key again when the address changes. Without that, anybody could send the saved key to their own server.
+- `media.Item.About` (poster and synopsis) is only to show, and rules cannot use it. The page can only load pictures from the servers in `posters` in `internal/web`.
 - The headers `Remote-*` only give the name to show in the page. Anybody can send them, so they must never allow anything.
 - The colours of the page are in `web/src/app.css`. A new theme is a hue there and a name in `web/src/theme.ts`. The browser tests check the contrast.
 - `internal/config/edit.go` changes single settings in the YAML file. `web` and `logger` must stay out of it: they decide who can open the page and which files are written.

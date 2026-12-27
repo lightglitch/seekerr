@@ -20,6 +20,8 @@ import (
 // maxRuns is how many imports stay in the history.
 const maxRuns = 100
 
+const genreSeparator = ", "
+
 // schema has one entry for each version of the database. Only add new ones.
 var schema = []string{`
 	CREATE TABLE state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -37,7 +39,15 @@ var schema = []string{`
 		imdb TEXT NOT NULL, tmdb INTEGER NOT NULL, tvdb INTEGER NOT NULL,
 		outcome TEXT NOT NULL, reason TEXT NOT NULL, ratings TEXT NOT NULL
 	);
-	CREATE INDEX items_run ON items (run, list);`,
+	CREATE INDEX items_run ON items (run, list);`, `
+	ALTER TABLE items ADD COLUMN key TEXT GENERATED ALWAYS AS (CASE
+		WHEN imdb <> '' THEN type || ':' || imdb
+		WHEN tmdb <> 0 THEN type || ':tmdb:' || tmdb
+		WHEN tvdb <> 0 THEN type || ':tvdb:' || tvdb
+		ELSE '' END) VIRTUAL;
+	CREATE TABLE titles (
+		key TEXT PRIMARY KEY, poster TEXT NOT NULL, overview TEXT NOT NULL, genres TEXT NOT NULL, runtime INTEGER NOT NULL
+	);`,
 }
 
 // DB is the database. It can be used by many goroutines.
@@ -169,6 +179,12 @@ type Item struct {
 	Outcome string        `json:"outcome"`
 	Reason  string        `json:"reason"`
 	Ratings media.Ratings `json:"ratings"`
+
+	// These are saved once for each title, and can be unknown.
+	Poster   string   `json:"poster"`
+	Overview string   `json:"overview"`
+	Genres   []string `json:"genres"`
+	Runtime  int      `json:"runtime"` // in minutes
 }
 
 // AddRun adds an import to the history, and removes the oldest ones.
@@ -193,6 +209,14 @@ func (s *DB) AddRun(run Run) error {
 			return err
 		}
 		defer func() { _ = insert.Close() }()
+		describe, err := tx.Prepare(`INSERT INTO titles SELECT key, ?, ?, ?, ? FROM items WHERE id = ? AND key <> ''
+			ON CONFLICT DO UPDATE SET
+				poster = COALESCE(NULLIF(excluded.poster, ''), poster), overview = COALESCE(NULLIF(excluded.overview, ''), overview),
+				genres = COALESCE(NULLIF(excluded.genres, ''), genres), runtime = COALESCE(NULLIF(excluded.runtime, 0), runtime)`)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = describe.Close() }()
 		for _, list := range run.Lists {
 			if _, err := tx.Exec("INSERT INTO lists VALUES (?, ?, ?)", id, list.Name, list.Error); err != nil {
 				return err
@@ -202,12 +226,23 @@ func (s *DB) AddRun(run Run) error {
 				if err != nil {
 					return err
 				}
-				if _, err := insert.Exec(id, list.Name, i.Type, i.Title, i.Year, i.Imdb, i.Tmdb, i.Tvdb, i.Outcome, i.Reason, string(ratings)); err != nil {
+				added, err := insert.Exec(id, list.Name, i.Type, i.Title, i.Year, i.Imdb, i.Tmdb, i.Tvdb, i.Outcome, i.Reason, string(ratings))
+				if err != nil {
+					return err
+				}
+				item, err := added.LastInsertId()
+				if err != nil {
+					return err
+				}
+				if _, err := describe.Exec(i.Poster, i.Overview, strings.Join(i.Genres, genreSeparator), i.Runtime, item); err != nil {
 					return err
 				}
 			}
 		}
-		_, err = tx.Exec("DELETE FROM runs WHERE id <= ?", id-maxRuns)
+		if _, err = tx.Exec("DELETE FROM runs WHERE id <= ?", id-maxRuns); err != nil {
+			return err
+		}
+		_, err = tx.Exec("DELETE FROM titles WHERE key NOT IN (SELECT key FROM items)")
 		return err
 	})
 }

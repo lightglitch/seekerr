@@ -28,7 +28,7 @@ func New(key string, client *httpx.Client) *Client {
 }
 
 type answer struct {
-	Year, Runtime, Genre, Language, Response, Error string
+	Year, Runtime, Genre, Language, Plot, Poster, Response, Error string
 
 	ImdbVotes    string
 	TotalSeasons string
@@ -97,6 +97,12 @@ func (a *answer) apply(item *media.Item) {
 	item.Genre, item.Language = split(a.Genre), split(a.Language)
 	if item.Seasons == 0 {
 		item.Seasons = number(a.TotalSeasons)
+	}
+	if item.About.Overview == "" && a.Plot != "N/A" {
+		item.About.Overview = a.Plot
+	}
+	if item.About.Poster == "" && strings.HasPrefix(a.Poster, "https://") {
+		item.About.Poster = a.Poster
 	}
 	item.CountRatings = len(a.Ratings)
 	for _, rating := range a.Ratings {

@@ -14,7 +14,12 @@ const open = (page: Page, name: string) =>
 const save = (page: Page) =>
   page.getByRole("button", { name: "Save", exact: true })
 
-test.beforeEach(({ page }) => {
+const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"><rect width="342" height="513" fill="teal"/></svg>`
+
+test.beforeEach(async ({ page }) => {
+  await page.route(/image\.tmdb\.org|media-amazon\.com|thetvdb\.com/, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: drawing })
+  )
   // Solid reports mistakes in the use of its API in the console.
   page.on("pageerror", (error) => expect(error).toBeUndefined())
 })
@@ -52,6 +57,47 @@ test("imports and history", async ({ page }) => {
     "aria-current",
     "page"
   )
+})
+
+test("titles have a poster, a synopsis and links", async ({ page }) => {
+  await page.goto("/")
+  await idle(page)
+  await page.getByRole("button", { name: "Import the list feed now" }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Import" })
+    .click()
+  const latest = page.getByRole("region", { name: "Latest added" })
+  await expect(latest.getByText("Best of the latest")).toBeVisible({
+    timeout: 30_000
+  })
+  await expect(latest.getByText(/^The story of/)).toBeVisible()
+  await expect(latest.getByRole("button", { name: /^About/ })).toHaveCount(12)
+
+  // The content security policy lets the pictures load, and they are not the big ones.
+  const poster = latest.getByRole("listitem").locator("img").last()
+  await poster.scrollIntoViewIfNeeded()
+  await expect(poster).toHaveAttribute("src", /\/t\/p\/w342\//)
+  await expect
+    .poll(() => poster.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
+
+  await open(page, "History")
+  await page.getByRole("combobox", { name: "Result" }).selectOption("added")
+  await page.getByRole("button", { name: "About Movie Z" }).first().click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("The story of Movie Z.")
+  await expect(dialog).toContainText("Movie, 1 h 40 min, Drama, Crime")
+  await expect(dialog).toContainText("Rotten Tomatoes 90%")
+  await expect(dialog.getByRole("link", { name: "IMDb" })).toHaveAttribute(
+    "href",
+    "https://www.imdb.com/title/tt90/"
+  )
+  await expect(
+    dialog.getByRole("link", { name: "Letterboxd" })
+  ).toHaveAttribute("href", "https://letterboxd.com/tmdb/90")
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
 })
 
 test("settings", async ({ page }) => {
@@ -107,6 +153,27 @@ test("lists can be added and removed", async ({ page }) => {
   await expect(row(page, "gone")).toBeHidden()
 })
 
+test("what is typed while saving or loading stays", async ({ page }) => {
+  await page.goto("/#general")
+  const retries = page.getByLabel("Retries after a temporary failure")
+  await expect(retries).toHaveValue("0")
+  await page.route("**/api/settings", async (route) => {
+    await new Promise((done) => setTimeout(done, 400))
+    await route.continue()
+  })
+  await page.getByLabel("Timeout of calls").fill("25s")
+  await page.getByRole("button", { name: "Discard" }).click()
+  await retries.fill("1")
+  await page.waitForTimeout(700)
+  await expect(retries).toHaveValue("1")
+
+  await save(page).click()
+  await page.getByLabel("Timeout of calls").fill("30s")
+  await page.waitForTimeout(700)
+  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+  await expect(page.getByLabel("Timeout of calls")).toHaveValue("30s")
+})
+
 test("the address of Radarr needs its key", async ({ page }) => {
   await page.goto("/#libraries")
   const address = page.getByLabel("Address").first()
@@ -150,6 +217,32 @@ test("data services show which keys are missing", async ({ page }) => {
   await page.getByLabel("Type").selectOption("trakt")
   await open(page, "Data services")
   await expect(card("Trakt")).toContainText("Key missing")
+})
+
+test("each service has its own events", async ({ page }) => {
+  await page.goto("/#notifications")
+  const box = (name: string) => page.getByRole("checkbox", { name })
+  await expect(box("Movie added to Slack")).toBeChecked()
+  await expect(box("Problems to Slack")).not.toBeChecked()
+  await expect(box("Problems to Discord")).toBeDisabled()
+
+  // A service without a selection sends everything.
+  await page
+    .getByRole("region", { name: "Discord" })
+    .getByLabel("Webhook")
+    .fill("https://discord.com/api/webhooks/1/x")
+  await expect(box("Problems to Discord")).toBeChecked()
+  await box("List started to Discord").click()
+  await expect(page.getByText("2 changes")).toBeVisible()
+  await box("List started to Discord").click()
+  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+
+  // The last event cannot be removed, because that would send everything.
+  await box("Near misses to Slack").click()
+  await box("Series added to Slack").click()
+  await expect(box("Movie added to Slack")).toBeDisabled()
+  await page.getByRole("button", { name: "Discard" }).click()
+  await expect(box("Series added to Slack")).toBeChecked()
 })
 
 test("the theme is remembered", async ({ page }) => {
@@ -250,8 +343,8 @@ test("no page is wider than a phone", async ({ page }) => {
     const wide = await page.evaluate(() =>
       [...document.querySelectorAll("main *")]
         .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
-        // A long text that is cut has its own box.
-        .filter((e) => !e.closest(".sr-only, .truncate"))
+        // What a box cuts off or scrolls is fine.
+        .filter((e) => !e.closest(".sr-only, .truncate, .snap-x, .blur-2xl"))
         .map((e) => e.outerHTML.slice(0, 120))
     )
     expect(wide, address).toEqual([])

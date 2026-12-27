@@ -28,6 +28,7 @@ func fieldNames(t reflect.Type, prefix string) []string {
 	for i := range t.NumField() {
 		field := t.Field(i)
 		switch {
+		case field.Tag.Get("expr") == "-": // not for rules
 		case field.Anonymous:
 			names = append(names, fieldNames(field.Type, prefix)...)
 		case field.Type.Kind() == reflect.Struct:
@@ -179,7 +180,7 @@ func TestCombinedRule(t *testing.T) {
 }
 
 func TestInvalidRules(t *testing.T) {
-	for _, source := range []string{"Yeer > 1", "Ratings.Unknown > 1", `Year > "x"`, "Year", "Year >", ""} {
+	for _, source := range []string{`About.Poster == ""`, "Yeer > 1", "Ratings.Unknown > 1", `Year > "x"`, "Year", "Year >", ""} {
 		if _, err := New(Config{Exclude: []string{source}}); err == nil {
 			t.Errorf("exclude accepted %q", source)
 		}

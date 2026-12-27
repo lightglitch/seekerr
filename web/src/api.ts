@@ -60,6 +60,10 @@ export type Item = {
   outcome: string
   reason: string
   ratings: Record<string, number>
+  poster: string
+  overview: string
+  genres: string[]
+  runtime: number
 }
 
 export type Query = {

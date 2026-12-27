@@ -123,3 +123,58 @@ func TestPath(t *testing.T) {
 		t.Errorf("got %s", got)
 	}
 }
+
+func TestTitlesAreSavedOnce(t *testing.T) {
+	db := open(t, filepath.Join(t.TempDir(), "a.db"))
+	add := func(items ...Item) {
+		t.Helper()
+		if err := db.AddRun(Run{Lists: []ListRun{{Name: "a", Items: items}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	movie := Item{Type: media.Movie, Title: "x", Tmdb: 5}
+	series := Item{Type: media.Series, Title: "y", Tmdb: 5, Overview: "Other"} // TMDB numbers them separately
+	full := movie
+	full.Overview, full.Poster, full.Genres, full.Runtime = "Story", "https://p", []string{"Drama", "Crime"}, 90
+	add(full, series, Item{Type: media.Movie, Title: "no ID", Overview: "lost"})
+	add(movie) // without details, which must not remove the ones from before
+	items, _, err := db.Items(Query{Limit: 10})
+	if err != nil || len(items) != 4 {
+		t.Fatalf("got %+v, %v", items, err)
+	}
+	for _, i := range []Item{items[0], items[1]} {
+		if i.Overview != "Story" || i.Poster != "https://p" || fmt.Sprint(i.Genres) != "[Drama Crime]" || i.Runtime != 90 {
+			t.Errorf("got %+v", i)
+		}
+	}
+	if items[2].Overview != "Other" || items[3].Overview != "" || items[3].Genres == nil {
+		t.Errorf("got %+v", items[2:])
+	}
+	for range maxRuns {
+		add(series)
+	}
+	var titles int
+	if err := db.db.QueryRow("SELECT COUNT(*) FROM titles").Scan(&titles); err != nil || titles != 1 {
+		t.Errorf("%d titles are left, %v", titles, err)
+	}
+}
+
+func TestOldDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "a.db")
+	all := schema
+	schema = all[:1]
+	db, err := Open(path)
+	schema = all
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.db.Exec(`INSERT INTO runs VALUES (1, 0, 0, 0, '[]');
+		INSERT INTO items (run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings) VALUES (1, 'a', 'movie', 'Old', 2020, 'tt1', 0, 0, 'added', '', '{}')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	items, _, err := open(t, path).Items(Query{Limit: 1})
+	if err != nil || len(items) != 1 || items[0].Title != "Old" {
+		t.Errorf("got %+v, %v", items, err)
+	}
+}

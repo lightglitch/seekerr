@@ -3,6 +3,7 @@ import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 import { api, type Item, type Run } from "~/api"
 import { Choice } from "~/components/choice"
 import { Counts, Outcome } from "~/components/outcome"
+import { Poster, TitleDialog } from "~/components/title"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import {
@@ -13,7 +14,7 @@ import {
   TableHeader,
   TableRow
 } from "~/components/ui/table"
-import { counts, date, duration, link, outcomes } from "~/format"
+import { counts, date, duration, outcomes } from "~/format"
 
 const pageSize = 50
 
@@ -112,6 +113,7 @@ const Items = (props: {
   const [list, setList] = createSignal("")
   const [outcome, setOutcome] = createSignal("")
   const [text, setText] = createSignal("")
+  const [open, setOpen] = createSignal<Item>()
   // Every other filter starts again on the first page.
   const [page, setPage] = createSignal(() => {
     void [props.run, list(), outcome(), text()]
@@ -182,7 +184,7 @@ const Items = (props: {
                 </TableRow>
               }
             >
-              {(item) => <ItemRow item={item} />}
+              {(item) => <ItemRow item={item} onOpen={() => setOpen(item)} />}
             </For>
           </TableBody>
         </Table>
@@ -210,29 +212,31 @@ const Items = (props: {
           </span>
         </div>
       </Loading>
+      <TitleDialog item={open()} onClose={() => setOpen(undefined)} />
     </section>
   )
 }
 
-const ItemRow = (props: { item: Item }) => (
+const ItemRow = (props: { item: Item; onOpen: () => void }) => (
   <TableRow>
     <TableCell class="whitespace-normal">
-      <Show when={link(props.item)} fallback={props.item.title}>
-        {(url) => (
-          <a
-            href={url()}
-            target="_blank"
-            rel="noreferrer"
-            class="underline-offset-4 hover:underline"
-          >
+      <button
+        type="button"
+        class="group flex items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`About ${props.item.title}`}
+        onClick={() => props.onOpen()}
+      >
+        <Poster item={props.item} size={154} class="w-9 rounded-sm" />
+        <span>
+          <span class="font-medium underline-offset-4 group-hover:underline">
             {props.item.title}
-          </a>
-        )}
-      </Show>
-      <span class="text-muted-foreground">
-        {props.item.year ? ` ${props.item.year}` : ""}
-        {props.item.type === "series" ? " series" : ""}
-      </span>
+          </span>
+          <span class="text-muted-foreground">
+            {props.item.year ? ` ${props.item.year}` : ""}
+            {props.item.type === "series" ? " series" : ""}
+          </span>
+        </span>
+      </button>
     </TableCell>
     <TableCell>
       <Outcome name={props.item.outcome} />

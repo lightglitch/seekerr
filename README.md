@@ -219,6 +219,9 @@ Then open port 8484 of that computer. With Docker, also publish the port, see [d
 **The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a network that you trust, and
 never open the port to the internet. When you give it a name in a proxy, add the name to `web.hosts`.
 
+Titles have a poster, a synopsis, ratings and links to other sites. Your browser loads the posters from TMDB, TheTVDB and
+Amazon (for IMDb), which can see your IP address.
+
 Radarr and Sonarr have a button to test the address, key, profile and folder before you save them.
 
 Changes on the page go to the configuration file, which keeps its comments, and work without a restart. The file from
