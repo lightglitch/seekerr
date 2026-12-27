@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { createUniqueId, For, Show } from "solid-js"
+import { createUniqueId, Show } from "solid-js"
 
 import type { Hidden } from "~/api"
 import { Choice } from "~/components/choice"
@@ -35,9 +35,7 @@ const Help = (props: Common) => (
   </Show>
 )
 
-export const TextField = (
-  props: Common & { placeholder?: string; choices?: string[] }
-) => {
+export const TextField = (props: Common & { placeholder?: string }) => {
   const id = createUniqueId()
   const text = () => {
     const value = props.draft.get(props.path)
@@ -52,15 +50,9 @@ export const TextField = (
         value={text()}
         placeholder={props.placeholder}
         disabled={!!lock(props)}
-        list={props.choices?.length ? id + "-choices" : undefined}
         autocomplete="off"
         onValueChange={(value: string) => props.draft.set(props.path, value)}
       />
-      <Show when={props.choices?.length}>
-        <datalist id={id + "-choices"}>
-          <For each={props.choices}>{(name) => <option value={name} />}</For>
-        </datalist>
-      </Show>
       <Help {...props} />
     </Field>
   )
@@ -141,6 +133,62 @@ export const ChoiceField = (
       />
       <Help {...props} />
     </Field>
+  )
+}
+
+/** Seekerr also ignores the case, and a slash at the end of a folder. */
+const same = (a: string, b: string) =>
+  a.replace(/[\\/]+$/, "").toLowerCase() ===
+  b.replace(/[\\/]+$/, "").toLowerCase()
+
+/** PickField has the choices of Radarr or Sonarr. Without them it is a text field. */
+export const PickField = (
+  props: Common & {
+    from: string // Radarr or Sonarr
+    choices?: string[]
+    every: string // name of the empty choice
+  }
+) => {
+  const id = createUniqueId()
+  const value = () => String(props.draft.get(props.path) ?? "")
+  const known = () => props.choices?.find((name) => same(name, value()))
+  const options = () => ({
+    ...(value() && !known()
+      ? { [value()]: `${value()} (not in ${props.from})` }
+      : {}),
+    ...Object.fromEntries((props.choices ?? []).map((name) => [name, name]))
+  })
+  const choose = (name: string) => {
+    // Going back to the saved choice must not leave a change.
+    const saved = String(props.draft.saved(props.path) ?? "")
+    props.draft.set(props.path, name && same(name, saved) ? saved : name)
+  }
+  return (
+    <Show
+      when={props.choices?.length}
+      fallback={
+        <TextField
+          draft={props.draft}
+          path={props.path}
+          label={props.label}
+          placeholder={props.every}
+          help={`The choices appear when ${props.from} is connected.`}
+        />
+      }
+    >
+      <Field>
+        <FieldLabel for={id}>{props.label}</FieldLabel>
+        <Choice
+          id={id}
+          every={props.every}
+          disabled={!!lock(props)}
+          options={options()}
+          value={known() ?? value()}
+          onChange={choose}
+        />
+        <Help {...props} />
+      </Field>
+    </Show>
   )
 }
 

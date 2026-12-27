@@ -4,6 +4,7 @@ import { createSignal, For, Show } from "solid-js"
 import type { Connection, List } from "~/api"
 import {
   ChoiceField,
+  PickField,
   SecretField,
   SwitchField,
   TextField
@@ -283,18 +284,20 @@ const ListForm = (props: {
                 </p>
               }
             >
-              <TextField
+              <PickField
                 draft={props.draft}
                 path={path() + ".quality"}
                 label="Quality profile"
-                placeholder="General"
+                from={list.media() === "series" ? "Sonarr" : "Radarr"}
+                every="General"
                 choices={library()?.profiles}
               />
-              <TextField
+              <PickField
                 draft={props.draft}
                 path={path() + ".rootFolder"}
                 label="Root folder"
-                placeholder="General"
+                from={list.media() === "series" ? "Sonarr" : "Radarr"}
+                every="General"
                 choices={library()?.rootFolders}
               />
             </Show>

@@ -213,6 +213,30 @@ test("connections can be tested before saving", async ({ page }) => {
   await expect(result).toContainText("apiKey again")
 })
 
+test("quality and folder have the choices of Radarr", async ({ page }) => {
+  await page.goto("/#libraries")
+  const card = page.getByRole("region", { name: "Radarr" })
+  const quality = card.getByRole("combobox", { name: "Quality profile" })
+  await expect(quality.locator("option")).toHaveText([
+    "Choose one",
+    "Any",
+    "HD"
+  ])
+  // The file has "hd", which is the same profile.
+  await expect(quality).toHaveValue("HD")
+  await quality.selectOption("Any")
+  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+  await quality.selectOption("HD")
+  await expect(save(page)).toBeHidden()
+  await expect(card.getByRole("combobox", { name: "Root folder" })).toHaveValue(
+    "/media"
+  )
+
+  // The choices of the old server are not for the new one.
+  await card.getByLabel("Address").fill("http://other.example")
+  await expect(card.getByRole("textbox", { name: "Quality" })).toHaveValue("hd")
+})
+
 test("data services show which keys are missing", async ({ page }) => {
   await page.goto("/#services")
   const card = (name: string) => page.getByRole("region", { name, exact: true })

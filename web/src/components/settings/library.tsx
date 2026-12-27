@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web"
 import { createSignal, Show } from "solid-js"
 
 import { api, message, type Connection } from "~/api"
-import { SecretField, TextField } from "~/components/fields"
+import { PickField, SecretField, TextField } from "~/components/fields"
 import { Grid, Group, Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
@@ -25,6 +25,7 @@ export const Library = (props: {
   const [testing, setTesting] = createSignal(false)
   const [test, setTest] = createSignal<{
     of: string
+    address: string
     error: string
     connection?: Connection
   }>()
@@ -35,19 +36,25 @@ export const Library = (props: {
   const state = () =>
     result()?.connection ?? (now() === "{}" ? saved() : undefined)
   const error = () => result()?.error || state()?.error
-  /** The choices of the last answer, also when its settings were not right. */
-  const choices = () =>
-    test()?.connection?.profiles.length ? test()!.connection : saved()
+  const address = () => String(props.draft.get(path() + ".url") ?? "")
+  /** The choices of this address, also when the other settings are not right. */
+  const choices = () => {
+    const last = test()
+    if (last?.connection?.profiles.length && last.address === address())
+      return last.connection
+    const unchanged = address() === (props.draft.saved(path() + ".url") ?? "")
+    return unchanged ? saved() : undefined
+  }
 
   const run = async () => {
-    const of = now()
+    const asked = { of: now(), address: address() }
     setTesting(true)
     try {
       const changes = ready(props.draft.changesOf(path()))
       const connection = await api.test(props.name, changes)
-      setTest({ of, error: "", connection })
+      setTest({ ...asked, error: "", connection })
     } catch (error) {
-      setTest({ of, error: message(error) })
+      setTest({ ...asked, error: message(error) })
     }
     setTesting(false)
   }
@@ -119,18 +126,25 @@ export const Library = (props: {
       </Group>
       <Group title={props.name === "Radarr" ? "New movies" : "New series"}>
         <Grid>
-          <TextField
+          <PickField
             draft={props.draft}
             path={path() + ".quality"}
             label="Quality profile"
+            from={props.name}
             choices={choices()?.profiles}
+            every="Choose one"
           />
-          <TextField
+          <PickField
             draft={props.draft}
             path={path() + ".rootFolder"}
             label="Root folder"
+            from={props.name}
             choices={choices()?.rootFolders}
-            help="Not needed when there is only one."
+            every={
+              choices()?.rootFolders.length === 1
+                ? `The only one: ${choices()!.rootFolders[0]}`
+                : "Choose one"
+            }
           />
           {props.children}
         </Grid>
