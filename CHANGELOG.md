@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-27
+
 ### Added
 
 - A link to GitHub next to the version, in the menu at the bottom of the sidebar.
@@ -99,5 +101,6 @@ Configuration files of version 1 still work, but some defaults changed: read [ho
 - API keys and webhooks no longer appear in the log when a call fails.
 - OMDb is called over HTTPS.
 
-[Unreleased]: https://github.com/lightglitch/seekerr/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/lightglitch/seekerr/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/lightglitch/seekerr/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lightglitch/seekerr/compare/v1.0.8...v2.0.0
