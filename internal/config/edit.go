@@ -147,12 +147,24 @@ func (c *Config) Edit(file []byte, changes map[string]any) ([]byte, *Config, err
 			return nil, nil, fmt.Errorf("enter %sapiKey again to change the address", app)
 		}
 	}
+	return c.rewrite(file, func(root *yaml.Node) error {
+		for _, path := range paths {
+			if err := change(root, strings.Split(path, "."), changes[path]); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+		}
+		return nil
+	}, func(now *Config) error { return c.verify(now, changes) })
+}
+
+// rewrite changes the file, and refuses a result that verify does not accept.
+func (c *Config) rewrite(file []byte, apply func(root *yaml.Node) error, verify func(now *Config) error) ([]byte, *Config, error) {
 	// The library drops empty lines, but not comments.
 	file = append(bytes.TrimRight(bytes.ReplaceAll(file, []byte("\r\n"), []byte("\n")), "\n"), '\n')
 	marked := blankLine.ReplaceAll(file, []byte(blankMark+"\n"))
-	edited, now, err := c.edit(marked, paths, changes)
+	edited, now, err := c.rewriteMarked(marked, apply, verify)
 	if err != nil && !bytes.Equal(marked, file) { // such as an empty line inside of a text
-		edited, now, err = c.edit(file, paths, changes)
+		edited, now, err = c.rewriteMarked(file, apply, verify)
 	}
 	return edited, now, err
 }
@@ -171,7 +183,7 @@ func (c *Config) hasKey(app string) bool {
 	return c.Services.Sonarr.APIKey != ""
 }
 
-func (c *Config) edit(file []byte, paths []string, changes map[string]any) ([]byte, *Config, error) {
+func (c *Config) rewriteMarked(file []byte, apply func(root *yaml.Node) error, verify func(now *Config) error) ([]byte, *Config, error) {
 	var document yaml.Node
 	if err := yaml.Unmarshal(file, &document); err != nil {
 		return nil, nil, fmt.Errorf("reading the configuration: %w", err)
@@ -179,10 +191,8 @@ func (c *Config) edit(file []byte, paths []string, changes map[string]any) ([]by
 	if document.Kind != yaml.DocumentNode || document.Content[0].Kind != yaml.MappingNode {
 		return nil, nil, errors.New("the configuration is not a YAML file with settings")
 	}
-	for _, path := range paths {
-		if err := change(document.Content[0], strings.Split(path, "."), changes[path]); err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", path, err)
-		}
+	if err := apply(document.Content[0]); err != nil {
+		return nil, nil, err
 	}
 	var out bytes.Buffer
 	encoder := yaml.NewEncoder(&out)
@@ -196,7 +206,7 @@ func (c *Config) edit(file []byte, paths []string, changes map[string]any) ([]by
 		return nil, nil, err
 	}
 	// Such a result must not be used at all: it could send a key to another server.
-	if err := c.verify(now, changes); err != nil {
+	if err := verify(now); err != nil {
 		return nil, nil, err
 	}
 	return edited, now, err

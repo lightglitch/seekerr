@@ -70,6 +70,7 @@ table in `docs/lists.md` and the sample configuration.
   `web/src/pages/docs-pages.ts`, and a folder in `docs`.
 - The API, the log and the notifications are in English. `web/src/server.ts` translates the messages people see most. When you
   change one of them in Go, change it there too. A browser test compares them.
+- `internal/config/upgrade.go` gives old settings in the file their new names. When `upgrade` in `config.go` learns a new one, add it there too.
 - `internal/config/edit.go` changes single settings in the YAML file. `web` and `logger` must stay out of it: they decide who can open the page and which files are written.
 - Try the page only with `TestDemo`, which has fake services. Its buttons start real imports otherwise.
 - When in doubt, do not add: an invalid rule, a missing rating because of an error, or a library that does not load

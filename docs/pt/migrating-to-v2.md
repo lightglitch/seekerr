@@ -12,7 +12,7 @@ Precisa de mudar:
   em `filter` para adicionar tudo.
 - **`minimumAvailability` e `limit`**, se não os definiu: os valores predefinidos são agora `released` e 100.
 
-Pode limpar, mas não é obrigatório:
+Pode limpar, mas não é obrigatório. **Atualizar o ficheiro**, na [página de estado](web-interface.md#estado), faz quase tudo:
 
 - `services.guessIt` e `guessIt` nas listas são ignorados. O Seekerr lê os nomes dos lançamentos sozinho.
 - `revision: true` liga agora `importer.nearMisses`, que não precisa de regras, e `REVISION_MOVIE` é agora `NEAR_MISSES`. As

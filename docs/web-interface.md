@@ -30,6 +30,10 @@ The menu has this documentation too, for the version that you use.
 
 - **At the top**, on every page: when the next import starts, or the progress of the one that is running. **Dry run** shows
   what an import would do, without adding anything. **Import now** adds what passes your filters. **Stop** ends an import.
+- **Problems of the last imports**: each list shows the ones of its own last import, until an import or dry run of that list
+  works. **Dismiss** hides them in this browser until there is a new one.
+- **Check the configuration**: settings with a mistake or an old name. **Update the file** corrects the old ones and keeps your
+  values. The file from before is saved next to it, with the ending `.bak`.
 - **Added**: how many titles the last 100 imports added.
 - **Radarr** and **Sonarr**: if they work, and their version. The arrow checks them again.
 - **Ratings**: the services that give the ratings.

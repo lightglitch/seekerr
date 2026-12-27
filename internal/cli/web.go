@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -90,6 +91,9 @@ func overview(cfg *config.Config) web.Overview {
 	}
 	if cfg.Importer.NeedsAnilist() {
 		o.Ratings = append(o.Ratings, "AniList")
+	}
+	if file, err := os.ReadFile(cfg.Path); err == nil && editable(cfg.Path) {
+		o.Upgradable = cfg.Upgradable(file)
 	}
 	app, err := newApp(cfg, zerolog.Nop())
 	if err != nil { // it was fine when it started
@@ -272,10 +276,15 @@ func (a *webApp) revision(file []byte) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+func editable(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	return ext == ".yaml" || ext == ".yml"
+}
+
 // load reads the file again, because the user can also edit it.
 func (a *webApp) load() (file []byte, cfg *config.Config, err error) {
 	path := a.program.cfg.Path
-	if ext := strings.ToLower(filepath.Ext(path)); ext != ".yaml" && ext != ".yml" {
+	if !editable(path) {
 		return nil, nil, errors.New("only YAML files can be edited here")
 	}
 	if file, err = os.ReadFile(path); err != nil {
@@ -311,6 +320,25 @@ func (a *webApp) Save(revision string, changes map[string]any) error {
 	if err != nil {
 		return err
 	}
+	return a.use(cfg, file, now, edited, changes)
+}
+
+func (a *webApp) Upgrade() error {
+	a.saving.Lock()
+	defer a.saving.Unlock()
+	file, cfg, err := a.load()
+	if err != nil {
+		return err
+	}
+	edited, now, err := cfg.Upgrade(file)
+	if err != nil {
+		return err
+	}
+	return a.use(cfg, file, now, edited, nil)
+}
+
+// use writes the new file, and changes the daemon to its settings.
+func (a *webApp) use(cfg *config.Config, file []byte, now *config.Config, edited []byte, changes map[string]any) error {
 	app, err := newApp(now, a.program.log)
 	if err != nil {
 		return err
@@ -325,8 +353,10 @@ func (a *webApp) Save(revision string, changes map[string]any) error {
 		return err
 	}
 	connectStore(app, a.program.db)
-	if err := write(cfg.Path, file, edited); err != nil {
-		return err
+	if !bytes.Equal(file, edited) { // the backup would lose the file from before
+		if err := write(cfg.Path, file, edited); err != nil {
+			return err
+		}
 	}
 	if err := a.daemon.Replace(app, a.program.settings(now)); err != nil {
 		return err

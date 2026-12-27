@@ -30,6 +30,10 @@ O menu também tem esta documentação, para a versão que usa.
 - **No topo**, em todas as páginas: quando começa a próxima importação, ou o progresso da que está em curso. **Simulação** mostra
   o que uma importação faria, sem adicionar nada. **Importar agora** adiciona o que passa nos seus filtros. **Parar** termina uma
   importação.
+- **Problemas das últimas importações**: cada lista mostra os da sua própria última importação, até que uma importação ou
+  simulação dessa lista funcione. **Ocultar** esconde-os neste navegador até haver um novo.
+- **Verifique a configuração**: definições com um erro ou um nome antigo. **Atualizar o ficheiro** corrige as antigas e mantém
+  os seus valores. O ficheiro anterior fica guardado ao lado, com a terminação `.bak`.
 - **Adicionados**: quantos títulos as últimas 100 importações adicionaram.
 - **Radarr** e **Sonarr**: se funcionam, e a sua versão. A seta verifica-os novamente.
 - **Classificações**: os serviços que dão as classificações.

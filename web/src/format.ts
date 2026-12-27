@@ -66,6 +66,14 @@ export function counts(run: Run) {
   return total
 }
 
+/** lastOf finds the last import of a list. */
+export function lastOf(runs: Run[], name: string) {
+  for (const run of runs) {
+    const list = run.lists?.find((l) => l.name === name)
+    if (list) return { run, list }
+  }
+}
+
 /** links has the pages of a title on other sites. */
 export function links(item: Item): [site: string, address: string][] {
   const movie = item.type === "movie"

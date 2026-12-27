@@ -25,6 +25,8 @@ export type List = {
 export type Status = {
   version: string
   warnings: string[]
+  /** Seekerr can solve some of the warnings. */
+  upgradable: boolean
   /** What is missing before anything can be imported, or empty. */
   setup: string
   ratings: string[]
@@ -158,6 +160,8 @@ export const api = {
   settings: () => call<Settings>("GET", "settings"),
   save: (revision: string, changes: Record<string, Value | null>) =>
     call<Settings>("PATCH", "settings", { revision, changes }),
+  /** upgrade gives old settings in the file their current names. */
+  upgrade: () => call<null>("POST", "settings/upgrade"),
   stop: () => call<null>("POST", "stop")
 }
 

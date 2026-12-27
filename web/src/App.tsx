@@ -85,6 +85,9 @@ export const App = () => {
   const start = (list: string, dryRun: boolean) =>
     void act(api.start(list, dryRun))
 
+  // The settings need the new file, or it looks like somebody else changed it.
+  const upgrade = () => act(api.upgrade().then(draft.load))
+
   const section = () => sections.find((name) => name === page())
 
   return (
@@ -173,6 +176,7 @@ export const App = () => {
                             status={now()}
                             runs={runs()}
                             onStart={start}
+                            onUpgrade={upgrade}
                           />
                         </Match>
                         <Match when={page() === "history"}>

@@ -408,7 +408,16 @@ export const pt = {
   Name: "Nome",
   "Last import": "Última importação",
   Actions: "Ações",
-  "The last import had problems": "A última importação teve problemas",
+  "Problems of the last imports": "Problemas das últimas importações",
+  "Import of the list {list}": "Importação da lista {list}",
+  "Import of {count} lists": "Importação de {count} listas",
+  "Dry run of {count} lists": "Simulação de {count} listas",
+  Dismiss: "Ocultar",
+  "Update the file": "Atualizar o ficheiro",
+  "Corrects the old settings and keeps your values. The file from before is saved next to it, with the ending .bak.":
+    "Corrige as definições antigas e mantém os seus valores. O ficheiro anterior fica guardado ao lado, com a terminação .bak.",
+  "this update would also change other settings, so make it in the file":
+    "esta atualização também mudaria outras definições, por isso faça-a no ficheiro",
   "Check the configuration": "Verifique a configuração",
   movie: "filme",
   "movies and series": "filmes e séries",

@@ -39,6 +39,8 @@ type App interface {
 	Settings() (*Settings, error)
 	// Save changes settings by their path, and uses them from the next import on.
 	Save(revision string, changes map[string]any) error
+	// Upgrade gives old settings in the file their current names.
+	Upgrade() error
 }
 
 // ErrChanged means that the file is not the one that the page shows.
@@ -56,9 +58,11 @@ type Settings struct {
 type Overview struct {
 	Version  string   `json:"version"`
 	Warnings []string `json:"warnings"`
-	Setup    string   `json:"setup"`   // what is missing in the configuration before it can import
-	Ratings  []string `json:"ratings"` // names of the services
-	Lists    []List   `json:"lists"`
+	// Upgradable means that Upgrade solves some of the warnings.
+	Upgradable bool     `json:"upgradable"`
+	Setup      string   `json:"setup"`   // what is missing in the configuration before it can import
+	Ratings    []string `json:"ratings"` // names of the services
+	Lists      []List   `json:"lists"`
 }
 
 // List is a configured list.
@@ -101,6 +105,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/schedule", schedule)
 	mux.HandleFunc("POST /api/rules/check", checkRules)
 	mux.HandleFunc("PATCH /api/settings", s.save)
+	mux.HandleFunc("POST /api/settings/upgrade", s.upgrade)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "not found") })
 	mux.Handle("/", page(files))
 	// Other websites that the user visits must not use the API.
@@ -187,6 +192,14 @@ func (s *Server) save(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.settings(w, r)
 	}
+}
+
+func (s *Server) upgrade(w http.ResponseWriter, _ *http.Request) {
+	if err := s.App.Upgrade(); err != nil {
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	reply(w, nil)
 }
 
 func (s *Server) test(w http.ResponseWriter, r *http.Request) {

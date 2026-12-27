@@ -413,7 +413,16 @@ export const fr: Record<Text, string> = {
   Name: "Nom",
   "Last import": "Dernière importation",
   Actions: "Actions",
-  "The last import had problems": "La dernière importation a eu des problèmes",
+  "Problems of the last imports": "Problèmes des dernières importations",
+  "Import of the list {list}": "Importation de la liste {list}",
+  "Import of {count} lists": "Importation de {count} listes",
+  "Dry run of {count} lists": "Simulation de {count} listes",
+  Dismiss: "Masquer",
+  "Update the file": "Mettre à jour le fichier",
+  "Corrects the old settings and keeps your values. The file from before is saved next to it, with the ending .bak.":
+    "Corrige les anciens réglages et garde vos valeurs. Le fichier précédent est conservé à côté, avec la terminaison .bak.",
+  "this update would also change other settings, so make it in the file":
+    "cette mise à jour modifierait aussi d’autres réglages, faites-la donc dans le fichier",
   "Check the configuration": "Vérifiez la configuration",
   movie: "film",
   "movies and series": "films et séries",

@@ -11,7 +11,7 @@ You need to change:
 - **Filters**, if you had none: movies now need an IMDb rating of 7 and 1000 votes. Set `minImdb: 0` in `filter` to add everything.
 - **`minimumAvailability` and `limit`**, if you did not set them: the defaults are now `released` and 100.
 
-You can clean up, but do not need to:
+You can clean up, but do not need to. **Update the file** on the [status page](web-interface.md#status) does most of it:
 
 - `services.guessIt` and `guessIt` in lists are ignored. Seekerr reads release names itself.
 - `revision: true` now turns on `importer.nearMisses`, which needs no rules, and `REVISION_MOVIE` is now `NEAR_MISSES`. The

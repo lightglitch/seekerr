@@ -32,6 +32,10 @@ Le menu contient aussi cette documentation, pour la version que vous utilisez.
 - **En haut**, sur toutes les pages : quand commence la prochaine importation, ou la progression de celle en cours. **Simulation**
   montre ce qu’une importation ferait, sans rien ajouter. **Importer maintenant** ajoute ce qui passe vos filtres. **Arrêter**
   met fin à une importation.
+- **Problèmes des dernières importations** : chaque liste affiche ceux de sa propre dernière importation, jusqu’à ce qu’une
+  importation ou une simulation de cette liste fonctionne. **Masquer** les cache dans ce navigateur jusqu’au prochain.
+- **Vérifiez la configuration** : réglages avec une erreur ou un ancien nom. **Mettre à jour le fichier** corrige les anciens et
+  garde vos valeurs. Le fichier précédent est conservé à côté, avec la terminaison `.bak`.
 - **Ajoutés** : combien de titres les 100 dernières importations ont ajoutés.
 - **Radarr** et **Sonarr** : s’ils fonctionnent, et leur version. La flèche les vérifie à nouveau.
 - **Notes** : les services qui donnent les notes.

@@ -59,6 +59,7 @@ export const messages = [
   "enter {service}apiKey again to change the address",
   "{setting} is set by the environment variable {name}",
   "{setting} cannot be changed here",
+  "this update would also change other settings, so make it in the file",
   "{setting} has a value of the wrong type",
   "the name {name} can only have letters, numbers, - and _",
   // Mistakes in the configuration.

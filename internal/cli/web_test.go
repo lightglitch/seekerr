@@ -411,6 +411,34 @@ func TestWebSettings(t *testing.T) {
 	}
 }
 
+func TestWebUpgradesTheFile(t *testing.T) {
+	w := newWorld(t)
+	path := w.configure(t, feedList)
+	file, _ := os.ReadFile(path)
+	before := strings.Replace(string(file), "services:", "services:\n  resty: { timeout: 45s }\n  guessIt: { type: command }", 1)
+	if err := os.WriteFile(path, []byte(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := w.site(t, path)
+	var status web.Overview
+	if s.get("/api/status", &status); !status.Upgradable || len(status.Warnings) != 2 {
+		t.Fatalf("got %+v", status)
+	}
+	for range 2 { // the second time must not replace the backup
+		if code, body := s.call("POST", "/api/settings/upgrade", ""); code != http.StatusOK {
+			t.Fatalf("got %d %s", code, body)
+		}
+	}
+	after, _ := os.ReadFile(path)
+	backup, _ := os.ReadFile(path + ".bak")
+	if !strings.Contains(string(after), "http: {retry: 0, timeout: 45s}") || strings.Contains(string(after), "guessIt") || string(backup) != before {
+		t.Errorf("wrong file:\n%s", after)
+	}
+	if s.get("/api/status", &status); status.Upgradable || len(status.Warnings) != 0 {
+		t.Errorf("got %+v", status)
+	}
+}
+
 func TestWebRefusesWrongSettings(t *testing.T) {
 	w := newWorld(t)
 	path := w.configure(t, feedList+`    broken: { type: wrong, url: x }`)

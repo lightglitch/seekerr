@@ -7,7 +7,7 @@ import { ImportButtons } from "~/components/import-button"
 import { Latest } from "~/components/latest"
 import { ListName } from "~/components/title"
 import { Counts } from "~/components/outcome"
-import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
+import { Problems, Warnings } from "~/components/problems"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card"
@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow
 } from "~/components/ui/table"
-import { ago, counts, date } from "~/format"
+import { ago, counts, date, lastOf } from "~/format"
 import { t } from "~/i18n"
 import { server } from "~/server"
 
@@ -84,14 +84,20 @@ export const StatusPage = (props: {
   status: Status
   runs: Run[]
   onStart: (list: string, dryRun: boolean) => void
+  onUpgrade: () => Promise<void>
 }) => (
   <div class="flex flex-col gap-6">
     <Show when={props.status.setup}>
       <Setup problem={props.status.setup} />
     </Show>
     <Problems
+      runs={props.runs.filter((run) => !run.single)}
+      lists={props.status.lists}
+    />
+    <Warnings
       warnings={props.status.warnings}
-      last={props.runs.find((run) => !run.single)}
+      upgradable={props.status.upgradable && !props.status.setup}
+      onUpgrade={props.onUpgrade}
     />
     <Tiles ratings={props.status.ratings} runs={props.runs} />
     <Show when={props.runs.length}>
@@ -127,33 +133,6 @@ export const StatusPage = (props: {
       </Table>
     </section>
   </div>
-)
-
-const Problems = (props: { warnings: string[]; last?: Run }) => (
-  <>
-    <Show when={props.last?.problems?.length}>
-      <Alert variant="destructive">
-        <AlertTitle>{t("The last import had problems")}</AlertTitle>
-        <AlertDescription>
-          <ul class="list-disc pl-4">
-            <For each={props.last?.problems}>
-              {(text) => <li>{server(text)}</li>}
-            </For>
-          </ul>
-        </AlertDescription>
-      </Alert>
-    </Show>
-    <Show when={props.warnings.length}>
-      <Alert>
-        <AlertTitle>{t("Check the configuration")}</AlertTitle>
-        <AlertDescription>
-          <ul class="list-disc pl-4">
-            <For each={props.warnings}>{(text) => <li>{server(text)}</li>}</For>
-          </ul>
-        </AlertDescription>
-      </Alert>
-    </Show>
-  </>
 )
 
 const contents: Record<string, string> = {
@@ -261,12 +240,7 @@ const ListRow = (props: {
   busy: boolean
   onStart: (list: string, dryRun: boolean) => void
 }) => {
-  const last = createMemo(() => {
-    for (const run of props.runs) {
-      const list = run.lists?.find((l) => l.name === props.list.name)
-      if (list) return { run, list }
-    }
-  })
+  const last = createMemo(() => lastOf(props.runs, props.list.name))
   const error = () => server(props.list.error || last()?.list.error || "")
   return (
     <TableRow>

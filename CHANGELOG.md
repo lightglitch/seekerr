@@ -34,6 +34,7 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - An editor for the rules, with colours, suggestions, examples and a check while typing.
 - Buttons that test Radarr, Sonarr and the keys of the data services before they are saved.
 - The first setup can be done in the web interface, when it is on and there is no configuration yet.
+- A button on the page gives old settings in the configuration file their current names, and keeps the values.
 - An Unraid template. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
 - The web interface and its documentation in English, French and European Portuguese. It follows the browser,
   and the menu at the bottom of the sidebar changes it.

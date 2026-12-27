@@ -45,7 +45,7 @@ test("imports and history", async ({ page }) => {
   await page.getByRole("button", { name: "Dry run of all lists" }).click()
   await expect(page.getByRole("button", { name: "Stop" })).toBeVisible()
   await idle(page)
-  await expect(page.getByText("The last import had problems")).toBeVisible()
+  await expect(page.getByText("Problems of the last imports")).toBeVisible()
   await expect(row(page, "gone")).toContainText("502 Bad Gateway")
 
   await page.getByRole("button", { name: "Import the list feed now" }).click()
@@ -957,4 +957,87 @@ test("the server still has the messages that are translated", () => {
     .map((part) => part.replace(/^[\s.,:]+|[\s.,:]+$/g, ""))
     .filter((part) => part && !code.includes(part))
   expect(missing).toEqual([])
+})
+
+test("each list keeps its own problems until they are dismissed", async ({
+  page
+}) => {
+  const list = (name: string, error = "") => ({ name, error, counts: {} })
+  const run = (id: number, day: number, lists: object[], more = {}) => ({
+    id,
+    started: `2026-01-0${day}T10:00:00Z`,
+    finished: `2026-01-0${day}T10:01:00Z`,
+    dryRun: false,
+    single: false,
+    problems: null,
+    lists,
+    ...more
+  })
+  let runs = [
+    run(3, 3, [list("feed")]),
+    run(2, 2, [list("popular", "new one")], {
+      dryRun: true,
+      problems: ["list popular: new one"]
+    }),
+    run(1, 1, [list("feed", "solved"), list("gone", "x"), list("old", "x")], {
+      problems: [
+        "Radarr is gone",
+        "list feed: solved",
+        "list gone: x",
+        "list old: x"
+      ]
+    })
+  ]
+  await page.route("/api/runs", (route) => route.fulfill({ json: runs }))
+  // The list of runs is only read when there is one.
+  await page.route("/api/status", async (route) => {
+    const status = await (await route.fetch()).json()
+    const lists = ["feed", "popular", "gone"].map((name) => ({
+      ...status.lists[0],
+      name
+    }))
+    await route.fulfill({ json: { ...status, lists, lastRun: runs[0]!.id } })
+  })
+  await page.goto("/")
+  const alert = page.getByRole("alert").filter({ hasText: "last imports" })
+  await expect(alert.getByRole("listitem")).toHaveText([
+    "list popular: new one",
+    "list gone: x"
+  ])
+  await expect(alert).toContainText("Dry run of the list popular, Jan 2, 2026")
+  await expect(alert).toContainText("Import of 3 lists, Jan 1, 2026")
+
+  await alert.getByRole("button", { name: "Dismiss" }).click()
+  await expect(alert).toBeHidden()
+  await expect(row(page, "gone")).toContainText("x")
+  runs = [
+    run(4, 4, [list("gone", "again")], {
+      problems: ["Radarr is gone", "list gone: again"]
+    }),
+    ...runs
+  ]
+  await page.reload()
+  await expect(alert.getByRole("listitem")).toHaveText([
+    "Radarr is gone",
+    "list gone: again"
+  ])
+})
+
+test("old settings are updated with a button", async ({ page }) => {
+  let done = false
+  await page.route("/api/status", async (route) => {
+    const status = await (await route.fetch()).json()
+    const warnings = done ? [] : ['"services.resty" is now "services.http"']
+    await route.fulfill({ json: { ...status, warnings, upgradable: !done } })
+  })
+  await page.route("/api/settings/upgrade", async (route) => {
+    expect(route.request().method()).toBe("POST")
+    done = true
+    await route.fulfill({ json: null })
+  })
+  await page.goto("/")
+  const alert = page.getByRole("alert").filter({ hasText: "Check the conf" })
+  await expect(alert).toContainText('"services.resty" is now')
+  await alert.getByRole("button", { name: "Update the file" }).click()
+  await expect(alert).toBeHidden()
 })

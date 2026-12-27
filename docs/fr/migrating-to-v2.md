@@ -13,7 +13,7 @@ Vous devez changer :
 - **`minimumAvailability` et `limit`**, si vous ne les aviez pas définis : les valeurs par défaut sont maintenant `released` et
   100.
 
-Vous pouvez nettoyer, mais ce n’est pas obligatoire :
+Vous pouvez nettoyer, mais ce n’est pas obligatoire. **Mettre à jour le fichier**, sur la [page d’état](web-interface.md#état), fait presque tout :
 
 - `services.guessIt` et `guessIt` dans les listes sont ignorés. Seekerr lit lui-même les noms des versions.
 - `revision: true` active maintenant `importer.nearMisses`, qui n’a pas besoin de règles, et `REVISION_MOVIE` s’appelle
