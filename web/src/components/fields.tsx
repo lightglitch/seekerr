@@ -60,7 +60,13 @@ export const TextField = (props: Common & { placeholder?: string }) => {
 
 /** SecretField can replace a value that the page never gets. */
 export const SecretField = (
-  props: Common & { placeholder?: string; address?: boolean }
+  props: Common & {
+    placeholder?: string
+    address?: boolean
+    /** What is at the right of the label, and of the field. */
+    side?: JSX.Element
+    action?: JSX.Element
+  }
 ) => {
   const id = createUniqueId()
   const saved = () => {
@@ -73,7 +79,10 @@ export const SecretField = (
   }
   return (
     <Field>
-      <FieldLabel for={id}>{props.label}</FieldLabel>
+      <div class="flex items-center justify-between gap-3">
+        <FieldLabel for={id}>{props.label}</FieldLabel>
+        {props.side}
+      </div>
       <div class="flex gap-2">
         <Input
           id={id}
@@ -110,6 +119,7 @@ export const SecretField = (
             {t("Remove")}
           </Button>
         </Show>
+        {props.action}
       </div>
       <Help {...props} />
     </Field>

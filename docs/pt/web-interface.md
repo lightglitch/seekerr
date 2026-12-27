@@ -112,7 +112,7 @@ Um cartão para cada lista. Escolha um para o alterar, ou escreva um nome em **N
 ## Serviços de dados
 
 As chaves dos serviços com classificações e listas, e se falta uma de que precisa. Veja
-[onde obter as chaves](configuration.md#chaves). **Testar** experimenta o que está no cartão, mesmo antes de o guardar. Faz um pedido,
+[onde obter as chaves](configuration.md#chaves). **Testar** experimenta a chave ao lado, mesmo antes de a guardar. Faz um pedido,
 que conta para o limite diário.
 
 ![Os serviços de dados](../images/services.png)

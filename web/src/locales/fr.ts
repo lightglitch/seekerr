@@ -120,8 +120,6 @@ export const fr: Record<Text, string> = {
     "Le principal : IMDb, Rotten Tomatoes, Metacritic, Trakt et Letterboxd.",
   "The backup, for titles that MDBList does not know or when its daily limit is reached. It has no Trakt and Letterboxd.":
     "Le secours, pour les titres que MDBList ne connaît pas ou quand sa limite quotidienne est atteinte. Il n’a ni Trakt ni Letterboxd.",
-  "Scores and lists of anime. It works without a key.":
-    "Notes et listes d’anime. Il fonctionne sans clé.",
   "Only needed for lists from these sites.":
     "Nécessaires seulement pour les listes de ces sites.",
   "Charts and lists of The Movie Database.":
@@ -133,6 +131,8 @@ export const fr: Record<Text, string> = {
   "Get a free client ID": "Obtenir un ID client gratuit",
   "Get a free key": "Obtenir une clé gratuite",
   Ready: "Prêt",
+  "Needs no key": "Sans clé",
+  "Scores and lists of anime.": "Notes et listes d’anime.",
   "Key set": "Clé définie",
   "Key missing": "Clé manquante",
   "Not used": "Non utilisé",
@@ -223,11 +223,6 @@ export const fr: Record<Text, string> = {
     "Dans {service}, sous Settings, General.",
   Test: "Tester",
   Works: "Fonctionne",
-  "It works, and accepts the key.": "Il fonctionne, et accepte la clé.",
-  "It works.": "Il fonctionne.",
-  "Makes one call, also before saving.":
-    "Fait un appel, même avant d’enregistrer.",
-  "Enter the key first.": "Saisissez d’abord la clé.",
   "enter the key first": "saisissez d’abord la clé",
   "Testing…": "Test…",
   "Test connection": "Tester la connexion",

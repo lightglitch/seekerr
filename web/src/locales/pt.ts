@@ -118,8 +118,6 @@ export const pt = {
     "O principal: IMDb, Rotten Tomatoes, Metacritic, Trakt e Letterboxd.",
   "The backup, for titles that MDBList does not know or when its daily limit is reached. It has no Trakt and Letterboxd.":
     "A alternativa, para títulos que o MDBList não conhece ou quando o seu limite diário é atingido. Não tem Trakt nem Letterboxd.",
-  "Scores and lists of anime. It works without a key.":
-    "Classificações e listas de anime. Funciona sem chave.",
   "Only needed for lists from these sites.":
     "Só são precisos para listas destes sites.",
   "Charts and lists of The Movie Database.":
@@ -131,6 +129,8 @@ export const pt = {
   "Get a free client ID": "Obter um ID de cliente gratuito",
   "Get a free key": "Obter uma chave gratuita",
   Ready: "Pronto",
+  "Needs no key": "Não precisa de chave",
+  "Scores and lists of anime.": "Classificações e listas de anime.",
   "Key set": "Chave definida",
   "Key missing": "Falta a chave",
   "Not used": "Não usado",
@@ -220,11 +220,6 @@ export const pt = {
     "No {service}, em Settings, General.",
   Test: "Testar",
   Works: "Funciona",
-  "It works, and accepts the key.": "Funciona, e aceita a chave.",
-  "It works.": "Funciona.",
-  "Makes one call, also before saving.":
-    "Faz um pedido, mesmo antes de guardar.",
-  "Enter the key first.": "Introduza primeiro a chave.",
   "enter the key first": "introduza primeiro a chave",
   "Testing…": "A testar…",
   "Test connection": "Testar ligação",

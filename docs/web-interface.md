@@ -108,7 +108,7 @@ A card for each list. Choose one to change it, or write a name in **New list** t
 ## Data services
 
 The keys of the services with ratings and lists, and if one that you need is missing. See
-[where to get the keys](configuration.md#keys). **Test** tries what is in the card, also before you save it. It makes one call, which
+[where to get the keys](configuration.md#keys). **Test** tries the key next to it, also before you save it. It makes one call, which
 counts for the daily limit.
 
 ![The data services](images/services.png)

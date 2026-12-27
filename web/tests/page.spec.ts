@@ -402,7 +402,7 @@ test("data services can be tested before saving", async ({ page }) => {
     page.getByRole("button", { name: "Test: " + name })
   await expect(test("MDBList")).toBeDisabled()
   await test("OMDb").click()
-  await expect(card("OMDb")).toContainText("It works, and accepts the key.")
+  await expect(card("OMDb")).toContainText("Works")
   await test("AniList").click()
   await expect(card("AniList")).toContainText("Works")
 
@@ -414,7 +414,7 @@ test("data services can be tested before saving", async ({ page }) => {
   await card("Trakt").getByLabel("Client ID").fill("key")
   await expect(card("Trakt")).not.toContainText("rejected")
   await test("Trakt").click()
-  await expect(card("Trakt")).toContainText("It works, and accepts the key.")
+  await expect(card("Trakt")).toContainText("Works")
 })
 
 test("each service has its own events", async ({ page }) => {

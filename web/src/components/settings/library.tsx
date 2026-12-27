@@ -84,23 +84,31 @@ export const Library = (props: {
             })}
           />
         </Grid>
-        <div class="mt-5">
-          <TestButton
-            test={test}
-            label={t("Test connection")}
-            error={error()}
-            text={
-              result()?.connection
-                ? t(
-                    "It works: version {version}, with {count} quality profiles.",
-                    {
-                      version: result()!.connection!.version,
-                      count: result()!.connection!.profiles.length
-                    }
-                  )
-                : t("Tests what is in this card, also before saving.")
-            }
-          />
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+          <TestButton test={test} label={t("Test connection")} />
+          <p
+            role="status"
+            class={[
+              "min-w-40 flex-1 break-words",
+              error() ? "text-destructive" : "text-muted-foreground"
+            ]}
+          >
+            <Show
+              when={!test.testing()}
+              fallback={t("This can take up to 10 seconds.")}
+            >
+              {error() ||
+                (result()?.connection
+                  ? t(
+                      "It works: version {version}, with {count} quality profiles.",
+                      {
+                        version: result()!.connection!.version,
+                        count: result()!.connection!.profiles.length
+                      }
+                    )
+                  : t("Tests what is in this card, also before saving."))}
+            </Show>
+          </p>
         </div>
       </Group>
       <Group

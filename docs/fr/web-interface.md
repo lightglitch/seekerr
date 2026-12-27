@@ -115,7 +115,7 @@ Une carte pour chaque liste. Choisissez-en une pour la modifier, ou écrivez un 
 ## Services de données
 
 Les clés des services de notes et de listes, et s’il en manque une dont vous avez besoin. Voir
-[où obtenir les clés](configuration.md#clés). **Tester** essaie ce qui est dans la carte, même avant de l’enregistrer. Il fait un
+[où obtenir les clés](configuration.md#clés). **Tester** essaie la clé à côté, même avant de l’enregistrer. Il fait un
 appel, qui compte pour la limite quotidienne.
 
 ![Les services de données](../images/services.png)

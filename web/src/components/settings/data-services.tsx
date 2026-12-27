@@ -1,5 +1,6 @@
-import { ExternalLink } from "@lucide/solid"
-import { For, Show } from "solid-js"
+import { ExternalLink, ListVideo, Star } from "@lucide/solid"
+import type { JSX } from "@solidjs/web"
+import { createUniqueId, For, Show } from "solid-js"
 
 import { SecretField } from "~/components/fields"
 import { Section } from "~/components/settings/section"
@@ -22,9 +23,15 @@ type Service = {
   unless?: string
 }
 
-const groups: { name: string; about: string; services: Service[] }[] = [
+const groups: {
+  name: string
+  icon: () => JSX.Element
+  about: string
+  services: Service[]
+}[] = [
   {
     name: t("Ratings"),
+    icon: () => <Star />,
     about: t("Where the scores for your filters come from."),
     services: [
       {
@@ -46,12 +53,13 @@ const groups: { name: string; about: string; services: Service[] }[] = [
       },
       {
         name: "AniList",
-        about: t("Scores and lists of anime. It works without a key.")
+        about: t("Scores and lists of anime.")
       }
     ]
   },
   {
     name: t("Lists"),
+    icon: () => <ListVideo />,
     about: t("Only needed for lists from these sites."),
     services: [
       {
@@ -76,86 +84,107 @@ const groups: { name: string; about: string; services: Service[] }[] = [
 export const DataServices = (props: { draft: Draft }) => (
   <For each={groups}>
     {(group) => (
-      <section class="flex flex-col gap-3" aria-label={group.name}>
-        <div>
-          <h2 class="font-medium">{group.name}</h2>
-          <p class="text-sm text-muted-foreground">{group.about}</p>
-        </div>
-        <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <Section title={group.name} icon={group.icon()} description={group.about}>
+        <div class="-my-5 divide-y">
           <For each={group.services}>
-            {(service) => <Card draft={props.draft} service={service} />}
+            {(service) => <Row draft={props.draft} service={service} />}
           </For>
         </div>
-      </section>
+      </Section>
     )}
   </For>
 )
 
-/** Card has the key of a service, and tests it. */
-const Card = (props: { draft: Draft; service: Service }) => {
-  const { name, path, key, link } = props.service
+/** Row has the key of a service, and tests it. */
+const Row = (props: { draft: Draft; service: Service }) => {
+  const { name, about, path, key, link } = props.service
+  const id = createUniqueId()
   const test = createTest({
     draft: props.draft,
     name,
     path: "services." + name.toLowerCase()
   })
-  const done = () => test.result()
-  const error = () => done()?.error || server(done()?.connection?.error ?? "")
+  const error = () => {
+    const result = test.result()
+    return result?.error || server(result?.connection?.error ?? "")
+  }
   const set = () => !path || !!props.draft.get(path)
+  const button = () => (
+    <TestButton test={test} label={t("Test")} of={name} disabled={!set()} />
+  )
   return (
-    <Section
-      title={name}
-      description={props.service.about}
-      side={
-        <Show
-          when={done()}
-          fallback={<State draft={props.draft} service={props.service} />}
-        >
-          <Badge variant={error() ? "destructive" : "success"}>
-            {error() ? t("Not working") : t("Works")}
-          </Badge>
-        </Show>
-      }
+    <div
+      role="region"
+      aria-labelledby={id}
+      class="grid gap-x-10 gap-y-3 py-5 lg:grid-cols-2"
     >
-      {path && (
-        <>
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center gap-2.5">
+          <h3 id={id} class="font-medium">
+            {name}
+          </h3>
+          <span role="status">
+            <State
+              draft={props.draft}
+              service={props.service}
+              testing={test.testing()}
+              tested={!!test.result()}
+              failed={!!error()}
+            />
+          </span>
+        </div>
+        <p class="max-w-prose text-sm text-muted-foreground">{about}</p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <Show
+          when={path}
+          fallback={
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-sm text-muted-foreground">
+                {t("Needs no key")}
+              </span>
+              {button()}
+            </div>
+          }
+        >
           <SecretField
             draft={props.draft}
-            path={path}
+            path={path!}
             label={key ?? t("API key")}
+            side={
+              <Show when={!set() || error()}>
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer"
+                  class="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline [&_svg]:size-3.5"
+                >
+                  {key ? t("Get a free client ID") : t("Get a free key")}
+                  <ExternalLink />
+                </a>
+              </Show>
+            }
+            action={button()}
           />
-          <a
-            href={link}
-            target="_blank"
-            rel="noreferrer"
-            class="inline-flex w-fit items-center gap-1.5 text-primary underline-offset-4 hover:underline [&_svg]:size-3.5"
-          >
-            {key ? t("Get a free client ID") : t("Get a free key")}
-            <ExternalLink />
-          </a>
-        </>
-      )}
-      <TestButton
-        test={test}
-        label={t("Test")}
-        of={name}
-        disabled={!set()}
-        error={error()}
-        text={
-          done()
-            ? path
-              ? t("It works, and accepts the key.")
-              : t("It works.")
-            : set()
-              ? t("Makes one call, also before saving.")
-              : t("Enter the key first.")
-        }
-      />
-    </Section>
+        </Show>
+        <Show when={error()}>
+          <p role="alert" class="break-words text-sm text-destructive">
+            {error()}
+          </p>
+        </Show>
+      </div>
+    </div>
   )
 }
 
-const State = (props: { draft: Draft; service: Service }) => {
+/** State is the only place that tells how a service is. */
+const State = (props: {
+  draft: Draft
+  service: Service
+  testing: boolean
+  tested: boolean
+  failed: boolean
+}) => {
   const set = () => !!props.draft.get(props.service.path ?? "")
   const needed = () =>
     (!!props.service.unless && !props.draft.get(props.service.unless)) ||
@@ -168,14 +197,16 @@ const State = (props: { draft: Draft; service: Service }) => {
               props.draft.get(`importer.lists.${name}.type`)
             ).toLowerCase() === props.service.list
         ))
-  return (
-    <Show
-      when={props.service.path}
-      fallback={<Badge variant="success">{t("Ready")}</Badge>}
-    >
-      <Badge variant={set() ? "success" : needed() ? "warning" : "muted"}>
-        {set() ? t("Key set") : needed() ? t("Key missing") : t("Not used")}
-      </Badge>
-    </Show>
-  )
+  const state = (): [
+    variant: "success" | "destructive" | "warning" | "muted",
+    text: string
+  ] => {
+    if (props.testing) return ["muted", t("Testing…")]
+    if (props.failed) return ["destructive", t("Not working")]
+    if (props.tested) return ["success", t("Works")]
+    if (!props.service.path) return ["muted", t("Ready")]
+    if (set()) return ["muted", t("Key set")]
+    return needed() ? ["warning", t("Key missing")] : ["muted", t("Not used")]
+  }
+  return <Badge variant={state()[0]}>{state()[1]}</Badge>
 }
