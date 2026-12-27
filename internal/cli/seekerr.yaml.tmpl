@@ -1,0 +1,86 @@
+# Seekerr configuration. Every setting is described in the documentation:
+# https://github.com/lightglitch/seekerr/blob/master/docs/configuration.md
+#
+# Settings can also come from environment variables, such as SEEKERR_SERVICES_RADARR_APIKEY.
+
+# When "seekerr cron" imports: minute, hour, day, month, weekday.
+cron: "0 */2 * * *"
+
+services:
+  # Movies. Remove this section if you do not use Radarr.
+  radarr:
+    url: {{quote .Radarr.URL}}
+    apiKey: {{quote .Radarr.Key}}
+    quality: {{quote .Radarr.Quality}}{{with .Radarr.Options}} # {{join .Profiles}}{{end}}
+    rootFolder: {{quote .Radarr.RootFolder}}{{with .Radarr.Options}} # {{join .RootFolders}}{{end}}
+    minimumAvailability: released # announced, inCinemas, released
+    searchForMovie: false # search right away when a movie is added
+
+  # Series. Remove this section if you do not use Sonarr. Needs Sonarr 4.
+  sonarr:
+    url: {{quote .Sonarr.URL}}
+    apiKey: {{quote .Sonarr.Key}}
+    quality: {{quote .Sonarr.Quality}}{{with .Sonarr.Options}} # {{join .Profiles}}{{end}}
+    rootFolder: {{quote .Sonarr.RootFolder}}{{with .Sonarr.Options}} # {{join .RootFolders}}{{end}}
+    monitor: firstSeason # all, future, missing, existing, firstSeason, lastSeason, pilot, recent, none
+    searchForMissing: false # search right away when a series is added
+
+  # Ratings, needed for the filters. Free key: https://mdblist.com/preferences/#api
+  mdblist:
+    apiKey: {{quote .Mdblist}}
+
+  # The backup for the ratings, optional. Free key: https://www.omdbapi.com/apikey.aspx
+  omdb:
+    apiKey: {{quote .Omdb}}
+
+  # Only for lists of these types.
+  # tmdb:
+  #   apiKey: ""
+  # trakt:
+  #   apiKey: ""
+
+# Also discord and telegram, see docs/notifications.md. Test them with "seekerr check --notify".
+# notifications:
+#   gotify:
+#     webhook: "http://192.168.1.100:8070/message?token=XXXX"
+#     events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
+#   slack:
+#     webhook: "https://hooks.slack.com/services/..."
+#     events: [ADDED_MOVIE, ADDED_SERIES, NEAR_MISSES, PROBLEMS]
+
+importer:
+  # nearMisses: true # notify about items with only one score that is a bit too low
+
+  # What movies need to be added. Lists can override single values with their own "filter".
+  filter:
+    limit: 100 # items to read from each list
+    minImdb: 7
+    minVotes: 1000
+    minMetacritic: 70 # only when there is a score
+    minRottenTomatoes: 75 # only when there is a score
+    # minScores: 2 # sites with a score
+    # excludeGenres: [Horror]
+
+  # The same for series.
+  seriesFilter:
+    limit: 100
+    minImdb: 7.5
+    minVotes: 5000
+
+  lists:
+{{- if or .Radarr.URL (not .Sonarr.URL)}}
+    # MDBList has thousands of public lists and needs no key: https://mdblist.com/toplists/
+    popularMovies:
+      type: mdblist
+      url: https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week
+{{- end}}
+{{- if .Sonarr.URL}}
+    popularSeries:
+      type: mdblist
+      media: series
+      url: https://mdblist.com/lists/garycrawfordgc/latest-tv-shows
+{{- end}}
+
+    # trendingMovies: { type: tmdb, url: "tmdb://trending" }
+    # trendingSeries: { type: trakt, url: "trakt://trending", media: series }
+    # friend: { type: letterboxd, url: "https://letterboxd.com/user/", filter: { minUserRating: 4 } }

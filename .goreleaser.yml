@@ -1,50 +1,40 @@
+version: 2
 project_name: seekerr
+before:
+  hooks:
+    - npm --prefix web ci
+    - npm --prefix web run build
 builds:
-  -
-    binary: seekerr
-    id: seekerr
-    ldflags: -s -w -X github.com/lightglitch/seekerr/common/seekerr.buildDate={{.Date}} -X github.com/lightglitch/seekerr/common/seekerr.commitHash={{ .ShortCommit }}
-    env:
-      - CGO_ENABLED=0
-    goos:
-      - darwin
-      - linux
-      - windows
-    goarch:
-      - amd64
-      - 386
-      - arm
-      - arm64
-    goarm:
-      - 7
-
+  - binary: seekerr
+    flags: [-trimpath, -tags=web]
+    ldflags: >-
+      -s -w
+      -X github.com/lightglitch/seekerr/v2/internal/cli.version={{ .Version }}
+      -X github.com/lightglitch/seekerr/v2/internal/cli.commit={{ .ShortCommit }}
+      -X github.com/lightglitch/seekerr/v2/internal/cli.date={{ .CommitDate }}
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64, arm, "386"]
+    goarm: ["7"]
+    ignore:
+      - { goos: windows, goarch: arm }
 archives:
-  -
-    id: "seekerr"
-    builds: ['seekerr']
-    format: tar.gz
+  - formats: [tar.gz]
     format_overrides:
-      - goos: windows
-        format: zip
-    name_template: "{{.ProjectName}}_{{.Version}}_{{.Os}}-{{.Arch}}"
-    replacements:
-      amd64: 64bit
-      386: 32bit
-      arm: ARM
-      arm64: ARM64
-      darwin: macOS
-      linux: Linux
-      windows: Windows
+      - { goos: windows, formats: [zip] }
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_
+      {{- if eq .Os "darwin" }}macOS{{ else }}{{ title .Os }}{{ end }}-
+      {{- if eq .Arch "amd64" }}64bit{{ else if eq .Arch "386" }}32bit{{ else if eq .Arch "arm" }}ARM{{ else }}ARM64{{ end }}
     files:
       - README.md
+      - CHANGELOG.md
       - LICENSE
+      - guessit/LICENSE
+      - guessit/COPYING
+      - guessit/README.md
       - config/seekerr.sample.yaml
-
-snapshot:
-  name_template: SNAPSHOT-{{ .Commit }}
-
 checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
-
 changelog:
-  skip: true
+  disable: true

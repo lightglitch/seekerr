@@ -1,446 +1,111 @@
 # seekerr
-Tool to add new movies to Radarr based on RSS, IMDB and Trakt lists. 
+
+Adds good movies to Radarr and good series to Sonarr, from lists on the internet.
 
 [![GitHub issues](https://img.shields.io/github/issues/lightglitch/seekerr.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr/issues)
 [![GitHub pull requests](https://img.shields.io/github/issues-pr/lightglitch/seekerr.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr/pulls)
-[![MIT](https://img.shields.io/badge/license-MIT-blue.svg?maxAge=60&style=flat-square)](https://opensource.org/licenses/MIT)
-[![Copyright 2020-2022](https://img.shields.io/badge/copyright-2022-blue.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr)
+[![MIT](https://img.shields.io/badge/license-MIT-blue.svg?maxAge=60&style=flat-square)](LICENSE)
 [![Github Releases](https://img.shields.io/github/downloads/lightglitch/seekerr/total.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr/releases/)
 
----
+Seekerr reads your lists, gets the ratings of each title from MDBList or OMDb, drops the ones that do not pass your
+filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or Telegram.
 
-- [seekerr](#seekerr)
-  - [Introduction](#introduction)
-  - [Configuration](#configuration)
-    - [Sample Configuration](#sample-configuration)
-    - [CRON](#cron)
-    - [Services](#services)
-    - [Filters](#filters)
-    - [Lists](#lists)
-    - [Notifications](#notifications)
-    - [Logger](#logger)
-  - [Usage](#usage)
-    - [Docker](#docker)
-    - [General](#general)
-    - [Import](#import)
-    - [TODO](#todo)
-    - [References and Inspiration](#references-and-inspiration)
+![The status page, with sample data](docs/images/status.png)
 
-## Introduction
+## Documentation
 
-Seekerr uses RSS, IMDB and Trakt.tv lists to find movies and adds them to Radarr.
+- [Getting started](docs/getting-started.md), with all commands
+- [Unraid](docs/unraid.md)
+- [Web interface](docs/web-interface.md), and how to [add a sign-in](docs/sign-in.md)
+- [Global filters](docs/filters.md) and [lists](docs/lists.md)
+- [Configuration](docs/configuration.md): keys, schedule and environment variables
+- [Notifications](docs/notifications.md)
+- [Upgrading from version 1](docs/migrating-to-v2.md)
 
-Examples of supported lists:
+## Quick start
 
-- RSS
-  - [RARBG](https://rarbgprx.org/rssdd_magnet.php?category=44)
+You need [Radarr](https://radarr.video), [Sonarr 4](https://sonarr.tv) or both, and a
+[free MDBList key](https://mdblist.com/preferences/#api).
 
-- IMDB
-  - [New Releases](https://www.imdb.com/list/ls016522954/?sort=list_order,asc&st_dt=&mode=detail&page=1&title_type=movie&user_rating=6.0%2C&ref_=ttls_ref_rt_usr)
-- Trakt
-  - Official Trakt Lists
-    - Trending
-    - Popular
-    - Anticipated
-    - Box Office
-  - Public Lists
-    - [Movist App](https://trakt.tv/users/movistapp/lists/now-playing?sort=rank,asc)
+With Docker, copy [docker-compose.yml](docker-compose.yml) to an empty folder and run:
+
+```sh
+docker compose run --rm seekerr init               # asks a few questions and creates config/seekerr.yaml
+docker compose run --rm seekerr check              # tests the keys, services and lists
+docker compose run --rm seekerr import --dry-run   # shows what would be added
+docker compose up -d                               # imports every two hours
+```
+
+Without Docker, download a [release](https://github.com/lightglitch/seekerr/releases) and run `seekerr init`,
+`seekerr check`, `seekerr import --dry-run` and `seekerr cron`.
+
+Seekerr does not start a search until you turn on `searchForMovie` or `searchForMissing`. New titles are monitored
+though, so Radarr and Sonarr can still download them when a release shows up. Set `monitored: false` for Radarr and
+`monitor: none` for Sonarr to only fill the library.
+
+On Linux, Docker creates the configuration as root: run `sudo chown $USER config/seekerr.yaml` to edit it.
 
 ## Configuration
 
-### Sample Configuration
+[config/seekerr.sample.yaml](config/seekerr.sample.yaml) has every setting with an explanation. This is enough to start:
 
 ```yaml
-logger:
-  level: info # panic,fatal,error,warn,info,debug,trace
-  timeFormat: "" # golang time format
-  color: true # active color on console
-  human: true # store file log as human readable
-  file: "var/log/seekerr.%Y%m%d.log" # %Y%m%d is used for rotation. leave empty to disable file log
-
-cron: "0 */2 * * *"
-
 services:
-  resty:
-    debug: false
-    timeout: 20s #golang duration
-    retry: 0 # zero for no retries
-    retryWaitTime: 1s
-    retryMaxWaitTime: 10s
-
-  trakt:
-    apiKey: ""
-
-  omdb:
-    apiKey: ""
-
-  guessIt:
-    type: "command" # webservice
-    path: "guessit"
-    # url: "http://192.168.1.100:5000/"
-
   radarr:
-    url: "http://192.168.1.100:7878/"
-    apiKey: ""
-    rootFolder: "/movies/"
-    quality: "Bluray"
-    minimumAvailability: "inCinemas"
-    monitored: true
-    searchForMovie: false
-
-notifications:
-  gotify:
-    webhook: "http://192.168.1.100:8070/message?token=XXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
-
-  slack:
-    webhook: "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
+    url: "http://192.168.1.100:7878"
+    apiKey: "your-key"
+    quality: "HD-1080p"
+  mdblist:
+    apiKey: "your-key"
 
 importer:
-  revision: false
   filter:
-    limit: 100 # limit the movies to process on each list
-    exclude:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 7'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 70'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 75'
-    revision:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 6.5'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 60'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 65'
-
+    minImdb: 7
+    minVotes: 1000
   lists:
-    rarbg:
-      type: "rss" # rss | trakt | imdb
-      url: "https://rarbgprx.org/rssdd_magnet.php?category=44"
-      guessIt: true
-
-    imdb:
-      type: "imdb" # rss | trakt | imdb
-      url: "https://www.imdb.com/list/ls016522954/?sort=list_order,asc&st_dt=&mode=detail&page=1&title_type=movie&user_rating=6.0%2C&ref_=ttls_ref_rt_usr"
-
-    traktTrending:
-      type: "trakt" # rss | trakt | imdb
-      # special urls trakt://movies/trending, trakt://movies/popular, trakt://movies/anticipated, trakt://movies/boxoffice
-      url: "trakt://movies/trending"
-
-    traktPublic:
-      type: "trakt" # rss | trakt | imdb
-      url: "https://trakt.tv/users/movistapp/lists/now-playing?sort=rank,asc"
-```
-### CRON
-
-Added a new cron command that runs the import based on the schedule in the configuration:
-  ```yaml
-  cron: "0 */2 * * *"
-  ```
-
-A cron expression represents a set of times, using 5 space-separated fields.
-
-Field name   | Mandatory? | Allowed values  | Allowed special characters
-----------   | ---------- | --------------  | --------------------------
-Minutes      | Yes        | 0-59            | * / , -
-Hours        | Yes        | 0-23            | * / , -
-Day of month | Yes        | 1-31            | * / , - ?
-Month        | Yes        | 1-12 or JAN-DEC | * / , -
-Day of week  | Yes        | 0-6 or SUN-SAT  | * / , - ?
-
-Note: Month and Day-of-week field values are case insensitive. "SUN", "Sun", and "sun" are equally accepted.
-
-Then execute the following command:
-
-```
-seekerr cron
+    popular:
+      type: mdblist
+      url: "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"
 ```
 
+Keys can also come from environment variables: `services.radarr.apiKey` is `SEEKERR_SERVICES_RADARR_APIKEY`.
 
-### Services
+To see and change everything in the browser, turn on the [web interface](docs/web-interface.md). It has no sign-in, so only use it in
+a network that you trust, or [add one](docs/sign-in.md).
 
-- Radarr
+## Development
 
-  Radarr configuration.
-  
-  ```yaml
-    radarr:
-      url: "http://192.168.1.100:7878/"
-      apiKey: ""
-      rootFolder: "/movies/"
-      quality: "Bluray"
-      minimumAvailability: "inCinemas"
-      monitored: true
-      searchForMovie: false
-  ```
+You need Go. The version is in [go.mod](go.mod), and Go downloads it by itself.
 
-  `apiKey` - Radarr's API Key.
-  
-  `quality` - Quality Profile that movies are assigned to.
-  
-  `minimumAvailability` - The minimum availability the movies are set to.
-  
-  - Choices are `announced`, `inCinemas`, `released` (Physical/Web), or `predb`.
-
-  `rootFolder` - Root folder for movies.
-  
-  `url` - Radarr's URL.
-  
-  - Note: If you have URL Base enabled in Radarr's settings, you will need to add that into the URL as well.
-  
-- OMDB
-
-  [OMDb](https://www.omdbapi.com/) Authentication info.  
-  Needed to fetch movie ratings and filter out movies.
-
-  ```yaml
-    omdb:
-      apiKey: ""
-  ```
-
-- Trakt
-
-  1. Create a Trakt application by going [here](https://trakt.tv/oauth/applications/new)
-  
-  2. Enter a name for your application; for example `seekerr`
-  
-  3. Enter `urn:ietf:wg:oauth:2.0:oob` in the `Redirect uri` field.
-  
-  4. Click "SAVE APP".
-  
-  5. Open the seekerr configuration file `seekerr.yaml` and insert your Trakt API Key:
-  
-      ```yaml
-        trakt:
-          apiKey: "your_trakt_api_key"
-      ```
-
-- GuessIt
-
-  GuessIt it's used to parse the title of RSS item and obtain the correct movie name and year.
-  By knowing the correct movie we can fetch the ratings from OMDB.  
-  It can be configured as a command line or as rest service.
-  
-  ```yaml
-    guessIt:
-      type: "command" # webservice
-      path: "guessit"
-      # url: "http://192.168.1.100:5000/"
-  ```
-
-- Resty
-
-  ```yaml
-    resty:
-      debug: false
-      timeout: 20s #golang duration
-      retry: 0 # zero for no retries
-      retryWaitTime: 1s
-      retryMaxWaitTime: 10s
-  ```
-
-### Filters
-
-The filters can be configured globally and per list, the list configuration takes precedence over the global filter configuration.
-
-```yaml
-  revision: false
-  filter:
-    limit: 100 # limit the movies to process on each list
-    exclude:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 7'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 70'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 75'
-    revision:
-      - 'CountRatings < 2 || Runtime < 20 || ImdbVotes < 1000 || Year > Now().Year()'
-      - 'Ratings.Imdb != 0 && Ratings.Imdb < 6.5'
-      - 'Ratings.Metacritic != 0 && Ratings.Metacritic < 60'
-      - 'Ratings.RottenTomatoes != 0 && Ratings.RottenTomatoes < 65'
+```sh
+go build .       # creates seekerr
+go test ./...    # uses fake services, so it needs no keys
+go run . check   # uses config/seekerr.yaml
+docker build -t seekerr .
 ```
 
-  `revision` - Notify me about movies that are not approved but match revision rules
+The web interface is in [web](web) and uses SolidJS. It also needs Node, with the version of
+[web/.node-version](web/.node-version). `go build` works without it, and then has no page.
 
-  `limit` - Process only this number movies in the list
-
-  `exclude` - An list of expressions that exclude the movie from being added
-
-### Lists
-
-The base configuration for the lists is:
-
-```yaml
-  name_of_list:
-    # The type of the feed, support 3 types
-    type: rss | trakt | imdb
-    # special urls for trakt type trakt://movies/trending, trakt://movies/popular, trakt://movies/anticipated, trakt://movies/boxoffice
-    url: "http://feed-url.com"
-    guessIt: true # only for rss and if it's necessary to parse the title to get the correct movie name and year
-    # you can override the global filters for a specific feed
-    filter:  
+```sh
+cd web && npm ci && npm run build   # creates internal/web/dist
+npm test                            # tries the page in Chrome, with fake services
+cd .. && go build -tags web .       # seekerr with the page
 ```
 
-- RSS
+To work on the page with fake services, run
+`SEEKERR_DEMO=127.0.0.1:8484 go test -tags web -run TestDemo -timeout 0 ./internal/cli`, and `npm run dev` in `web`.
 
-```yaml
-    rarbg:
-      type: "rss"
-      url: "https://rarbgprx.org/rssdd_magnet.php?category=44"
-      guessIt: true
-```
-  
-- IMDB
+The page is in English, French and Portuguese. The texts are in [web/src/locales](web/src/locales), and the documentation in
+[docs/fr](docs/fr) and [docs/pt](docs/pt). Corrections and other languages are welcome.
 
-```yaml
-    imdb:
-      type: "imdb"
-      url: "https://www.imdb.com/list/ls016522954/?sort=list_order,asc&st_dt=&mode=detail&page=1&title_type=movie&user_rating=6.0%2C&ref_=ttls_ref_rt_usr"
-```
+Configuration files in `config/` are ignored by git, except for the sample, because they have keys.
 
-- Trakt
+## Credits and license
 
-```yaml
-    traktTrending:
-      type: "trakt" # rss | trakt | imdb
-      # special urls trakt://movies/trending, trakt://movies/popular, trakt://movies/anticipated, trakt://movies/boxoffice
-      url: "trakt://movies/trending"
+Seekerr is [MIT licensed](LICENSE), except for the [guessit](guessit) folder.
 
-    traktPublic:
-      type: "trakt" # rss | trakt | imdb
-      url: "https://trakt.tv/users/movistapp/lists/now-playing?sort=rank,asc"
-```
-
-### Notifications
-
-- Gotify
-
-```yaml
-notifications:
-  gotify:
-    webhook: "http://192.168.1.100:8070/message?token=XXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
-```
-
-- Slack
-
-```yaml
-  slack:
-    webhook: "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
-    events: ["ADDED_MOVIE","REVISION_MOVIE","FINISH_ALL_FEEDS"] # START_FEED, FINISH_FEED, FINISH_ALL_FEEDS, ADDED_MOVIE, leave empty for all
-```
-
-  Slack notification example:
-  
-  ![slack](https://user-images.githubusercontent.com/196953/78181877-fd144a00-745c-11ea-9832-0cdfbcb3be2c.jpg)
-
-### Logger
-
-```yaml
-logger:
-  level: info # panic,fatal,error,warn,info,debug,trace
-  timeFormat: "" # golang time format
-  color: true # active color on console
-  human: true # store log as human readable
-  file: "var/log/seekerr.%Y%m%d.log" # %Y%m%d is used for rotation. leave empty to disable file log
-```
-
-## Usage
-
-### Docker
-
-Using stable releases:
-
-```
-docker run -d --name='Seekerr' -v '<path to data>':'/config':'rw' 'lightglitch/seekerr:stable'
-```
-
-Using master:
-
-```
-docker run -d --name='Seekerr' -v '<path to data>':'/config':'rw' 'lightglitch/seekerr:latest'
-```
-
-You need to create your config file before running the docker image.
-
-### General
-
-```
-seekerr
-```
-
-```
-Tool to add new movies to Radarr using internet lists.
-You can filter, exclude and define the minimum ratings to add the movies you pretend.
-
-Usage:
-  seekerr [command]
-
-Available Commands:
-  help        Help about any command
-  import      Import the movies found in the lists to radarr.
-  version     Print the version number of seekerr
-
-Flags:
-      --config string   config file (default is config/seekerr.yaml)
-  -h, --help            help for seekerr
-
-Use "seekerr [command] --help" for more information about a command.
-```
-
-### Import
-
-```
-seekerr import --help
-```
-
-```
-Import the movies found in the lists to radarr.
-
-Usage:
-  seekerr import [flags]
-
-Flags:
-  -h, --help          help for import
-  -l, --list string   The name of the list to import (default "all")
-  -r, --revision      Notify me about movies that are not approved but match revision rules
-
-Global Flags:
-      --config string   config file (default is config/seekerr.yaml)
-```
-
-`-l`, `--list` -  The name of the list that is configured in the file seekerr.yaml. If empty imports all lists.
-
-
-### Cron
-
-```
-seekerr cron --help
-```
-
-```
-Import the movies found in the lists to radarr using the schedule on the config file.
-
-Usage:
-  seekerr cron [flags]
-
-Flags:
-  -h, --help              help for cron
-  -s, --schedule string   Run with this cron schedule
-
-Global Flags:
-      --config string   config file (default is config/seekerr.yaml)
-```
-
-### TODO
-
-- [ ] Tests
-- [ ] Support Series and Sonarr
-
-### References and Inspiration
-
-- [traktarr](https://github.com/l3uddz/traktarr/): Traktarr uses Trakt.tv to find shows and movies to add in to Sonarr and Radarr, respectively.
-- [Radarr](https://github.com/Radarr/Radarr): A fork of Sonarr to work with movies à la Couchpotato.
-
-
-- Seekerr logo used icons made by **phatplus** and **freepik** from [www.flaticon.com](https://www.flaticon.com/)
----
+- [GuessIt](https://github.com/guessit-io/guessit) by Rémi Alvergnat, Nicolas Wack and contributors: the `guessit`
+  package, which reads release names, is an adaptation of it. That folder has the same license, the
+  [LGPL v3 or later](guessit/LICENSE).
+- [traktarr](https://github.com/l3uddz/traktarr/), the inspiration for Seekerr.

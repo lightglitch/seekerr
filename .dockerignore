@@ -1,0 +1,12 @@
+# Local configuration files can have API keys, so only the sample goes to the image.
+config/*
+!config/seekerr.sample.yaml
+docker
+.git
+.github
+.idea
+dist
+internal/web/dist
+web/node_modules
+web/test-results
+var

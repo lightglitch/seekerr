@@ -1,0 +1,29 @@
+name: Test
+on:
+  pull_request:
+  workflow_call: # the other workflows run it first
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: web
+      - run: go vet ./... && go vet -tags web ./...
+      - run: npm test
+        working-directory: web
+      - run: go test -race ./...
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

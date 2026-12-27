@@ -1,0 +1,21 @@
+{
+	# Without a server that the internet can reach, uncomment this. Caddy then makes its own
+	# certificates, and browsers show a warning until you trust them.
+	# local_certs
+}
+
+auth.{$DOMAIN} {
+	reverse_proxy tinyauth:3000
+}
+
+seekerr.{$DOMAIN} {
+	route {
+		# Only Tinyauth may say who you are.
+		request_header -Remote-*
+		forward_auth tinyauth:3000 {
+			uri /api/auth/caddy
+			copy_headers Remote-User Remote-Name Remote-Email
+		}
+		reverse_proxy seekerr:8484
+	}
+}

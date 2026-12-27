@@ -1,0 +1,12 @@
+version: "2"
+linters:
+  enable:
+    - gocritic
+    - gocyclo
+  settings:
+    gocyclo:
+      min-complexity: 15
+formatters:
+  enable:
+    - gofmt
+    - goimports

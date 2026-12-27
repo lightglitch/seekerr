@@ -19,3 +19,12 @@
 /config/seekerr.yaml
 /*.iml
 /dist
+
+# Local configuration files can have API keys
+/config/*
+!/config/seekerr.sample.yaml
+/docker/seekerr.yaml
+/docker-compose.override.yml
+/internal/web/dist
+/web/node_modules
+/web/test-results

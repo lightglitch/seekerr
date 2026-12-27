@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>seekerr</Name>
+  <Repository>lightglitch/seekerr:stable</Repository>
+  <Registry>https://hub.docker.com/r/lightglitch/seekerr/</Registry>
+  <Branch>
+    <Tag>stable</Tag>
+    <TagDescription>The last release</TagDescription>
+  </Branch>
+  <Branch>
+    <Tag>edge</Tag>
+    <TagDescription>The newest changes, before their release</TagDescription>
+  </Branch>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Shell>sh</Shell>
+  <Support>https://github.com/lightglitch/seekerr/issues</Support>
+  <Project>https://github.com/lightglitch/seekerr</Project>
+  <ReadMe>https://github.com/lightglitch/seekerr/blob/master/docs/unraid.md</ReadMe>
+  <Overview>Adds good movies to Radarr and good series to Sonarr, from lists on the internet such as MDBList, TMDB, Trakt, Letterboxd, AniList and RSS feeds. It checks the ratings of each title, and only adds the ones that pass your filters. Set it up in its web UI. You need Radarr, Sonarr or both, and a free MDBList key.</Overview>
+  <Category>Downloaders: MediaApp:Video MediaApp:Other</Category>
+  <WebUI>http://[IP]:[PORT:8484]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/lightglitch/seekerr/master/unraid/seekerr.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/lightglitch/seekerr/master/unraid/icon.png</Icon>
+  <Requires>Radarr, Sonarr or both, and a free MDBList key.</Requires>
+  <Config Name="Web UI" Target="8484" Default="8484" Mode="tcp" Description="Port of the web UI. It has no sign-in, so do not open it to the internet." Type="Port" Display="always" Required="true" Mask="false">8484</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/seekerr" Mode="rw" Description="The configuration, history and logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/seekerr</Config>
+  <Config Name="Turn on the web UI" Target="SEEKERR_WEB_ENABLED" Default="true|false" Mode="" Description="Without it, create the configuration yourself." Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Names of the web UI" Target="SEEKERR_WEB_HOSTS" Default="" Mode="" Description="Only behind a proxy: the name that you gave the web UI, such as seekerr.example.com." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User that owns the files." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group that owns the files." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="022" Mode="" Description="Permissions of new files." Type="Variable" Display="advanced" Required="false" Mask="false">022</Config>
+</Container>

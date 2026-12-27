@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 218 218">
+  <mask id="mark" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+    <!-- The magnifying glass. -->
+    <circle cx="110" cy="110" r="85" fill="#fff"/>
+    <path d="M171 171 213 213" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
+    <!-- The clapperboard, with its bar open. -->
+    <path d="M60 101h100v52a11 11 0 0 1-11 11H71a11 11 0 0 1-11-11z"/>
+    <g transform="rotate(-15 60 98)">
+      <rect x="60" y="71" width="100" height="25" rx="4"/>
+      <path d="M74.5 97 85.5 70h20l-11 27zM114.5 97l11-27h20l-11 27z" fill="#fff"/>
+    </g>
+    <path d="M99.5 118.5 125 133 99.5 147.5z" fill="#fff" stroke="#fff" stroke-width="5.5" stroke-linejoin="round"/>
+  </mask>
+  <rect width="256" height="256" mask="url(#mark)"/>
+</svg>
