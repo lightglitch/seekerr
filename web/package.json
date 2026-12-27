@@ -27,6 +27,7 @@
     "@solidjs/vite-plugin": "3.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "24.19.5",
+    "highlight.js": "11.13.0",
     "marked": "18.4.4",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",

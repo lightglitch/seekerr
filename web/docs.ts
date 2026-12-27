@@ -1,11 +1,28 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { marked } from "marked"
+import highlighter from "highlight.js/lib/core"
+import bash from "highlight.js/lib/languages/bash"
+import yaml from "highlight.js/lib/languages/yaml"
+import { Marked } from "marked"
 import type { Plugin } from "vite"
 
 const folder = resolve(import.meta.dirname, "../docs")
 const repository = "https://github.com/lightglitch/seekerr/blob/master/"
+
+highlighter.registerLanguage("sh", bash)
+highlighter.registerLanguage("yaml", yaml)
+
+// The colours of the examples are in app.css.
+const marked = new Marked({
+  renderer: {
+    code({ text, lang = "" }) {
+      if (!highlighter.getLanguage(lang)) return false
+      const { value } = highlighter.highlight(text, { language: lang })
+      return `<pre><code>${value}\n</code></pre>\n`
+    }
+  }
+})
 
 /** docs makes the module "virtual:docs" of the Markdown files in the docs folder. */
 export const docs = (): Plugin => ({

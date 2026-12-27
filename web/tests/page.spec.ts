@@ -548,6 +548,23 @@ test("the documentation has a table of contents", async ({ page }) => {
   await expect(heading("Filters")).toBeInViewport()
 })
 
+test("the examples of the documentation have colours", async ({ page }) => {
+  await page.goto("/#docs/filters")
+  const example = page.getByRole("article").locator("pre").first()
+  await expect(example).toContainText("minImdb: 7\n")
+  const color = (selector: string) =>
+    example
+      .locator(selector)
+      .first()
+      .evaluate((part) => getComputedStyle(part).color)
+  const [name, value] = [await color(".hljs-attr"), await color(".hljs-number")]
+  expect(name).not.toBe(value)
+  await page.evaluate(() => {
+    document.documentElement.dataset.color = "rose"
+  })
+  expect(await color(".hljs-attr")).not.toBe(name)
+})
+
 test("a page that is older than Seekerr loads again", async ({ page }) => {
   let missing = 1
   let asked = 0
@@ -624,6 +641,9 @@ test("the texts of all themes are easy to read", async ({ page }) => {
       ["muted-foreground", "card"],
       ["muted-foreground", "muted"],
       ["primary-foreground", "primary"],
+      ["primary", "muted"],
+      ["success", "muted"],
+      ["warning", "muted"],
       ["destructive", "card"],
       ["primary", "card", "primary/0.12"],
       ["success", "card", "success/0.12"],
