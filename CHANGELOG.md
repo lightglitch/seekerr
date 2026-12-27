@@ -25,16 +25,16 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Events `ADDED_SERIES`, and `PROBLEMS` for lists and services that stop working.
 - Setting `importer.nearMisses` and event `NEAR_MISSES`, for items with only one score that is a bit too low.
 - Warnings about unknown settings, to find typing mistakes.
-- A web page for `seekerr cron`, off by default, with the progress, the history, the settings and
+- A web interface for `seekerr cron`, off by default, with the progress, the history, the settings and
   buttons to start imports. It has six colour themes, light and dark, and works on phones.
   Titles have a poster, a synopsis, ratings (green or red, when the filter has a minimum) and links
   to other sites, and the status highlights the best new one.
 - A button on the page adds a near miss to Radarr or Sonarr after all.
 - The page has a form for the schedule, which shows the next imports.
-- The first setup can be done on the web page, when it is on and there is no configuration yet.
+- The first setup can be done in the web interface, when it is on and there is no configuration yet.
 - An Unraid template. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
-- Documentation of every page and setting, in the `docs` folder and on the web page.
-- An example with a sign-in for the web page, with Tinyauth and Caddy.
+- Documentation of every page and setting, in the `docs` folder and in the web interface.
+- An example with a sign-in for the web interface, with Tinyauth and Caddy.
 - A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.
 - Tests, and checks for every pull request.
 

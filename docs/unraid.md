@@ -25,7 +25,7 @@ The page shows what is missing. Nothing is imported until you save.
 3. **Lists** and **Filters**: there is one list of movies to start with. Remove it if you only use Sonarr, and add a
    list of series.
 4. Choose **Save** at the bottom.
-5. Choose **Dry run** at the top. The [history](web-page.md#history) then shows what an import would add.
+5. Choose **Dry run** at the top. The [history](web-interface.md#history) then shows what an import would add.
 
 After this, it imports every two hours. You can choose other hours or days in **Schedule**.
 
@@ -34,7 +34,7 @@ After this, it imports every two hours. You can choose other hours or days in **
 ## Upgrading from version 1
 
 1. Make a copy of `/mnt/user/appdata/seekerr`.
-2. Download the template as above. It adds the port, the web page and the owner of the files to the container.
+2. Download the template as above. It adds the port, the web interface and the owner of the files to the container.
 3. In **Add Container**, choose the new template. Set the same appdata folder and name as before, so that Unraid replaces the
    old container.
 4. Read [what changed](migrating-to-v2.md). The configuration still works, and the page shows its mistakes.

@@ -1,22 +1,9 @@
-# Web page
+# Web interface
 
 `seekerr cron` can serve a page that shows what the imports do, and where you can change the settings. The pictures here
 have sample data.
 
 ![The status page](images/status.png)
-
-- [Turn it on](#turn-it-on)
-- [Status](#status)
-- [History](#history)
-- [Lists](#lists)
-- [Filters](#filters)
-- [Radarr and Sonarr](#radarr-and-sonarr)
-- [Data services](#data-services)
-- [Notifications](#notifications)
-- [Schedule](#schedule)
-- [Saving changes](#saving-changes)
-- [Themes and phones](#themes-and-phones)
-- [Privacy and safety](#privacy-and-safety)
 
 ## Turn it on
 

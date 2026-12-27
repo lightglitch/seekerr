@@ -1,7 +1,7 @@
 # Notifications
 
 Seekerr can send messages to Discord, Gotify, Slack and Telegram. Each service has its own webhook and events. You can edit
-them on the [web page](web-page.md#notifications), or in the configuration file:
+them in the [web interface](web-interface.md#notifications), or in the configuration file:
 
 ```yaml
 notifications:

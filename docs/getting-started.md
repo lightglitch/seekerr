@@ -19,7 +19,7 @@ docker compose up -d                               # imports every two hours
 On Linux, Docker creates the configuration as root: run `sudo chown $USER config/seekerr.yaml` to edit it.
 
 You can also do this in the browser: set `SEEKERR_WEB_ENABLED` to `true` and publish port 8484 before the first start, and the
-[web page](web-page.md) shows what is missing.
+[web interface](web-interface.md) shows what is missing.
 
 To run Seekerr as another user, set `PUID` and `PGID`. The files in `config` then belong to that user. For Unraid, see
 [its own page](unraid.md).
@@ -50,6 +50,6 @@ Use `--config file` for a configuration that is not in `config/seekerr.yaml`, an
 
 ## Next
 
-1. Turn on the [web page](web-page.md) to see what the imports do.
+1. Turn on the [web interface](web-interface.md) to see what the imports do.
 2. Add [lists](lists.md) and choose your [filters](filters.md).
 3. Get [notifications](notifications.md).

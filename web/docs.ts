@@ -17,10 +17,10 @@ export const docs = (): Plugin => ({
     for (const name of files) this.addWatchFile(resolve(folder, name))
 
     // The table of the README has the pages in their order.
-    const pages = [{ name: "", title: "Overview", html: html("README") }]
+    const pages = [{ name: "", title: "Overview", ...content("README") }]
     const links = read("README").matchAll(/^\| \[(.+?)\]\((.+?)\.md\)/gm)
     for (const [, title, name] of links) {
-      pages.push({ name: name!, title: title!, html: html(name!) })
+      pages.push({ name: name!, title: title!, ...content(name!) })
     }
 
     // Vite adds the pictures to the build, and gives them their final names.
@@ -43,7 +43,7 @@ export const docs = (): Plugin => ({
 const read = (name: string) =>
   readFileSync(resolve(folder, name + ".md"), "utf8").replaceAll("\r\n", "\n")
 
-/** address of a part of the page, such as "docs/web-page/lists". */
+/** address of a part of the page, such as "docs/web-interface/lists". */
 const address = (name: string, heading = "") =>
   [
     "docs",
@@ -58,6 +58,18 @@ const slug = (heading: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N} _-]/gu, "")
     .replaceAll(" ", "-")
+
+/** content has the page and its headings, for the table of contents. */
+function content(name: string) {
+  const page = html(name)
+  const found = page.matchAll(/<h([34]) id="([^"]+)">(.*?)<\/h\d>/g)
+  const headings = [...found].map(([, level, id, text]) => ({
+    id: id!,
+    title: text!.replace(/<[^>]+>/g, ""), // it is still HTML, with "&amp;"
+    sub: level === "4"
+  }))
+  return { html: page, headings }
+}
 
 function html(name: string) {
   return (marked.parse(read(name), { async: false }) as string)

@@ -14,7 +14,7 @@ services:
       # PGID: 1000
       # Keys can be here instead of in the file:
       # SEEKERR_SERVICES_RADARR_APIKEY: ""
-      # The web page has no sign-in, so read docs/web-page.md before you turn it on:
+      # The web interface has no sign-in, so read docs/web-interface.md before you turn it on:
       # SEEKERR_WEB_ENABLED: "true"
     # ports:
     #   - "8484:8484"

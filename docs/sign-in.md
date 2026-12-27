@@ -1,6 +1,6 @@
-# Add a sign-in to the web page
+# Add a sign-in to the web interface
 
-The [web page](web-page.md) has no sign-in of its own. A proxy in front of it can ask for one. This guide uses
+The [web interface](web-interface.md) has no sign-in of its own. A proxy in front of it can ask for one. This guide uses
 [Tinyauth](https://github.com/tinyauthapp/tinyauth) for the sign-in and [Caddy](https://caddyserver.com) as the proxy. All files are in
 [examples/tinyauth](../examples/tinyauth).
 

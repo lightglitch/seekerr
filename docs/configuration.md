@@ -1,12 +1,12 @@
 # Configuration
 
 The configuration is one YAML file, `config/seekerr.yaml`. `seekerr init` creates it, and you can change it in an editor
-or on the [web page](web-page.md). [The sample](../config/seekerr.sample.yaml) has every setting with an explanation.
+or in the [web interface](web-interface.md). [The sample](../config/seekerr.sample.yaml) has every setting with an explanation.
 
 | Section | What it has |
 | --- | --- |
 | `cron` | [When to import](#schedule) |
-| `web` | The [web page](web-page.md) |
+| `web` | The [web interface](web-interface.md) |
 | `logger` | How much to log, and in which file |
 | `services` | Radarr, Sonarr and the [data services](#keys), with their keys |
 | `notifications` | [Where to send messages](notifications.md) |
@@ -14,7 +14,7 @@ or on the [web page](web-page.md). [The sample](../config/seekerr.sample.yaml) h
 
 After a change, run `seekerr check`. It finds mistakes and tests your keys, services and lists.
 
-A change in an editor needs a restart of `seekerr cron`. A change on the web page does not.
+A change in an editor needs a restart of `seekerr cron`. A change in the web interface does not.
 
 ## Keys
 

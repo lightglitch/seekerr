@@ -16,7 +16,7 @@ filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or
 
 - [Getting started](docs/getting-started.md), with all commands
 - [Unraid](docs/unraid.md)
-- [Web page](docs/web-page.md), and how to [add a sign-in](docs/sign-in.md)
+- [Web interface](docs/web-interface.md), and how to [add a sign-in](docs/sign-in.md)
 - [Configuration](docs/configuration.md): keys, schedule and environment variables
 - [Lists](docs/lists.md), [filters](docs/filters.md) and [notifications](docs/notifications.md)
 - [Upgrading from version 1](docs/migrating-to-v2.md)
@@ -69,7 +69,7 @@ importer:
 
 Keys can also come from environment variables: `services.radarr.apiKey` is `SEEKERR_SERVICES_RADARR_APIKEY`.
 
-To see and change everything in the browser, turn on the [web page](docs/web-page.md). It has no sign-in, so only use it in
+To see and change everything in the browser, turn on the [web interface](docs/web-interface.md). It has no sign-in, so only use it in
 a network that you trust, or [add one](docs/sign-in.md).
 
 ## Development
@@ -83,7 +83,7 @@ go run . check   # uses config/seekerr.yaml
 docker build -t seekerr .
 ```
 
-The web page is in [web](web) and uses SolidJS. It also needs Node, with the version of
+The web interface is in [web](web) and uses SolidJS. It also needs Node, with the version of
 [web/.node-version](web/.node-version). `go build` works without it, and then has no page.
 
 ```sh

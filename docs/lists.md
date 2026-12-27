@@ -1,6 +1,6 @@
 # Lists
 
-A list is where Seekerr finds titles. You can edit them on the [web page](web-page.md#lists), or in the configuration
+A list is where Seekerr finds titles. You can edit them in the [web interface](web-interface.md#lists), or in the configuration
 file, under `importer.lists`:
 
 ```yaml

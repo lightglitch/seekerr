@@ -477,12 +477,12 @@ test("the documentation is part of the page", async ({ page }) => {
   const menu = page.getByRole("navigation", { name: "Documentation" })
   await text.getByRole("link", { name: "Add a sign-in" }).click()
   await expect(
-    text.getByRole("heading", { name: "Add a sign-in to the web page" })
+    text.getByRole("heading", { name: "Add a sign-in to the web interface" })
   ).toBeVisible()
 
   // A link to a heading of another page goes there.
   await menu.getByRole("link", { name: "Notifications" }).click()
-  await page.goto("/#docs/web-page/themes-and-phones")
+  await page.goto("/#docs/web-interface/themes-and-phones")
   await expect(
     text.getByRole("heading", { name: "Themes and phones" })
   ).toBeInViewport()
@@ -518,6 +518,33 @@ test("the documentation is part of the page", async ({ page }) => {
         "page"
       )
   }
+})
+
+test("the documentation has a table of contents", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.goto("/#docs/web-interface")
+  const contents = page.getByRole("navigation", { name: "On this page" })
+  const link = (name: string) =>
+    contents.getByRole("link", { name, exact: true })
+  const heading = (name: string) =>
+    page.getByRole("article").getByRole("heading", { name, exact: true })
+
+  // The last one is too short to reach the top of the window.
+  for (const name of ["Filters", "Privacy and safety"]) {
+    await link(name).click()
+    await expect(heading(name)).toBeInViewport()
+    await expect(link(name)).toHaveAttribute("aria-current", "location")
+  }
+  await heading("History").evaluate((h) => h.scrollIntoView())
+  await expect(link("History")).toHaveAttribute("aria-current", "location")
+  await expect(contents.locator("[aria-current]")).toHaveCount(1)
+
+  // On a small screen it is folded.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(link("Filters")).toBeHidden()
+  await page.getByText("On this page").filter({ visible: true }).click()
+  await link("Filters").click()
+  await expect(heading("Filters")).toBeInViewport()
 })
 
 test("a page that is older than Seekerr loads again", async ({ page }) => {
@@ -632,7 +659,7 @@ const pages = [
   "notifications",
   "general",
   "docs",
-  "docs/web-page",
+  "docs/web-interface",
   "docs/lists",
   "docs/configuration"
 ]
