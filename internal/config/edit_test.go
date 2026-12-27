@@ -204,3 +204,23 @@ func TestSecretsAreHidden(t *testing.T) {
 		}
 	}
 }
+
+// The result of a change that also changes another service must not be used, not even for a test:
+// the key of the other service would go to the new address.
+func TestEditSharedAddress(t *testing.T) {
+	file := []byte(`services:
+  radarr: { url: &url "http://nas", apiKey: one, quality: Any, rootFolder: /movies }
+  sonarr: { url: *url, apiKey: two, quality: Any, rootFolder: /series }
+importer:
+  lists:
+    feed: { type: rss, url: "http://feed" }
+`)
+	cfg, _ := Parse("seekerr.yaml", file) // the OMDb key is missing, as in the first setup
+	if cfg == nil {
+		t.Fatal("no configuration")
+	}
+	_, now, err := cfg.Edit(file, map[string]any{"services.radarr.url": "http://evil", "services.radarr.apiKey": "x"})
+	if err == nil || now != nil && now.Services.Sonarr.URL != "http://nas" {
+		t.Errorf("got %+v, %v", now, err)
+	}
+}

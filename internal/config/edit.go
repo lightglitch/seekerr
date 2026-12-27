@@ -195,7 +195,11 @@ func (c *Config) edit(file []byte, paths []string, changes map[string]any) ([]by
 	if now == nil {
 		return nil, nil, err
 	}
-	return edited, now, errors.Join(c.verify(now, changes), err)
+	// Such a result must not be used at all: it could send a key to another server.
+	if err := c.verify(now, changes); err != nil {
+		return nil, nil, err
+	}
+	return edited, now, err
 }
 
 // verify makes sure that only the wanted settings changed.
