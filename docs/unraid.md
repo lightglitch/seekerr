@@ -1,6 +1,6 @@
 # Unraid
 
-You need version 2 of Seekerr, Radarr or Sonarr, and a [free OMDb key](https://www.omdbapi.com/apikey.aspx).
+You need version 2 of Seekerr, Radarr or Sonarr, and a [free MDBList key](https://mdblist.com/preferences/#api).
 
 ## Install
 
@@ -21,7 +21,7 @@ The page shows what is missing. Nothing is imported until you save.
 
 1. **Radarr and Sonarr**: enter the address and API key of one or both, such as `http://192.168.1.100:7878`. `localhost` does
    not work, because that is the container itself. Choose **Test connection**, then the quality profile and root folder.
-2. **Data services**: enter the OMDb key.
+2. **Data services**: enter the MDBList key. A key of OMDb is a good backup.
 3. **Lists** and **Filters**: there is one list of movies to start with. Remove it if you only use Sonarr, and add a
    list of series.
 4. Choose **Save** at the bottom.

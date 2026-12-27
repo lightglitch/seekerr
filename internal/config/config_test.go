@@ -90,7 +90,7 @@ func TestProblemsAreReportedTogether(t *testing.T) {
 	if err == nil {
 		t.Fatal("no error")
 	}
-	for _, want := range []string{"cron", "both url and apiKey", "omdb.apiKey", "sonarr.monitor", "at least one list"} {
+	for _, want := range []string{"cron", "both url and apiKey", "mdblist.apiKey", "sonarr.monitor", "at least one list"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("%q is missing from:\n%v", want, err)
 		}

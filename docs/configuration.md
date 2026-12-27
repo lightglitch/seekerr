@@ -21,8 +21,8 @@ A change in an editor needs a restart of `seekerr cron`. A change on the web pag
 | Service | Needed for | Where to get the key |
 | --- | --- | --- |
 | Radarr, Sonarr | Adding movies and series. One of them is needed | In Radarr or Sonarr, under Settings, General |
-| `omdb` | Ratings of IMDb, Rotten Tomatoes and Metacritic. Always needed | [omdbapi.com](https://www.omdbapi.com/apikey.aspx), free for 1000 calls a day |
-| `mdblist` | Ratings of Trakt and Letterboxd. Lists of MDBList do not need it | [MDBList preferences](https://mdblist.com/preferences/#api), free |
+| `mdblist` | The ratings. It or `omdb` is needed, see [where the ratings come from](filters.md#where-the-ratings-come-from). Lists of MDBList do not need it | [MDBList preferences](https://mdblist.com/preferences/#api), free for 1000 calls a day |
+| `omdb` | The backup for the ratings | [omdbapi.com](https://www.omdbapi.com/apikey.aspx), free for 1000 calls a day |
 | `tmdb` | Lists of type `tmdb` | [TMDB settings](https://www.themoviedb.org/settings/api), free |
 | `trakt` | Lists of type `trakt` | The client ID of an [application](https://trakt.tv/oauth/applications) |
 
@@ -48,4 +48,4 @@ Settings outside of filters and lists can come from the environment, which is us
 ## Saved data
 
 Seekerr keeps ratings, what it already told you and the last 100 imports in a database next to the configuration, such as
-`seekerr.db`. So a restart does not repeat messages, or use up the daily limit of OMDb. You can delete it.
+`seekerr.db`. So a restart does not repeat messages, or use up the daily limits of MDBList and OMDb. You can delete it.

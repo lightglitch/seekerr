@@ -43,6 +43,11 @@ func (r Ratings) Sites() int {
 	return count
 }
 
+// Critics is the number of scores that every service has, for Item.CountRatings.
+func (r Ratings) Critics() int {
+	return Ratings{Imdb: r.Imdb, RottenTomatoes: r.RottenTomatoes, Metacritic: r.Metacritic}.Sites()
+}
+
 // Item is a movie or series found in a list.
 //
 // Filter rules use these field names, so renaming one breaks the configuration of users.

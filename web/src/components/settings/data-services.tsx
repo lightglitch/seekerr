@@ -15,7 +15,8 @@ type Service = {
   link?: string
   /** The type of the lists that need this service. */
   list?: string
-  needed?: boolean
+  /** The key that makes this one optional. */
+  unless?: string
 }
 
 const groups: { name: string; about: string; services: Service[] }[] = [
@@ -24,18 +25,19 @@ const groups: { name: string; about: string; services: Service[] }[] = [
     about: "Where the scores for your filters come from.",
     services: [
       {
-        name: "OMDb",
+        name: "MDBList",
         about:
-          "IMDb, Rotten Tomatoes and Metacritic. Seekerr does not work without it.",
-        path: "services.omdb.apiKey",
-        link: "https://www.omdbapi.com/apikey.aspx",
-        needed: true
+          "The main one: IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd.",
+        path: "services.mdblist.apiKey",
+        link: "https://mdblist.com/preferences/#api",
+        unless: "services.omdb.apiKey"
       },
       {
-        name: "MDBList",
-        about: "Trakt and Letterboxd, and scores that OMDb does not have.",
-        path: "services.mdblist.apiKey",
-        link: "https://mdblist.com/preferences/#api"
+        name: "OMDb",
+        about:
+          "The backup, for titles that MDBList does not know or when its daily limit is reached. It has no Trakt and Letterboxd.",
+        path: "services.omdb.apiKey",
+        link: "https://www.omdbapi.com/apikey.aspx"
       },
       {
         name: "AniList",
@@ -112,7 +114,7 @@ export const DataServices = (props: { draft: Draft }) => (
 const State = (props: { draft: Draft; service: Service }) => {
   const set = () => !!props.draft.get(props.service.path ?? "")
   const needed = () =>
-    props.service.needed ||
+    (!!props.service.unless && !props.draft.get(props.service.unless)) ||
     (!!props.service.list &&
       props.draft
         .lists()

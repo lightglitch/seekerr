@@ -40,15 +40,14 @@ func TestEnrich(t *testing.T) {
 	client := New("key", &httpx.Client{})
 	client.URL = serve(t, &calls)
 
-	item := media.Item{Type: media.Movie, Imdb: "tt1", ImdbVotes: 1000, Ratings: media.Ratings{Imdb: 7.9}}
+	item := media.Item{Type: media.Movie, Imdb: "tt1", Ratings: media.Ratings{Anilist: 80}}
 	for range 2 {
 		if err := client.Enrich(t.Context(), &item); err != nil {
 			t.Fatal(err)
 		}
 	}
-	// What OMDb found stays.
-	want := media.Ratings{Imdb: 7.9, Metacritic: 70, Trakt: 79, Letterboxd: 4.1}
-	if item.Ratings != want || item.ImdbVotes != 1000 || item.CountRatings != 0 {
+	want := media.Ratings{Anilist: 80, Imdb: 8.1, Metacritic: 70, Trakt: 79, Letterboxd: 4.1}
+	if item.Ratings != want || item.ImdbVotes != 900 || item.CountRatings != 2 {
 		t.Errorf("got %+v", item)
 	}
 	if calls != 1 {
@@ -73,5 +72,16 @@ func TestWrongKey(t *testing.T) {
 	item := media.Item{Type: media.Movie, Imdb: "tt1"}
 	if err := client.Enrich(t.Context(), &item); !errors.Is(err, media.ErrRefused) || strings.Contains(err.Error(), "SECRET") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestLanguages(t *testing.T) {
+	for code, want := range map[string]string{
+		"ja": "Japanese", "en": "English", "pt": "Portuguese", "ko": "Korean", "nb": "Norwegian", "no": "Norwegian",
+		"zh": "Chinese Mandarin", "cn": "Chinese Cantonese", "": "", "xx": "", "??": "",
+	} {
+		if got := strings.Join(languages(code), " "); got != want {
+			t.Errorf("%q is %q, want %q", code, got, want)
+		}
 	}
 }

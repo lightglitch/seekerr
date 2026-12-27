@@ -16,10 +16,11 @@ import (
 
 // Client gets ratings. It remembers answers for a day, because free keys have a daily limit.
 type Client struct {
-	URL   string
-	key   string
-	http  *httpx.Client
-	Cache cache.Cache[*answer] // nil when not found
+	URL     string
+	key     string
+	http    *httpx.Client
+	Cache   cache.Cache[*answer] // nil when not found
+	refusal cache.Refusal
 }
 
 // New creates a client.
@@ -58,6 +59,9 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 	if a, ok := c.Cache.Get(key); ok {
 		return a, nil
 	}
+	if err := c.refusal.Err(); err != nil {
+		return nil, err
+	}
 	query["apikey"] = c.key
 
 	a := &answer{}
@@ -66,7 +70,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		var status *httpx.StatusError
 		errors.As(err, &status)
 		_ = json.Unmarshal(status.Body, a)
-		return nil, fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error)
+		return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error))
 	}
 	if err != nil {
 		return nil, err
@@ -75,7 +79,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		message := strings.ToLower(a.Error)
 		switch {
 		case strings.Contains(message, "limit"), strings.Contains(message, "api key"):
-			return nil, fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error)
+			return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error))
 		case strings.Contains(message, "not found"), strings.Contains(message, "incorrect imdb id"):
 			a = nil
 		default:

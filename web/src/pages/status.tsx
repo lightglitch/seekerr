@@ -30,7 +30,7 @@ const steps: [address: string, name: string, about: string][] = [
   [
     "services",
     "Data services",
-    "Enter your OMDb key, which is free. The other keys are optional."
+    "Enter your MDBList key, which is free. The other keys are optional."
   ],
   ["lists", "Lists", "There is one list of movies to start with."],
   ["filters", "Filters", "Choose how good a title must be."]

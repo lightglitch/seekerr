@@ -15,6 +15,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
+	"github.com/lightglitch/seekerr/v2/internal/omdb"
 )
 
 func checkCommand(path *string) *cobra.Command {
@@ -89,8 +90,8 @@ func checkNotifications(ctx context.Context, cfg *config.Config, app *importer.I
 }
 
 func checkRatings(ctx context.Context, app *importer.Importer, report func(name, detail string, err error)) {
-	known := media.Item{Type: media.Movie, Imdb: "tt0111161"}
-	for _, ratings := range app.Ratings {
+	for _, ratings := range append(slices.Clone(app.Ratings), app.Backup) {
+		known := media.Item{Type: media.Movie, Imdb: "tt0111161"}
 		switch ratings.(type) {
 		case *mdblist.Client:
 			err := ratings.Enrich(ctx, &known)
@@ -106,7 +107,7 @@ func checkRatings(ctx context.Context, app *importer.Importer, report func(name,
 				err = errors.New("the score of a famous anime is missing")
 			}
 			report("AniList", fmt.Sprintf(", such as %d for Cowboy Bebop", anime.Ratings.Anilist), err)
-		default:
+		case *omdb.Client:
 			report("OMDb", "", ratings.Enrich(ctx, &known))
 		}
 	}

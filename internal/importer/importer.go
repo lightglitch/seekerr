@@ -53,6 +53,7 @@ type Importer struct {
 		Read(ctx context.Context, list lists.List) ([]media.Item, error)
 	}
 	Ratings  []Ratings // each one adds to the ones before
+	Backup   Ratings   // for what the first one does not give. It is optional
 	Notifier interface {
 		Send(ctx context.Context, event notify.Event) (delivered int, err error)
 	}
@@ -271,12 +272,18 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 	i.Logger.Info().Str("list", list.Name).Int("items", len(items)).Msg("Processing list.")
 
 	var results []Result
+	var unknown error
 	for n, item := range items {
 		i.progress(list.Name, n, len(items))
 		if shelves[item.Type] == nil {
 			continue
 		}
 		result, err := i.runItem(ctx, list, shelves[item.Type], item, options)
+		if errors.Is(err, errWaiting) {
+			i.Logger.Info().Str("list", list.Name).Msgf("[WAITING] %s", item)
+			unknown = cmp.Or(unknown, err)
+			continue
+		}
 		if err != nil {
 			return results, err
 		}
@@ -291,7 +298,7 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 		event.Str("list", list.Name).Msgf("[%s] %s", strings.ToUpper(string(result.Outcome)), result.Item)
 	}
 	i.sendSummary(ctx, options, notify.FinishFeed, list.Name, results)
-	return results, nil
+	return results, unknown
 }
 
 // runItem decides what to do with an item. An error stops the import.
@@ -300,7 +307,7 @@ func (i *Importer) runItem(ctx context.Context, list List, s *shelf, item media.
 	outcome, reason, err := j.run(ctx)
 	switch {
 	case err == nil:
-	case ctx.Err() != nil || errors.Is(err, media.ErrRefused):
+	case ctx.Err() != nil || errors.Is(err, media.ErrRefused) || errors.Is(err, errWaiting):
 		return Result{}, err
 	case errors.Is(err, media.ErrNotFound): // feeds have shows, box sets and misread names
 		outcome, reason = Rejected, "no clear match in "+s.Name()
@@ -345,7 +352,7 @@ func (j *job) identify(ctx context.Context) (Outcome, error) {
 	if outcome := j.known(); outcome != "" {
 		return outcome, nil
 	}
-	// OMDb needs the IMDb ID, which feeds do not have, and rules for series can use what Sonarr knows.
+	// The ratings need an ID, which feeds do not have, and rules for series can use what Sonarr knows.
 	if j.item.Imdb == "" || j.item.Type == media.Series {
 		if err := j.lookup(ctx); err != nil {
 			return "", err
@@ -370,16 +377,6 @@ func (j *job) known() Outcome {
 	return ""
 }
 
-func (j *job) rate(ctx context.Context) error {
-	for _, ratings := range j.Ratings {
-		// The filter decides about items without ratings.
-		if err := ratings.Enrich(ctx, &j.item); err != nil && !errors.Is(err, media.ErrNotFound) {
-			return err
-		}
-	}
-	return nil
-}
-
 func (j *job) lookup(ctx context.Context) error {
 	if j.candidate != nil {
 		return nil
@@ -399,7 +396,7 @@ func (j *job) reject(ctx context.Context) (reason string, nearMiss bool, err err
 	if reason == "" || j.item.Runtime != 0 {
 		return reason, nearMiss, nil
 	}
-	// OMDb often has no runtime for new titles. Ask the library when that can make a difference.
+	// The rating services often have no runtime for new titles. Ask the library when that can make a difference.
 	usual := j.item
 	usual.Runtime = 120
 	if other, close := f.Reject(usual); other != "" && !close {

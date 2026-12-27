@@ -77,9 +77,12 @@ func (a *webApp) Overview() web.Overview {
 }
 
 func overview(cfg *config.Config) web.Overview {
-	o := web.Overview{Version: versionNumber(), Warnings: append([]string{}, cfg.Warnings...), Ratings: []string{"OMDb"}, Lists: []web.List{}}
+	o := web.Overview{Version: versionNumber(), Warnings: append([]string{}, cfg.Warnings...), Ratings: []string{}, Lists: []web.List{}}
 	if cfg.Services.Mdblist.APIKey != "" {
 		o.Ratings = append(o.Ratings, "MDBList")
+	}
+	if cfg.Services.Omdb.APIKey != "" {
+		o.Ratings = append(o.Ratings, "OMDb")
 	}
 	if cfg.Importer.NeedsAnilist() {
 		o.Ratings = append(o.Ratings, "AniList")

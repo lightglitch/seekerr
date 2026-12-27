@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -36,13 +37,14 @@ type world struct {
 	messages  []string          // bodies sent to Slack
 	ratings   map[string]string // IMDb ID to IMDb rating
 	omdbCalls int
-	slow      time.Duration // of OMDb
+	refused   map[string]int // calls with an error from "broken", by service
+	slow      time.Duration  // of OMDb
 
 	omdbRuntime, runtime string // minutes, in OMDb and Radarr
 }
 
 func newWorld(t *testing.T) *world {
-	w := &world{library: "[]", excluded: "[]", broken: map[string]int{}, ratings: map[string]string{}, omdbRuntime: "100 min", runtime: "0"}
+	w := &world{library: "[]", excluded: "[]", broken: map[string]int{}, refused: map[string]int{}, ratings: map[string]string{}, omdbRuntime: "100 min", runtime: "0"}
 	w.Server = httptest.NewServer(w)
 	t.Cleanup(w.Close)
 	return w
@@ -54,6 +56,8 @@ func imdbID(title string) string { return fmt.Sprintf("tt%d", title[len(title)-1
 func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	if status := w.broken[r.Method+" "+path]; status != 0 {
+		service, _, _ := strings.Cut(path, "/")
+		w.refused[r.Method+" "+service]++
 		rw.Header().Set("Content-Type", "text/html")
 		rw.WriteHeader(status)
 		_, _ = io.WriteString(rw, "<html>error</html>")
@@ -82,8 +86,15 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":%q,"Genre":"Drama, Crime","Language":"English, French","Plot":"The plot of OMDb.","Poster":"https://m.media-amazon.com/x.jpg","imdbVotes":"12,345",
 			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, w.omdbRuntime, rating)
-	case "mdblist/imdb/movie/tt65", "mdblist/imdb/show/" + imdbID("Some Show"):
-		reply(`{"ratings":[{"source":"imdb","value":1,"score":10},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82}]}`)
+	case "mdblist/imdb/movie/tt65", "mdblist/imdb/movie/tt66", "mdblist/imdb/show/" + imdbID("Some Show"):
+		runtime := 100
+		if strings.Contains(path, "/show/") {
+			runtime = 1002 // of all episodes
+		}
+		reply(`{"title":"x","year":2020,"runtime":%d,"language":"ja","description":"The plot of MDBList.","poster":"https://image.tmdb.org/m.jpg",
+			"genres":[{"id":24,"title":"Animation"},{"id":16,"title":"Science Fiction"}],
+			"ratings":[{"source":"imdb","value":8.0,"score":80,"votes":12345,"url":1},{"source":"metacritic","value":80,"score":80,"votes":9},{"source":"metacriticuser","value":null,"score":null,"votes":null,"url":null},
+				{"source":"tomatoes","value":90,"score":90,"votes":9},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82},{"source":"tmdb","value":77,"score":77}]}`, runtime)
 	case "ids":
 		reply(`[{"type":"TV","anilist_id":1,"tvdb_id":77}]`)
 	case "anilist":
@@ -168,8 +179,20 @@ func (w *world) app(t *testing.T, importerSettings string) *importer.Importer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+	w.connect(app)
 	return app
+}
+
+// connect makes the rating services of an importer use the fake ones.
+func (w *world) connect(app *importer.Importer) {
+	for _, ratings := range append(slices.Clone(app.Ratings), app.Backup) {
+		switch r := ratings.(type) {
+		case *omdb.Client:
+			r.URL = w.URL + "/omdb"
+		case *mdblist.Client:
+			r.URL = w.URL + "/mdblist/"
+		}
+	}
 }
 
 const feedList = `
@@ -317,38 +340,53 @@ func TestSeries(t *testing.T) {
 
 // TestRulesSeeTheDataOfEveryService runs each rule on what the services answer, not on made up items.
 func TestRulesSeeTheDataOfEveryService(t *testing.T) {
-	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
 	const movie, series = "Movie.A.2020.1080p.BluRay.x264-GRP", "Some.Show.S01E01.720p.WEB"
-	for _, test := range []struct{ service, release, rule string }{
-		{"feed", movie, `Type == "movie" && Title == "Movie A" && Year == 2020`},
-		{"Radarr", movie, `Imdb == "tt65" && Tmdb == 65`},
-		{"OMDb", movie, `Ratings.Imdb == 8.0`},
-		{"OMDb", movie, `Ratings.Metacritic == 80`},
-		{"OMDb", movie, `Ratings.RottenTomatoes == 90`},
-		{"OMDb", movie, `CountRatings == 3 && ImdbVotes == 12345 && Runtime == 100`},
-		{"OMDb", movie, `Genre == ["Drama", "Crime"] && Language == ["English", "French"]`},
-		{"MDBList", movie, `Ratings.Trakt == 79`},
-		{"MDBList", movie, `Ratings.Letterboxd == 4.1`},
-		{"all", movie, `Ratings.Sites() == 5`},
-		{"feed", series, `Type == "series" && Title == "Some Show"`},
-		{"Sonarr", series, `Tvdb == 77 && Seasons == 1 && Status == "ended" && Network == "HBO"`},
-		{"OMDb", series, `Ratings.Imdb == 8.0 && ImdbVotes == 12345`},
-		{"MDBList", series, `Ratings.Trakt == 79 && Ratings.Letterboxd == 4.1`},
+	both := []string{"MDBList", "backup", "OMDb"}
+	for _, test := range []struct {
+		from          []string // the service that answers. With backup, MDBList does not know the title
+		release, rule string
+	}{
+		{both, movie, `Type == "movie" && Title == "Movie A" && Year == 2020`},
+		{both, movie, `Imdb == "tt65" && Tmdb == 65`},
+		{both, movie, `Ratings.Imdb == 8.0 && Ratings.Metacritic == 80 && Ratings.RottenTomatoes == 90`},
+		{both, movie, `CountRatings == 3 && ImdbVotes == 12345 && Runtime == 100`},
+		{both, series, `Type == "series" && Title == "Some Show"`},
+		{both, series, `Tvdb == 77 && Seasons == 1 && Status == "ended" && Network == "HBO"`},
+		{both, series, `Ratings.Imdb == 8.0 && ImdbVotes == 12345`},
+		{both[1:], movie, `Genre == ["Drama", "Crime"] && Language == ["English", "French"]`},
+		{both[1:], movie, `Ratings.Sites() == 3`},
+		{both[:1], movie, `Ratings.Trakt == 79 && Ratings.Letterboxd == 4.1 && Ratings.Sites() == 5`},
+		{both[:1], series, `Ratings.Trakt == 79 && Ratings.Letterboxd == 4.1`},
+		{both[:1], movie, `"Animation" in Genre && "Japanese" in Language`},
+		{both[:1], movie, `"Sci-Fi" in Genre && "Science Fiction" in Genre`}, // the names of both services
+		{both[:1], series, `Runtime < 100`},                                  // MDBList has the one of all episodes
 	} {
-		for rule, want := range map[string]string{test.rule: "feed:rejected", "!(" + test.rule + ")": "feed:would add"} {
-			w := newWorld(t)
-			w.feed = []string{test.release}
-			app := w.app(t, `
+		for _, from := range test.from {
+			for rule, want := range map[string]string{test.rule: "feed:rejected", "!(" + test.rule + ")": "feed:would add"} {
+				w := newWorld(t)
+				w.feed = []string{test.release}
+				switch from {
+				case "MDBList":
+					w.broken["GET omdb"] = http.StatusBadGateway // it is not asked
+				case "backup":
+					w.broken["GET mdblist/imdb/movie/tt65"] = http.StatusNotFound
+					w.broken["GET mdblist/imdb/show/"+imdbID("Some Show")] = http.StatusNotFound
+				}
+				if from != "OMDb" {
+					t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+				} else {
+					t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "")
+				}
+				results, err := w.app(t, `
   lists:
     feed: { type: rss, media: both, url: "URL/feed", filter: { exclude: ['`+rule+`'] } }
-`)
-			app.Ratings[1].(*mdblist.Client).URL = w.URL + "/mdblist/"
-			results, err := app.Run(t.Context(), importer.Options{DryRun: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := outcomes(results); got != want {
-				t.Errorf("%s, rule %s: got %q, want %q (%+v)", test.service, rule, got, want, results)
+`).Run(t.Context(), importer.Options{DryRun: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := outcomes(results); got != want {
+					t.Errorf("%s, rule %s: got %q, want %q (%+v)", from, rule, got, want, results)
+				}
 			}
 		}
 	}
@@ -390,22 +428,58 @@ func TestAnilistScores(t *testing.T) {
 	}
 }
 
-func TestMDBListFailureIsNotAnAddition(t *testing.T) {
-	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
-	for status, want := range map[int]string{
-		http.StatusBadGateway:      "feed:failed",
-		http.StatusTooManyRequests: "", // the daily limit stops the import
-		http.StatusNotFound:        "feed:added",
+// A score that is unknown because of an error must never end in an addition.
+func TestBackupOfTheRatings(t *testing.T) {
+	const simple, trakt = `{ minImdb: 7 }`, `{ minImdb: 7, minTrakt: 60 }`
+	const ok, limit, down, unknown = 0, http.StatusTooManyRequests, http.StatusBadGateway, http.StatusNotFound
+	const wait, both = "some titles wait for the next import, because ", "MDBList refused the request"
+	for _, test := range []struct {
+		name          string
+		mdblist, omdb int // status of their answers
+		filter        string
+		want, problem string
+		omdbCalls     int
+	}{
+		{"both work", ok, ok, trakt, "feed:added feed:added other:existing", "", 0},
+		{"MDBList refuses", limit, ok, simple, "feed:added feed:added other:existing", "", 2},
+		{"MDBList refuses and the filter needs it", limit, ok, trakt, "other:added", "list feed: " + wait + both, 1},
+		{"MDBList refuses and minScores needs it", limit, ok, `{ minScores: 3 }`, "other:added", wait, 1},
+		{"MDBList refuses and a rule needs it", limit, ok, `{ exclude: ["Ratings.Trakt > 0 && Ratings.Trakt < 60"] }`, "other:added", wait, 1},
+		{"both refuse", limit, limit, simple, "", both, 0},
+		{"both refuse, and the filter needs MDBList", limit, limit, trakt, "", both, 0},
+		{"MDBList is down", down, ok, simple, "feed:failed feed:failed other:failed", "", 0},
+		{"MDBList does not know them", unknown, ok, trakt, "feed:added feed:added other:existing", "", 2},
+		{"OMDb refuses the ones that MDBList does not know", unknown, limit, trakt, "", wait + "OMDb refused", 0},
+		{"OMDb is down for the ones that MDBList does not know", unknown, down, trakt, "feed:failed feed:failed other:failed", "", 0},
 	} {
+		t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
 		w := newWorld(t)
-		w.feed = []string{"Movie A"}
-		w.broken["GET mdblist/imdb/movie/tt65"] = status
-		app := w.app(t, feedList)
-		app.Ratings[1].(*mdblist.Client).URL = w.URL + "/mdblist/"
-		results, err := app.Run(t.Context(), importer.Options{})
-		expect(t, results, want)
-		if (err != nil) != (want == "") {
-			t.Errorf("status %d: got error %v", status, err)
+		w.feed = []string{"Movie A", "Movie B"}
+		if test.mdblist != ok {
+			w.broken["GET mdblist/imdb/movie/tt65"], w.broken["GET mdblist/imdb/movie/tt66"] = test.mdblist, test.mdblist
+		}
+		if test.omdb != ok {
+			w.broken["GET omdb"] = test.omdb
+		}
+		if test.omdb == limit {
+			w.broken["GET omdb"] = http.StatusUnauthorized
+		}
+		results, err := w.app(t, `
+  lists:
+    feed: { type: rss, url: "URL/feed", filter: `+test.filter+` }
+    other: { type: rss, url: "URL/feed", filter: { limit: 1, minImdb: 7 } }
+`).Run(t.Context(), importer.Options{})
+		if got := outcomes(results); got != test.want {
+			t.Errorf("%s: got %q, want %q (%+v)", test.name, got, test.want, results)
+		}
+		if (err == nil) != (test.problem == "") || err != nil && !strings.Contains(err.Error(), test.problem) {
+			t.Errorf("%s: got the problem %v", test.name, err)
+		}
+		if w.omdbCalls != test.omdbCalls {
+			t.Errorf("%s: %d calls to OMDb, want %d", test.name, w.omdbCalls, test.omdbCalls)
+		}
+		if test.mdblist == limit && w.refused["GET mdblist"] != 1 {
+			t.Errorf("%s: asked MDBList %d times after it refused", test.name, w.refused["GET mdblist"])
 		}
 	}
 }
@@ -542,7 +616,7 @@ func TestRestart(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+		w.connect(app)
 		connectStore(app, db)
 		w.messages = nil
 		results, err := app.Run(t.Context(), importer.Options{NearMisses: true})

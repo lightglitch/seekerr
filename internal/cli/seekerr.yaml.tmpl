@@ -25,13 +25,13 @@ services:
     monitor: firstSeason # all, future, missing, existing, firstSeason, lastSeason, pilot, recent, none
     searchForMissing: false # search right away when a series is added
 
-  # Ratings, needed for the filters. Free key: https://www.omdbapi.com/apikey.aspx
+  # Ratings, needed for the filters. Free key: https://mdblist.com/preferences/#api
+  mdblist:
+    apiKey: {{quote .Mdblist}}
+
+  # The backup for the ratings, optional. Free key: https://www.omdbapi.com/apikey.aspx
   omdb:
     apiKey: {{quote .Omdb}}
-
-  # Trakt and Letterboxd ratings, optional. Free key: https://mdblist.com/preferences/#api
-  # mdblist:
-  #   apiKey: ""
 
   # Only for lists of these types.
   # tmdb:

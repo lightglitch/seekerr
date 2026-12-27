@@ -3,7 +3,7 @@
 You need:
 
 - [Radarr](https://radarr.video) for movies, [Sonarr 4](https://sonarr.tv) for series, or both
-- A [free OMDb key](https://www.omdbapi.com/apikey.aspx), for the ratings
+- A [free MDBList key](https://mdblist.com/preferences/#api), for the ratings. A [free OMDb key](https://www.omdbapi.com/apikey.aspx) is a good backup
 
 ## With Docker
 

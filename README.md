@@ -7,7 +7,7 @@ Adds good movies to Radarr and good series to Sonarr, from lists on the internet
 [![MIT](https://img.shields.io/badge/license-MIT-blue.svg?maxAge=60&style=flat-square)](LICENSE)
 [![Github Releases](https://img.shields.io/github/downloads/lightglitch/seekerr/total.svg?maxAge=60&style=flat-square)](https://github.com/lightglitch/seekerr/releases/)
 
-Seekerr reads your lists, gets the ratings of each title from OMDb, drops the ones that do not pass your
+Seekerr reads your lists, gets the ratings of each title from MDBList or OMDb, drops the ones that do not pass your
 filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or Telegram.
 
 ![The status page, with sample data](docs/images/status.png)
@@ -24,7 +24,7 @@ filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or
 ## Quick start
 
 You need [Radarr](https://radarr.video), [Sonarr 4](https://sonarr.tv) or both, and a
-[free OMDb key](https://www.omdbapi.com/apikey.aspx).
+[free MDBList key](https://mdblist.com/preferences/#api).
 
 With Docker, copy [docker-compose.yml](docker-compose.yml) to an empty folder and run:
 
@@ -54,7 +54,7 @@ services:
     url: "http://192.168.1.100:7878"
     apiKey: "your-key"
     quality: "HD-1080p"
-  omdb:
+  mdblist:
     apiKey: "your-key"
 
 importer:

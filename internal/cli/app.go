@@ -39,9 +39,15 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 	anime := anilist.New(client)
 	reader := lists.NewReader(lists.Keys{Trakt: cfg.Services.Trakt.APIKey, Tmdb: cfg.Services.Tmdb.APIKey}, client, anime)
 	app := &importer.Importer{Logger: log, Reader: reader, Notifier: notifier}
-	app.Ratings = []importer.Ratings{omdb.New(cfg.Services.Omdb.APIKey, client)}
 	if key := cfg.Services.Mdblist.APIKey; key != "" {
 		app.Ratings = append(app.Ratings, mdblist.New(key, client))
+	}
+	if key := cfg.Services.Omdb.APIKey; key != "" {
+		if backup := omdb.New(key, client); len(app.Ratings) == 0 {
+			app.Ratings = append(app.Ratings, backup)
+		} else {
+			app.Backup = backup
+		}
 	}
 	if cfg.Importer.NeedsAnilist() {
 		app.Ratings = append(app.Ratings, anime)
@@ -80,7 +86,7 @@ func newApp(cfg *config.Config, log zerolog.Logger) (*importer.Importer, error) 
 // saved lists what is kept between restarts.
 func saved(app *importer.Importer, anime *anilist.Client) map[string]any {
 	parts := map[string]any{"sent": &app.Sent, "anilist scores": &anime.Scores, "anilist titles": &anime.Titles}
-	for _, ratings := range app.Ratings {
+	for _, ratings := range append(slices.Clone(app.Ratings), app.Backup) {
 		switch r := ratings.(type) {
 		case *omdb.Client:
 			parts["omdb"] = &r.Cache

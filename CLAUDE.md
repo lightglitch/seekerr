@@ -4,7 +4,7 @@ Guidance for Claude Code when working in this repository.
 
 ## Goal
 
-Seekerr is a small Go command line tool and daemon. It reads movie and series lists, gets ratings from OMDb, drops what
+Seekerr is a small Go command line tool and daemon. It reads movie and series lists, gets ratings from MDBList, drops what
 does not pass the user's filters, adds the rest to Radarr (movies) and Sonarr (series), and notifies through Discord,
 Gotify, Slack or Telegram. Users host it themselves, mostly on Docker: favour easy setup, readable errors and safe defaults.
 
@@ -37,7 +37,7 @@ go run . check | init | import --dry-run | cron | version
 | `internal/config` | Reads, upgrades and checks the configuration |
 | `internal/lists` | List sites, one file each, behind the `source` interface |
 | `internal/filter` | Simple filters and Expr rules |
-| `internal/omdb`, `internal/mdblist` | Ratings, with a cache. MDBList is optional |
+| `internal/mdblist`, `internal/omdb` | Ratings, with a cache. OMDb is the backup, see `internal/importer/ratings.go`. One of them is enough |
 | `internal/anilist` | Anime: lists, scores and the IDs that connect them to TheTVDB |
 | `internal/arr` | Radarr and Sonarr, on a shared client |
 | `internal/importer` | Decides what to do with each item |

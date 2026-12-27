@@ -106,6 +106,14 @@ func (f *Filter) Limit() int {
 	return *f.cfg.Limit
 }
 
+// NeedsMdblist tells if the filter uses scores that only MDBList has.
+func (f *Filter) NeedsMdblist() bool {
+	return value(f.cfg.MinTrakt) > 0 || value(f.cfg.MinLetterboxd) > 0 || value(f.cfg.MinScores) > 0 ||
+		slices.ContainsFunc(f.cfg.Exclude, func(rule string) bool {
+			return strings.Contains(rule, "Trakt") || strings.Contains(rule, "Letterboxd") || strings.Contains(rule, "Sites")
+		})
+}
+
 // failure is a check that an item does not pass.
 type failure struct {
 	reason string // empty when it passes

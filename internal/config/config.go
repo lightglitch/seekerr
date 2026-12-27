@@ -347,7 +347,7 @@ func (c *Config) validate() error {
 	check((s.Radarr.URL == "") == (s.Radarr.APIKey == ""), "services.radarr needs both url and apiKey")
 	check((s.Sonarr.URL == "") == (s.Sonarr.APIKey == ""), "services.sonarr needs both url and apiKey")
 	check(s.Radarr.URL != "" || s.Sonarr.URL != "", "configure services.radarr, services.sonarr or both")
-	check(s.Omdb.APIKey != "", "services.omdb.apiKey is missing, get a free key at https://www.omdbapi.com/apikey.aspx")
+	check(s.Mdblist.APIKey+s.Omdb.APIKey != "", "services.mdblist.apiKey is missing, get a free key at https://mdblist.com/preferences/#api (or set services.omdb.apiKey)")
 	if strings.EqualFold(s.Radarr.MinimumAvailability, "preDB") {
 		c.warn("Radarr no longer has the minimumAvailability \"preDB\", so seekerr uses \"released\"")
 		s.Radarr.MinimumAvailability = "released"

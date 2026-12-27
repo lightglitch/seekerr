@@ -23,7 +23,6 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/media"
-	"github.com/lightglitch/seekerr/v2/internal/omdb"
 	"github.com/lightglitch/seekerr/v2/internal/store"
 	"github.com/lightglitch/seekerr/v2/internal/web"
 )
@@ -41,7 +40,7 @@ func (w *world) site(t *testing.T, path string) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.adjust = func(app *importer.Importer) { app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb" }
+	p.adjust = w.connect
 	p.adjust(p.app)
 	p.schedule = "0 0 1 1 *"
 	settings := p.settings(p.cfg)
@@ -130,7 +129,7 @@ func TestWebSetup(t *testing.T) {
 		}
 		return status.Setup
 	}
-	if got := setup(); !strings.Contains(got, "services.omdb.apiKey") || !strings.Contains(got, "services.radarr") {
+	if got := setup(); !strings.Contains(got, "services.mdblist.apiKey") || !strings.Contains(got, "services.radarr") {
 		t.Errorf("got %q", got)
 	}
 	if status, body := s.call("POST", "/api/import", `{"dryRun":true}`); status < 400 {
@@ -496,7 +495,7 @@ func TestStopKeepsWhatWasDone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb"
+	w.connect(app)
 	ctx, stop := context.WithCancel(t.Context())
 	app.Progress = func(_ string, done, _ int) {
 		if done == 1 {

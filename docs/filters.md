@@ -53,11 +53,24 @@ With `importer.nearMisses: true`, Seekerr tells you about items that were almost
 pass every filter but one score, which is at most 10% too low: "Trakt 67 is below 70". `import --dry-run` always shows
 them. This only works for the simple score filters, not for `exclude` rules.
 
-## Trakt and Letterboxd ratings
+## Where the ratings come from
 
-OMDb only has IMDb, Rotten Tomatoes and Metacritic. For the ratings of Trakt and Letterboxd, get a free key in your
-[MDBList preferences](https://mdblist.com/preferences/#api) and set `services.mdblist.apiKey`. MDBList also fills in
-scores that OMDb is missing. Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with it.
+| | MDBList | OMDb |
+| --- | --- | --- |
+| Scores | IMDb, Rotten Tomatoes, Metacritic, Trakt, Letterboxd | IMDb, Rotten Tomatoes, Metacritic |
+| `Language` in rules | The original language | All languages |
+
+One key is enough, and [MDBList](https://mdblist.com/preferences/#api) is the better one. With both, Seekerr asks MDBList, and
+[OMDb](https://www.omdbapi.com/apikey.aspx) only when MDBList:
+
+- does not know the title, or does not have its IMDb score, genres or language
+- refuses, such as when its daily limit is reached
+
+OMDb does not have Trakt and Letterboxd. So when MDBList refuses and your filter uses them, or `minScores`, the titles wait for
+the next import. They also wait when OMDb refuses. The page and the `PROBLEMS` notification tell you.
+An unknown score never adds a title by mistake.
+
+Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with MDBList.
 
 ## AniList
 

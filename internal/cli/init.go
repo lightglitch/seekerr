@@ -30,7 +30,7 @@ type starterApp struct {
 
 type starterData struct {
 	Radarr, Sonarr starterApp
-	Omdb           string
+	Mdblist, Omdb  string
 }
 
 func initCommand(path *string) *cobra.Command {
@@ -71,7 +71,8 @@ profiles and root folders from Radarr and Sonarr.`,
 			if data.Sonarr.URL != "" {
 				ask("Sonarr API key (Settings > General)", &data.Sonarr.Key)
 			}
-			ask("OMDb API key (free at https://www.omdbapi.com/apikey.aspx)", &data.Omdb)
+			ask("MDBList API key, for the ratings (free at https://mdblist.com/preferences/#api)", &data.Mdblist)
+			ask("OMDb API key, the backup for the ratings (free at https://www.omdbapi.com/apikey.aspx, empty to skip)", &data.Omdb)
 
 			client := httpx.New(20*time.Second, 0, 0, 0, "seekerr")
 			data.Radarr.choose(cmd, "Radarr", arr.NewRadarr(config.Radarr{URL: data.Radarr.URL, APIKey: data.Radarr.Key}, client).Options)
@@ -89,6 +90,7 @@ profiles and root folders from Radarr and Sonarr.`,
 	flags.StringVar(&data.Radarr.Key, "radarr-key", "", "API key of Radarr")
 	flags.StringVar(&data.Sonarr.URL, "sonarr-url", "", "address of Sonarr")
 	flags.StringVar(&data.Sonarr.Key, "sonarr-key", "", "API key of Sonarr")
+	flags.StringVar(&data.Mdblist, "mdblist-key", "", "API key of MDBList")
 	flags.StringVar(&data.Omdb, "omdb-key", "", "API key of OMDb")
 	flags.BoolVar(&force, "force", false, "replace an existing file")
 	return cmd

@@ -304,6 +304,7 @@ test("data services show which keys are missing", async ({ page }) => {
   await page.goto("/#services")
   const card = (name: string) => page.getByRole("region", { name, exact: true })
   await expect(card("OMDb")).toContainText("Key set")
+  await expect(card("MDBList")).toContainText("Not used")
   await expect(card("Trakt")).toContainText("Not used")
   await open(page, "Lists")
   await page.getByRole("link", { name: /^typo/ }).click()
@@ -342,14 +343,14 @@ test("the first start explains the setup", async ({ page }) => {
   await page.route("**/api/status", async (route) => {
     const answer = await route.fetch()
     const status = await answer.json()
-    status.setup = "problems:\n  - services.omdb.apiKey is missing"
+    status.setup = "problems:\n  - services.mdblist.apiKey is missing"
     status.import.next = "0001-01-01T00:00:00Z"
     await route.fulfill({ response: answer, json: status })
   })
   await page.goto("/")
   const setup = page.getByRole("region", { name: "Finish the setup" })
   await setup.getByText("What is missing").click()
-  await expect(setup).toContainText("services.omdb.apiKey is missing")
+  await expect(setup).toContainText("services.mdblist.apiKey is missing")
   await expect(page.getByText("Not set up yet")).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Import all lists now" })

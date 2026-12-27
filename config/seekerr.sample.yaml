@@ -48,13 +48,12 @@ services:
     seasonFolder: true
     searchForMissing: false # search right away when a series is added
 
-  # Ratings. Needed. Free key: https://www.omdbapi.com/apikey.aspx
-  omdb:
+  # Ratings. This or omdb is needed. Free key: https://mdblist.com/preferences/#api
+  mdblist:
     apiKey: "your-key"
 
-  # Trakt and Letterboxd ratings. Optional, lists of type mdblist do not need it.
-  # Free key: https://mdblist.com/preferences/#api
-  mdblist:
+  # The backup for the ratings. It has no Trakt and Letterboxd. Free key: https://www.omdbapi.com/apikey.aspx
+  omdb:
     apiKey: "your-key"
 
   # Only for lists of type tmdb. Free key: https://www.themoviedb.org/settings/api
