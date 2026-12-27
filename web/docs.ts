@@ -68,13 +68,15 @@ function html(name: string) {
         `<h${+level + 1} id="${address(name, slug(text))}">${text}</h${+level + 1}>`
     )
     .replace(/href="([^"]+)"/g, (_, target: string) => link(name, target))
-    .replace(/src="([^"]+)"/g, (_, file: string) => {
+    .replace(/<img ([^>]*?)\/?>/g, (_, attributes: string) => {
+      const file = /src="([^"]+)"/.exec(attributes)![1]!
       const data = readFileSync(resolve(folder, file))
+      if (!file.endsWith(".png")) throw new Error(`${file} must be a PNG`)
       // With its size, the text does not move when the picture appears.
-      const size = file.endsWith(".png")
-        ? ` style="aspect-ratio: ${data.readUInt32BE(16)} / ${data.readUInt32BE(20)}"`
-        : ""
-      return `src="%PICTURE:${file}%" loading="lazy"${size}`
+      const [wide, high] = [data.readUInt32BE(16), data.readUInt32BE(20)]
+      const width = Number(/width="(\d+)"/.exec(attributes)?.[1] ?? wide)
+      const alt = /alt="[^"]*"/.exec(attributes)?.[0] ?? 'alt=""'
+      return `<img src="%PICTURE:${file}%" ${alt} loading="lazy" width="${width}" height="${Math.round((width * high) / wide)}">`
     })
     .replace(/<table>/g, '<div class="scroll"><table>')
     .replace(/<\/table>/g, "</table></div>")

@@ -245,7 +245,7 @@ test("connections can be tested before saving", async ({ page }) => {
   const card = page.getByRole("region", { name: "Radarr" })
   const test = card.getByRole("button", { name: "Test connection" })
   const result = card.getByRole("status")
-  await expect(card.getByText("Connected")).toBeVisible()
+  await expect(card.getByText("Connected", { exact: true })).toBeVisible()
   await test.click()
   await expect(result).toContainText("It works: version")
 
@@ -339,6 +339,11 @@ test("each service has its own events", async ({ page }) => {
 })
 
 test("the documentation is part of the page", async ({ page }) => {
+  // Pictures that come later must not move the text.
+  await page.route("**/assets/*.png", async (route) => {
+    await new Promise((done) => setTimeout(done, 300))
+    await route.continue()
+  })
   await page.goto("/")
   await open(page, "Documentation")
   const text = page.getByRole("article")
@@ -351,6 +356,10 @@ test("the documentation is part of the page", async ({ page }) => {
   // A link to a heading of another page goes there.
   await menu.getByRole("link", { name: "Notifications" }).click()
   await page.goto("/#docs/web-page/themes-and-phones")
+  await expect(
+    text.getByRole("heading", { name: "Themes and phones" })
+  ).toBeInViewport()
+  await page.waitForTimeout(1000)
   await expect(
     text.getByRole("heading", { name: "Themes and phones" })
   ).toBeInViewport()
