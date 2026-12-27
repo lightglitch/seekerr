@@ -508,3 +508,23 @@ func TestStopKeepsWhatWasDone(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestWebSchedule(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList))
+	var next []time.Time
+	s.get("/api/schedule?cron=30+6+*+*+1,3", &next)
+	if len(next) != 3 {
+		t.Fatalf("got %v", next)
+	}
+	for i, at := range next {
+		if at.Hour() != 6 || at.Minute() != 30 || (at.Weekday() != time.Monday && at.Weekday() != time.Wednesday) || (i > 0 && !at.After(next[i-1])) {
+			t.Errorf("got %s", at)
+		}
+	}
+	for cron, want := range map[string]string{"": "invalid schedule", "x": "invalid schedule", "0+0+31+2+*": "never happens"} {
+		if status, body := s.call("GET", "/api/schedule?cron="+cron, ""); status != http.StatusUnprocessableEntity || !strings.Contains(body, want) {
+			t.Errorf("%q: got %d %s", cron, status, body)
+		}
+	}
+}

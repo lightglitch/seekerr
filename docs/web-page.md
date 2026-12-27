@@ -133,7 +133,15 @@ turn it off.
 
 ## Schedule
 
-When to import, see [the format](configuration.md#schedule), and how long to wait for other services.
+When to import, and how long to wait for other services. **How often** has these choices:
+
+- **Every few hours**, from every hour to every 12 hours
+- **Every day**, at a time
+- **On some days** of the week, at a time
+- **Custom**, for everything else, with a [cron expression](configuration.md#schedule)
+
+The page shows the next imports before you save. The times are the ones of the server. When they are not right, set the `TZ`
+variable in Docker, such as `TZ: Europe/Lisbon`.
 
 ![The schedule](images/schedule.png)
 

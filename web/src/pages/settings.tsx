@@ -15,6 +15,7 @@ import { Filter } from "~/components/settings/filter"
 import { Library } from "~/components/settings/library"
 import { Lists, monitors } from "~/components/settings/lists"
 import { Notifications } from "~/components/settings/notifications"
+import { Schedule } from "~/components/settings/schedule"
 import { Grid, Parts, Section } from "~/components/settings/section"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import type { Draft } from "~/draft"
@@ -165,14 +166,7 @@ export const SettingsPage = (props: {
           <Match when={props.section === "general"}>
             <div class="grid gap-6 lg:grid-cols-2">
               <Section title="Imports" icon={<Clock />}>
-                <Grid>
-                  <TextField
-                    draft={props.draft}
-                    path="cron"
-                    label="Schedule"
-                    help="Minute, hour, day of the month, month and day of the week, such as 0 */2 * * * for every two hours."
-                  />
-                </Grid>
+                <Schedule draft={props.draft} />
               </Section>
               <Section
                 title="Network"

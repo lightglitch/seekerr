@@ -339,6 +339,64 @@ test("each service has its own events", async ({ page }) => {
   await expect(box("Series added to Slack")).toBeChecked()
 })
 
+test("the schedule needs no cron", async ({ page }) => {
+  const asked: string[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === "/api/schedule")
+      asked.push(url.searchParams.get("cron")!)
+  })
+  await page.goto("/#general")
+  const card = page.getByRole("region", { name: "Imports" })
+  const often = card.getByLabel("How often")
+  const next = card.getByRole("status")
+  const wanted = async (cron: string) => {
+    await expect.poll(() => asked.at(-1)).toBe(cron)
+    await expect(next.getByRole("listitem")).toHaveCount(3)
+  }
+
+  await often.selectOption("Every few hours")
+  await card.getByLabel("Hours between imports").selectOption("6")
+  await wanted("0 */6 * * *")
+  await often.selectOption("Every day")
+  await card.getByLabel("Time").fill("06:30")
+  await wanted("30 6 * * *")
+  await expect(next).toContainText("6:30")
+
+  await often.selectOption("On some days")
+  for (const day of ["Tuesday", "Wednesday", "Thursday"]) {
+    const button = card.getByRole("button", { name: day })
+    if ((await button.getAttribute("aria-pressed")) === "true")
+      await button.click()
+  }
+  await card.getByRole("button", { name: "Sunday" }).click()
+  await wanted("30 6 * * 0,1,5")
+
+  // What the page cannot show stays as it is.
+  await often.selectOption("Custom")
+  const text = card.getByLabel("Cron expression")
+  await expect(text).toHaveValue("30 6 * * 0,1,5")
+  await text.fill("0 0 31 2 *")
+  await expect(next).toContainText("never happens")
+  await text.fill("15 8-20/4 * * 1-5")
+  await wanted("15 8-20/4 * * 1-5")
+
+  await often.selectOption("On some days")
+  await wanted("0 8 * * 1,2,3,4,5")
+  await save(page).click()
+  await expect(save(page)).toBeHidden()
+  await page.reload()
+  await expect(card.getByLabel("Time")).toHaveValue("08:00")
+  await expect(card.getByRole("button", { name: "Monday" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+  await expect(card.getByRole("button", { name: "Sunday" })).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  )
+})
+
 test("the first start explains the setup", async ({ page }) => {
   await page.route("**/api/status", async (route) => {
     const answer = await route.fetch()

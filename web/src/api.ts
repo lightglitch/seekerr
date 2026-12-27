@@ -134,6 +134,9 @@ export const api = {
     ),
   start: (list: string, dryRun: boolean) =>
     call<null>("POST", "import", { list, dryRun }),
+  /** schedule has the next imports of a schedule, in the time zone of the server. */
+  schedule: (cron: string) =>
+    call<string[]>("GET", "schedule?" + new URLSearchParams({ cron })),
   settings: () => call<Settings>("GET", "settings"),
   save: (revision: string, changes: Record<string, Value | null>) =>
     call<Settings>("PATCH", "settings", { revision, changes }),

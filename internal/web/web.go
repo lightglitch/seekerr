@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
@@ -94,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 		reply(w, nil)
 	})
 	mux.HandleFunc("GET /api/settings", s.settings)
+	mux.HandleFunc("GET /api/schedule", schedule)
 	mux.HandleFunc("PATCH /api/settings", s.save)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "not found") })
 	mux.Handle("/", page(files))
@@ -235,6 +237,20 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request) {
 		answer.Total, answer.Items = total, append(answer.Items, found...)
 	}
 	reply(w, answer)
+}
+
+// schedule tells when a schedule that is not saved would import.
+func schedule(w http.ResponseWriter, r *http.Request) {
+	times, err := daemon.Settings{Schedule: r.URL.Query().Get("cron")}.Check()
+	if err != nil {
+		fail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	next := []time.Time{}
+	for at := times.Next(time.Now()); !at.IsZero() && len(next) < 3; at = times.Next(at) {
+		next = append(next, at)
+	}
+	reply(w, next)
 }
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {

@@ -27,7 +27,7 @@ The page shows what is missing. Nothing is imported until you save.
 4. Choose **Save** at the bottom.
 5. Choose **Dry run** at the top. The [history](web-page.md#history) then shows what an import would add.
 
-After this, it imports every two hours. You can change that in **Schedule**.
+After this, it imports every two hours. You can choose other hours or days in **Schedule**.
 
 > **The page has no sign-in.** Do not open its port to the internet. See [how to add a sign-in](sign-in.md).
 

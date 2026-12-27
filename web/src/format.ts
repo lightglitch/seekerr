@@ -134,3 +134,18 @@ export const picture = (address: string, width: number) =>
     /^(https:\/\/image\.tmdb\.org\/t\/p\/)original\//,
     `$1w${width}/`
   )
+
+/** serverTime shows a time as a clock in the time zone of the server would. */
+export const serverTime = (time: string) =>
+  new Date(time.slice(0, 19) + "Z").toLocaleString(undefined, {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    minute: "2-digit"
+  })
+
+/** sameZone tells if the server and the browser have the same time then. */
+export const sameZone = (time: string) =>
+  new Date(time.slice(0, 19)).getTime() === new Date(time).getTime()
