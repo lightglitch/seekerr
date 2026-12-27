@@ -2,6 +2,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/media"
 )
 
 // ErrBusy means that an import is already running.
@@ -37,10 +39,15 @@ type Status struct {
 	Total int `json:"total"`
 }
 
+type request struct {
+	importer.Options
+	done func([]importer.Result, error)
+}
+
 // Daemon runs imports. Only the goroutine of Run uses the importer, because it is not safe for more.
 type Daemon struct {
 	log      zerolog.Logger
-	requests chan importer.Options
+	requests chan request
 	changed  chan struct{}
 
 	mu       sync.Mutex // for everything below
@@ -54,7 +61,7 @@ type Daemon struct {
 
 // New checks the schedule.
 func New(app *importer.Importer, log zerolog.Logger, settings Settings) (*Daemon, error) {
-	d := &Daemon{log: log, requests: make(chan importer.Options, 1), changed: make(chan struct{}, 1)}
+	d := &Daemon{log: log, requests: make(chan request, 1), changed: make(chan struct{}, 1)}
 	return d, d.Replace(app, settings)
 }
 
@@ -95,6 +102,32 @@ func (d *Daemon) Status() Status {
 
 // Start asks for an import now.
 func (d *Daemon) Start(options importer.Options) error {
+	return d.request(options, func([]importer.Result, error) {})
+}
+
+// Add adds one title with the settings of a list, without checking its filter, and waits for it.
+func (d *Daemon) Add(ctx context.Context, list string, item media.Item) (importer.Result, error) {
+	type answer struct {
+		results []importer.Result
+		err     error
+	}
+	done := make(chan answer, 1)
+	err := d.request(importer.Options{List: list, Pick: &item}, func(results []importer.Result, err error) { done <- answer{results, err} })
+	if err != nil {
+		return importer.Result{}, err
+	}
+	select {
+	case <-ctx.Done(): // it goes on without the caller
+		return importer.Result{}, ctx.Err()
+	case a := <-done:
+		if len(a.results) == 0 {
+			return importer.Result{}, cmp.Or(a.err, errors.New("nothing was added"))
+		}
+		return a.results[0], nil
+	}
+}
+
+func (d *Daemon) request(options importer.Options, done func([]importer.Result, error)) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.settings.Paused != "" {
@@ -106,7 +139,7 @@ func (d *Daemon) Start(options importer.Options) error {
 	d.busy = true
 	d.status = Status{Next: d.status.Next, Running: true, DryRun: options.DryRun, Started: time.Now()}
 	options.NearMisses = d.settings.NearMisses
-	d.requests <- options // has room, because only one can be waiting
+	d.requests <- request{options, done} // has room, because only one can be waiting
 	return nil
 }
 
@@ -130,8 +163,8 @@ func (d *Daemon) Run(ctx context.Context) error {
 			d.log.Info().Msg("Stopped.")
 			return nil
 		case <-d.changed:
-		case options := <-d.requests:
-			d.run(ctx, options)
+		case r := <-d.requests:
+			d.run(ctx, r)
 		case <-timer.C:
 			// A request at the same moment goes first, and this one is then not needed.
 			if d.Start(importer.Options{}) == nil {
@@ -157,7 +190,7 @@ func (d *Daemon) schedule() time.Time {
 	return next
 }
 
-func (d *Daemon) run(ctx context.Context, options importer.Options) {
+func (d *Daemon) run(ctx context.Context, r request) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	d.mu.Lock()
@@ -170,7 +203,8 @@ func (d *Daemon) run(ctx context.Context, options importer.Options) {
 		d.status.List, d.status.Done, d.status.Total = list, done, total
 		d.mu.Unlock()
 	}
-	if _, err := app.Run(ctx, options); err != nil {
+	results, err := app.Run(ctx, r.Options)
+	if err != nil {
 		for _, line := range strings.Split(err.Error(), "\n") {
 			d.log.Error().Msg(line)
 		}
@@ -178,4 +212,5 @@ func (d *Daemon) run(ctx context.Context, options importer.Options) {
 	d.mu.Lock()
 	d.status, d.stop, d.busy = Status{Next: d.status.Next}, nil, false
 	d.mu.Unlock()
+	r.done(results, err)
 }

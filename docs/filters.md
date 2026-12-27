@@ -51,7 +51,7 @@ not exist is 0.
 
 With `importer.nearMisses: true`, Seekerr tells you about items that were almost added, so you can decide yourself. These
 pass every filter but one score, which is at most 10% too low: "Trakt 67 is below 70". `import --dry-run` always shows
-them. This only works for the simple score filters, not for `exclude` rules.
+them. On the web page, **Add** in the [history](web-page.md#history) adds one of them after all. This only works for the simple score filters, not for `exclude` rules.
 
 ## Where the ratings come from
 

@@ -15,7 +15,7 @@ import { api, message, type Import, type Status } from "~/api"
 import { ImportButtons } from "~/components/import-button"
 import { Navigation, readAddress, titleOf } from "~/components/navigation"
 import { SaveBar } from "~/components/save-bar"
-import { Lists } from "~/components/title"
+import { Lists, Refresh } from "~/components/title"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import { Progress } from "~/components/ui/progress"
@@ -95,104 +95,107 @@ export const App = () => {
     >
       {(now) => (
         <Lists value={() => now().lists}>
-          <SidebarProvider>
-            <Navigation page={page()} status={now()} />
-            <SidebarInset class="min-w-0">
-              <header class="sticky top-0 z-10 flex items-center gap-x-3 border-b bg-card px-4 py-3 sm:px-6">
-                <SidebarTrigger class="-ml-2" />
-                <div class="min-w-0 flex-1">
-                  <h1 class="text-lg leading-tight font-semibold">
-                    {titleOf(page())}
-                  </h1>
+          <Refresh value={() => void poll()}>
+            <SidebarProvider>
+              <Navigation page={page()} status={now()} />
+              <SidebarInset class="min-w-0">
+                <header class="sticky top-0 z-10 flex items-center gap-x-3 border-b bg-card px-4 py-3 sm:px-6">
+                  <SidebarTrigger class="-ml-2" />
+                  <div class="min-w-0 flex-1">
+                    <h1 class="text-lg leading-tight font-semibold">
+                      {titleOf(page())}
+                    </h1>
+                    <Show
+                      when={!now().setup}
+                      fallback={
+                        <p class="text-xs text-muted-foreground sm:text-sm">
+                          Not set up yet
+                        </p>
+                      }
+                    >
+                      <Activity import={now().import} />
+                    </Show>
+                  </div>
                   <Show
-                    when={!now().setup}
+                    when={now().import.running}
                     fallback={
-                      <p class="text-xs text-muted-foreground sm:text-sm">
-                        Not set up yet
-                      </p>
+                      <Show when={!now().setup}>
+                        <ImportButtons disabled={false} onStart={start} />
+                      </Show>
                     }
                   >
-                    <Activity import={now().import} />
+                    <Button
+                      variant="outline"
+                      onClick={() => void act(api.stop())}
+                    >
+                      Stop
+                    </Button>
                   </Show>
-                </div>
-                <Show
-                  when={now().import.running}
-                  fallback={
-                    <Show when={!now().setup}>
-                      <ImportButtons disabled={false} onStart={start} />
-                    </Show>
-                  }
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => void act(api.stop())}
-                  >
-                    Stop
-                  </Button>
-                </Show>
-              </header>
-              <div class="flex w-full flex-1 flex-col gap-6 p-4 sm:p-6">
-                <Show when={offline() || problem()}>
-                  <Alert variant="destructive">
-                    <AlertDescription>
-                      {offline() || problem()}
-                    </AlertDescription>
-                  </Alert>
-                </Show>
-                <Show when={!now().history}>
-                  <Alert>
-                    <AlertDescription>
-                      The history cannot be saved. The log of Seekerr says why.
-                    </AlertDescription>
-                  </Alert>
-                </Show>
-                <Errored
-                  fallback={(error, reset) => (
+                </header>
+                <div class="flex w-full flex-1 flex-col gap-6 p-4 sm:p-6">
+                  <Show when={offline() || problem()}>
                     <Alert variant="destructive">
                       <AlertDescription>
-                        {message(error())}
-                        <Button variant="outline" size="sm" onClick={reset}>
-                          Try again
-                        </Button>
+                        {offline() || problem()}
                       </AlertDescription>
                     </Alert>
-                  )}
-                >
-                  <Loading fallback={<p>Loading…</p>}>
-                    <Switch>
-                      <Match when={page() === "status"}>
-                        <StatusPage
-                          status={now()}
-                          runs={runs()}
-                          onStart={start}
-                        />
-                      </Match>
-                      <Match when={page() === "history"}>
-                        <HistoryPage
-                          runs={runs()}
-                          lists={now().lists.map((list) => list.name)}
-                        />
-                      </Match>
-                      <Match when={page() === "docs"}>
-                        <DocsPage address={address()} />
-                      </Match>
-                      <Match when={section()}>
-                        {(name) => (
-                          <SettingsPage
-                            draft={draft}
-                            section={name()}
-                            part={address().part}
-                            lists={now().lists}
+                  </Show>
+                  <Show when={!now().history}>
+                    <Alert>
+                      <AlertDescription>
+                        The history cannot be saved. The log of Seekerr says
+                        why.
+                      </AlertDescription>
+                    </Alert>
+                  </Show>
+                  <Errored
+                    fallback={(error, reset) => (
+                      <Alert variant="destructive">
+                        <AlertDescription>
+                          {message(error())}
+                          <Button variant="outline" size="sm" onClick={reset}>
+                            Try again
+                          </Button>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  >
+                    <Loading fallback={<p>Loading…</p>}>
+                      <Switch>
+                        <Match when={page() === "status"}>
+                          <StatusPage
+                            status={now()}
+                            runs={runs()}
+                            onStart={start}
                           />
-                        )}
-                      </Match>
-                    </Switch>
-                  </Loading>
-                </Errored>
-              </div>
-              <SaveBar draft={draft} />
-            </SidebarInset>
-          </SidebarProvider>
+                        </Match>
+                        <Match when={page() === "history"}>
+                          <HistoryPage
+                            runs={runs()}
+                            lists={now().lists.map((list) => list.name)}
+                          />
+                        </Match>
+                        <Match when={page() === "docs"}>
+                          <DocsPage address={address()} />
+                        </Match>
+                        <Match when={section()}>
+                          {(name) => (
+                            <SettingsPage
+                              draft={draft}
+                              section={name()}
+                              part={address().part}
+                              lists={now().lists}
+                            />
+                          )}
+                        </Match>
+                      </Switch>
+                    </Loading>
+                  </Errored>
+                </div>
+                <SaveBar draft={draft} />
+              </SidebarInset>
+            </SidebarProvider>
+          </Refresh>
         </Lists>
       )}
     </Show>

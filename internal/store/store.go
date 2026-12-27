@@ -47,7 +47,9 @@ var schema = []string{`
 		ELSE '' END) VIRTUAL;
 	CREATE TABLE titles (
 		key TEXT PRIMARY KEY, poster TEXT NOT NULL, overview TEXT NOT NULL, genres TEXT NOT NULL, runtime INTEGER NOT NULL
-	);`,
+	);`, `
+	CREATE INDEX items_key ON items (key);
+	ALTER TABLE runs ADD COLUMN single INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // DB is the database. It can be used by many goroutines.
@@ -152,6 +154,7 @@ type Run struct {
 	Started  time.Time `json:"started"`
 	Finished time.Time `json:"finished"`
 	DryRun   bool      `json:"dryRun"`
+	Single   bool      `json:"single"`   // only one title, which the user chose
 	Problems []string  `json:"problems"` // of libraries and lists
 	Lists    []ListRun `json:"lists"`
 }
@@ -166,6 +169,7 @@ type ListRun struct {
 
 // Item is what an import did with an item.
 type Item struct {
+	ID      int64         `json:"id"`
 	Run     int64         `json:"run"`
 	Started time.Time     `json:"started"`
 	DryRun  bool          `json:"dryRun"`
@@ -179,6 +183,8 @@ type Item struct {
 	Outcome string        `json:"outcome"`
 	Reason  string        `json:"reason"`
 	Ratings media.Ratings `json:"ratings"`
+	// InLibrary tells if this or a later import added the title or found it in the library.
+	InLibrary bool `json:"inLibrary"`
 
 	// These are saved once for each title, and can be unknown.
 	Poster   string   `json:"poster"`
@@ -194,8 +200,8 @@ func (s *DB) AddRun(run Run) error {
 		if err != nil {
 			return err
 		}
-		added, err := tx.Exec("INSERT INTO runs (started, finished, dry_run, problems) VALUES (?, ?, ?, ?)",
-			run.Started.UnixMilli(), run.Finished.UnixMilli(), run.DryRun, string(problems))
+		added, err := tx.Exec("INSERT INTO runs (started, finished, dry_run, problems, single) VALUES (?, ?, ?, ?, ?)",
+			run.Started.UnixMilli(), run.Finished.UnixMilli(), run.DryRun, string(problems), run.Single)
 		if err != nil {
 			return err
 		}

@@ -140,6 +140,8 @@ func (w *world) serveLibrary(rw http.ResponseWriter, r *http.Request, path strin
 				"images":[{"coverType":"fanart","remoteUrl":"https://image.tmdb.org/t/p/original/fanart.jpg"},{"coverType":"poster","remoteUrl":"https://image.tmdb.org/t/p/original/%[3]s.jpg"}]}]`, title, strings.TrimPrefix(id, "tt"), id, w.runtime)
 	case endpoint == "movie/lookup/imdb":
 		reply(`{"title":"Found","year":2020,"tmdbId":%s,"imdbId":%q,"images":[]}`, strings.TrimPrefix(q.Get("imdbId"), "tt"), q.Get("imdbId"))
+	case endpoint == "movie/lookup/tmdb":
+		reply(`{"title":"Found","year":2020,"tmdbId":%[1]s,"imdbId":"tt%[1]s","images":[]}`, q.Get("tmdbId"))
 	case endpoint == "series/lookup":
 		title := q.Get("term")
 		reply(`[{"title":"Wrong","year":1990,"tvdbId":1,"imdbId":"tt1"},

@@ -51,11 +51,14 @@ export type Run = {
   started: string
   finished: string
   dryRun: boolean
+  /** Only one title, which the user added. */
+  single: boolean
   problems: string[] | null
   lists: ListRun[] | null
 }
 
 export type Item = {
+  id: number
   run: number
   started: string
   dryRun: boolean
@@ -68,6 +71,8 @@ export type Item = {
   tvdb: number
   outcome: string
   reason: string
+  /** This or a later import added it, or found it in the library. */
+  inLibrary: boolean
   ratings: Record<string, number>
   poster: string
   overview: string
@@ -132,6 +137,9 @@ export const api = {
           Object.entries(query).map(([key, value]) => [key, String(value)])
         )
     ),
+  /** add adds a near miss to Radarr or Sonarr, and waits for the result. */
+  add: (id: number) =>
+    call<{ outcome: string; reason: string }>("POST", "items/add", { id }),
   start: (list: string, dryRun: boolean) =>
     call<null>("POST", "import", { list, dryRun }),
   /** schedule has the next imports of a schedule, in the time zone of the server. */

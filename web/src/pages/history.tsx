@@ -3,7 +3,13 @@ import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 import { api, type Item, type Run } from "~/api"
 import { Choice } from "~/components/choice"
 import { Counts, Outcome } from "~/components/outcome"
-import { ListName, Poster, Scores, TitleDialog } from "~/components/title"
+import {
+  AddButton,
+  ListName,
+  Poster,
+  Scores,
+  TitleDialog
+} from "~/components/title"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import {
@@ -76,7 +82,7 @@ const Runs = (props: {
                   >
                     {date(run.started)}
                   </button>
-                  {run.dryRun ? " (dry run)" : ""}
+                  {run.dryRun ? " (dry run)" : run.single ? " (one title)" : ""}
                 </TableCell>
                 <TableCell>{duration(run)}</TableCell>
                 <TableCell class="whitespace-normal">
@@ -240,7 +246,10 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
       </button>
     </TableCell>
     <TableCell>
-      <Outcome name={props.item.outcome} />
+      <div class="flex flex-wrap items-center gap-2">
+        <Outcome name={props.item.outcome} />
+        <AddButton item={props.item} brief />
+      </div>
     </TableCell>
     <TableCell class="whitespace-normal">{props.item.reason}</TableCell>
     <TableCell class="min-w-52 whitespace-normal max-sm:basis-full">

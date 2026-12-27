@@ -1,4 +1,10 @@
-import { ArrowDown, Clapperboard, ExternalLink } from "@lucide/solid"
+import {
+  ArrowDown,
+  Check,
+  Clapperboard,
+  ExternalLink,
+  Plus
+} from "@lucide/solid"
 import {
   createContext,
   createMemo,
@@ -8,9 +14,10 @@ import {
   useContext
 } from "solid-js"
 
-import type { Item, List } from "~/api"
+import { api, message, type Item, type List } from "~/api"
 import { Outcome } from "~/components/outcome"
 import { Badge } from "~/components/ui/badge"
+import { Button } from "~/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -109,6 +116,80 @@ export const Scores = (props: { item: Item; brief?: boolean }) => {
   )
 }
 
+/** Refresh asks for the status again, after something changed. */
+export const Refresh = createContext<() => void>(() => {})
+
+/** AddButton adds a near miss after all. */
+export const AddButton = (props: { item: Item; brief?: boolean }) => {
+  const refresh = useContext(Refresh)
+  const library = () => (props.item.type === "movie" ? "Radarr" : "Sonarr")
+  const [busy, setBusy] = createSignal(false)
+  // The dialog shows one title after another, so it matters which one this is about.
+  const [answer, setAnswer] = createSignal({ id: 0, done: "", problem: "" })
+  const now = () =>
+    answer().id === props.item.id ? answer() : { done: "", problem: "" }
+  const done = () => now().done || (props.item.inLibrary && `In ${library()}`)
+
+  const add = async () => {
+    const { id } = props.item
+    const name = library()
+    setBusy(true)
+    setAnswer({ id, done: "", problem: "" })
+    try {
+      const { outcome, reason } = await api.add(id)
+      const problems: Record<string, string> = {
+        excluded: `It is in the exclusions of ${name}.`
+      }
+      if (outcome === "added") {
+        setAnswer({ id, done: `Added to ${name}`, problem: "" })
+      } else if (outcome === "existing") {
+        setAnswer({ id, done: `Already in ${name}`, problem: "" })
+      } else {
+        const problem = problems[outcome] ?? (reason || "It was not added.")
+        setAnswer({ id, done: "", problem })
+      }
+      refresh()
+    } catch (error) {
+      setAnswer({ id, done: "", problem: message(error) })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <Show when={props.item.outcome === "near miss"}>
+      <span role="status" class="inline-flex flex-wrap items-center gap-2">
+        <Show
+          when={done()}
+          fallback={
+            <Button
+              size="sm"
+              variant={props.brief ? "outline" : "default"}
+              disabled={busy()}
+              aria-label={`Add ${props.item.title} to ${library()}`}
+              onClick={() => void add()}
+            >
+              <Plus />
+              {busy() ? "Adding…" : props.brief ? "Add" : `Add to ${library()}`}
+            </Button>
+          }
+        >
+          {(text) => (
+            <Badge variant="success">
+              <Check aria-hidden="true" />
+              {text()}
+            </Badge>
+          )}
+        </Show>
+        <Show when={now().problem}>
+          <span class="whitespace-normal text-destructive">
+            {now().problem}
+          </span>
+        </Show>
+      </span>
+    </Show>
+  )
+}
+
 /** ListName links to the settings of a list, if it still exists. */
 export const ListName = (props: { name: string }) => {
   const lists = useContext(Lists)
@@ -187,6 +268,7 @@ export const TitleDialog = (props: { item?: Item; onClose: () => void }) => {
                     <Outcome name={item().outcome} />
                     {item().reason}
                   </span>
+                  <AddButton item={item()} />
                   <span>
                     From <ListName name={item().list} />, {date(item().started)}
                     {item().dryRun ? " (dry run)" : ""}

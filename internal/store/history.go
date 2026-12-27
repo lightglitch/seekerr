@@ -18,12 +18,12 @@ func (s *DB) Runs() ([]Run, error) {
 	runs, err := collect(s.db, func(scan func(...any) error) (r Run, err error) {
 		var started, finished int64
 		var problems []byte
-		if err := scan(&r.ID, &started, &finished, &r.DryRun, &problems); err != nil {
+		if err := scan(&r.ID, &started, &finished, &r.DryRun, &problems, &r.Single); err != nil {
 			return r, err
 		}
 		r.Started, r.Finished = time.UnixMilli(started), time.UnixMilli(finished)
 		return r, json.Unmarshal(problems, &r.Problems)
-	}, "SELECT id, started, finished, dry_run, problems FROM runs ORDER BY id DESC")
+	}, "SELECT id, started, finished, dry_run, problems, single FROM runs ORDER BY id DESC")
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *DB) Runs() ([]Run, error) {
 
 // Query selects items. Empty fields match everything.
 type Query struct {
-	Run                 int64
+	ID, Run             int64
 	List, Outcome, Text string
 	Limit, Offset       int
 }
@@ -71,16 +71,16 @@ type Query struct {
 func (s *DB) Items(q Query) (items []Item, total int, err error) {
 	const where = ` FROM items JOIN runs ON runs.id = items.run LEFT JOIN titles ON titles.key = items.key
 		WHERE (?1 = 0 OR run = ?1) AND (?2 = '' OR list = ?2) AND (?3 = '' OR outcome = ?3)
-		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0)`
-	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text).Scan(&total); err != nil {
+		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0) AND (?5 = 0 OR items.id = ?5)`
+	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text, q.ID).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	items, err = collect(s.db, func(scan func(...any) error) (i Item, err error) {
 		var started int64
 		var ratings []byte
 		var genres string
-		if err := scan(&i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings,
-			&i.Poster, &i.Overview, &genres, &i.Runtime); err != nil {
+		if err := scan(&i.ID, &i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings,
+			&i.Poster, &i.Overview, &genres, &i.Runtime, &i.InLibrary); err != nil {
 			return i, err
 		}
 		i.Started, i.Genres = time.UnixMilli(started), []string{}
@@ -88,9 +88,11 @@ func (s *DB) Items(q Query) (items []Item, total int, err error) {
 			i.Genres = strings.Split(genres, genreSeparator)
 		}
 		return i, json.Unmarshal(ratings, &i.Ratings)
-	}, `SELECT run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings,
-		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0)`+where+
-		" ORDER BY run DESC, items.id LIMIT ?5 OFFSET ?6", q.Run, q.List, q.Outcome, q.Text, q.Limit, q.Offset)
+	}, `SELECT items.id, run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings,
+		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0),
+		EXISTS (SELECT 1 FROM items other WHERE other.key = items.key AND other.key <> '' AND other.run >= items.run
+			AND other.outcome IN ('added', 'existing'))`+where+
+		" ORDER BY run DESC, items.id LIMIT ?6 OFFSET ?7", q.Run, q.List, q.Outcome, q.Text, q.ID, q.Limit, q.Offset)
 	return items, total, err
 }
 

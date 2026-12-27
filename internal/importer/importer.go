@@ -86,6 +86,8 @@ type Options struct {
 	List       string // empty or "all" for every list
 	DryRun     bool   // only tell what would happen
 	NearMisses bool   // notify about items that only fail one check
+	// Pick is a title that the user chose. Only this one is added, without checking the filter.
+	Pick *media.Item
 }
 
 // Outcome is what happened to an item.
@@ -131,7 +133,7 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 	}
 
 	i.restore()
-	run := store.Run{Started: time.Now(), DryRun: options.DryRun}
+	run := store.Run{Started: time.Now(), DryRun: options.DryRun, Single: options.Pick != nil}
 	shelves, problems := i.connect(ctx, selected)
 	var results []Result
 	for _, list := range selected {
@@ -153,9 +155,11 @@ func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
 			break // the other lists would fail too
 		}
 	}
-	i.sendNearMisses(ctx, options, results, shelves)
-	i.sendSummary(ctx, options, notify.FinishAllFeeds, "", results)
-	i.sendProblems(ctx, options, problems, results)
+	if options.Pick == nil { // the user sees the result of that
+		i.sendNearMisses(ctx, options, results, shelves)
+		i.sendSummary(ctx, options, notify.FinishAllFeeds, "", results)
+		i.sendProblems(ctx, options, problems, results)
+	}
 	i.save(run, problems)
 	return results, errors.Join(problems...)
 }
@@ -264,11 +268,22 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 		}
 	}
 	i.progress(list.Name, 0, 0)
+	if options.Pick != nil {
+		return i.runItems(ctx, list, shelves, []media.Item{*options.Pick}, options)
+	}
 	i.send(ctx, options, notify.Event{Name: notify.StartFeed, List: list.Name})
 	items, err := i.Reader.Read(ctx, list.List)
 	if err != nil {
 		return nil, err
 	}
+	results, err := i.runItems(ctx, list, shelves, items, options)
+	if err == nil || errors.Is(err, errWaiting) {
+		i.sendSummary(ctx, options, notify.FinishFeed, list.Name, results)
+	}
+	return results, err
+}
+
+func (i *Importer) runItems(ctx context.Context, list List, shelves map[media.Type]*shelf, items []media.Item, options Options) ([]Result, error) {
 	i.Logger.Info().Str("list", list.Name).Int("items", len(items)).Msg("Processing list.")
 
 	var results []Result
@@ -297,7 +312,6 @@ func (i *Importer) runList(ctx context.Context, list List, shelves map[media.Typ
 		}
 		event.Str("list", list.Name).Msgf("[%s] %s", strings.ToUpper(string(result.Outcome)), result.Item)
 	}
-	i.sendSummary(ctx, options, notify.FinishFeed, list.Name, results)
 	return results, unknown
 }
 
@@ -329,6 +343,10 @@ type job struct {
 
 func (j *job) run(ctx context.Context) (outcome Outcome, reason string, err error) {
 	if outcome, err := j.identify(ctx); outcome != "" || err != nil {
+		return outcome, "", err
+	}
+	if j.options.Pick != nil {
+		outcome, err = j.add(ctx)
 		return outcome, "", err
 	}
 	if err := j.rate(ctx); err != nil {

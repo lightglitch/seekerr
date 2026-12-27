@@ -339,6 +339,51 @@ test("each service has its own events", async ({ page }) => {
   await expect(box("Series added to Slack")).toBeChecked()
 })
 
+test("near misses can be added", async ({ page }) => {
+  await page.goto("/#history")
+  await page.getByRole("combobox", { name: "Result" }).selectOption("Near miss")
+  const add = page.getByRole("button", { name: /^Add .* to Radarr$/ })
+  await expect(add.first()).toBeVisible()
+  const name = (await add.first().getAttribute("aria-label"))!
+  const title = name.replace(/^Add (.*) to Radarr$/, "$1")
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("button", { name: `About ${title}`, exact: true })
+  })
+
+  // A refusal says why, and the button stays.
+  await page.route("**/api/items/add", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: "an import is already running" }
+    })
+  )
+  await add.first().click()
+  await expect(row.first()).toContainText("an import is already running")
+  await page.unroute("**/api/items/add")
+
+  await page
+    .getByRole("button", { name: `About ${title}`, exact: true })
+    .first()
+    .click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByRole("button", { name }).click()
+  await expect(dialog).toContainText("Added to Radarr")
+  await page.keyboard.press("Escape")
+  await expect(row.first()).toContainText("In Radarr")
+
+  // One title is not an import of its list.
+  await expect(page.getByText("(one title)").first()).toBeVisible()
+  await open(page, "Status")
+  await expect(page.getByRole("row", { name: /^feed/ })).not.toContainText(
+    /^feed.*\b1 Added/
+  )
+  await open(page, "History")
+
+  await page.getByRole("combobox", { name: "Result" }).selectOption("rejected")
+  await expect(page.getByText("Rejected").nth(1)).toBeVisible()
+  await expect(add).toHaveCount(0)
+})
+
 test("the schedule needs no cron", async ({ page }) => {
   const asked: string[] = []
   page.on("request", (request) => {

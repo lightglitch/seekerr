@@ -81,6 +81,9 @@ Choose a title to see its synopsis, ratings, reason, and links to IMDb, TMDB, Th
 
 ![The details of a title](images/title.png)
 
+A near miss has a button to add it to Radarr or Sonarr after all, in the table and in its details. It uses the quality, folder
+and other settings of its list, but not the filter. Titles that are excluded or already there are not added.
+
 ## Lists
 
 A card for each list. Choose one to change it, or write a name in **New list** to add one.

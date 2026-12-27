@@ -528,3 +528,73 @@ func TestWebSchedule(t *testing.T) {
 		}
 	}
 }
+
+// nearMisses is a page after a dry run, with movies that are nearly good enough but for Movie C.
+func (w *world) nearMisses(t *testing.T) (s *site, items func() map[string]store.Item) {
+	w.feed = []string{"Movie A", "Movie B", "Movie C", "Movie D"}
+	w.ratings["tt65"], w.ratings["tt66"], w.ratings["tt67"], w.ratings["tt68"] = "6.8", "6.7", "3.0", "6.6"
+	s = w.site(t, w.configure(t, `
+  filter: { minImdb: 7 }
+  lists:
+    feed: { type: rss, url: "URL/feed", quality: any, rootFolder: /anime }
+`))
+	s.start(`{"dryRun":true}`)
+	return s, func() map[string]store.Item {
+		var found struct{ Items []store.Item }
+		s.get("/api/items?run=1&limit=10", &found)
+		items := map[string]store.Item{}
+		for _, i := range found.Items {
+			items[i.Title] = i
+		}
+		return items
+	}
+}
+
+func (s *site) add(id int64, status int, want string) {
+	s.t.Helper()
+	if got, body := s.call("POST", "/api/items/add", fmt.Sprintf(`{"id":%d}`, id)); got != status || !strings.Contains(body, want) {
+		s.t.Errorf("got %d %s, want %s", got, body, want)
+	}
+}
+
+func TestWebAddsNearMisses(t *testing.T) {
+	w := newWorld(t)
+	s, items := w.nearMisses(t)
+	s.add(items()["Movie A"].ID, http.StatusOK, `"outcome":"added"`)
+	if len(w.added) != 1 || w.added[0]["tmdbId"] != 65.0 || w.added[0]["qualityProfileId"] != 3.0 || w.added[0]["rootFolderPath"] != "/anime" {
+		t.Errorf("added %v", w.added)
+	}
+	if len(w.messages) != 1 || !strings.Contains(w.messages[0], "Movie A") {
+		t.Errorf("got the messages %v", w.messages)
+	}
+	if now := items(); !now["Movie A"].InLibrary || now["Movie B"].InLibrary {
+		t.Error("the history does not know what was added")
+	}
+	var runs []store.Run
+	if s.get("/api/runs", &runs); len(runs) != 2 || !runs[0].Single || runs[1].Single {
+		t.Errorf("got %+v", runs)
+	}
+}
+
+func TestWebDoesNotAdd(t *testing.T) {
+	w := newWorld(t)
+	s, items := w.nearMisses(t)
+	b, d := items()["Movie B"].ID, items()["Movie D"].ID
+	s.add(items()["Movie C"].ID, http.StatusUnprocessableEntity, "only near misses") // it was rejected
+	s.add(999, http.StatusNotFound, "no longer in the history")
+	w.library = `[{"title":"Movie B","tmdbId":66,"imdbId":"tt66"}]`
+	s.add(b, http.StatusOK, `"outcome":"existing"`)
+	w.excluded = `[{"movieTitle":"Movie D","tmdbId":68}]`
+	s.add(d, http.StatusOK, `"outcome":"excluded"`)
+	w.excluded = "[]"
+	w.broken["POST Radarr/api/v3/movie"] = http.StatusBadRequest
+	s.add(d, http.StatusOK, `"outcome":"failed"`)
+	w.broken["GET Radarr/api/v3/movie"] = http.StatusBadGateway // never add without knowing the library
+	s.add(d, http.StatusConflict, "502")
+	if len(w.added)+len(w.messages) != 0 {
+		t.Errorf("added %v and sent %v", w.added, w.messages)
+	}
+	if status, _ := s.call("POST", "/api/items/add", `{"id":1}`, "Origin", "https://evil.example"); status != http.StatusForbidden {
+		t.Errorf("another website got %d", status)
+	}
+}

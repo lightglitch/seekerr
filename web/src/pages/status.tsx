@@ -84,7 +84,10 @@ export const StatusPage = (props: {
     <Show when={props.status.setup}>
       <Setup problem={props.status.setup} />
     </Show>
-    <Problems warnings={props.status.warnings} last={props.runs[0]} />
+    <Problems
+      warnings={props.status.warnings}
+      last={props.runs.find((run) => !run.single)}
+    />
     <Tiles ratings={props.status.ratings} runs={props.runs} />
     <Show when={props.runs.length}>
       <Loading>
@@ -109,7 +112,7 @@ export const StatusPage = (props: {
             {(list) => (
               <ListRow
                 list={list()}
-                runs={props.runs}
+                runs={props.runs.filter((run) => !run.single)}
                 busy={props.status.import.running || props.status.setup !== ""}
                 onStart={props.onStart}
               />

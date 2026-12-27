@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -89,6 +90,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/connections/test", s.test)
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/items", s.items)
+	mux.HandleFunc("POST /api/items/add", s.add)
 	mux.HandleFunc("POST /api/import", s.start)
 	mux.HandleFunc("POST /api/stop", func(w http.ResponseWriter, _ *http.Request) {
 		s.Daemon.Stop()
@@ -237,6 +239,44 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request) {
 		answer.Total, answer.Items = total, append(answer.Items, found...)
 	}
 	reply(w, answer)
+}
+
+// add adds a near miss that the user wants after all.
+func (s *Server) add(w http.ResponseWriter, r *http.Request) {
+	var request struct{ ID int64 }
+	if !read(w, r, &request) {
+		return
+	}
+	var found []store.Item
+	if s.Store != nil && request.ID > 0 {
+		var err error
+		if found, _, err = s.Store.Items(store.Query{ID: request.ID, Limit: 1}); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if len(found) == 0 {
+		fail(w, http.StatusNotFound, "this title is no longer in the history")
+		return
+	}
+	i := found[0]
+	if i.Outcome != string(importer.NearMiss) {
+		fail(w, http.StatusUnprocessableEntity, "only near misses can be added")
+		return
+	}
+	if !slices.ContainsFunc(s.App.Overview().Lists, func(l List) bool { return l.Name == i.List }) {
+		fail(w, http.StatusUnprocessableEntity, fmt.Sprintf("the list %s no longer exists, so its settings are unknown", i.List))
+		return
+	}
+	result, err := s.Daemon.Add(r.Context(), i.List, media.Item{
+		Type: i.Type, Title: i.Title, Year: i.Year, Imdb: i.Imdb, Tmdb: i.Tmdb, Tvdb: i.Tvdb, Ratings: i.Ratings,
+		Genre: i.Genres, Runtime: i.Runtime, About: media.About{Overview: i.Overview, Poster: i.Poster},
+	})
+	if err != nil {
+		fail(w, http.StatusConflict, err.Error())
+		return
+	}
+	reply(w, map[string]string{"outcome": string(result.Outcome), "reason": result.Reason})
 }
 
 // schedule tells when a schedule that is not saved would import.

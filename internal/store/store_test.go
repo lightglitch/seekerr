@@ -159,6 +159,32 @@ func TestTitlesAreSavedOnce(t *testing.T) {
 	}
 }
 
+func TestItemsInTheLibrary(t *testing.T) {
+	db := open(t, filepath.Join(t.TempDir(), "a.db"))
+	near := Item{Type: media.Movie, Title: "x", Imdb: "tt1", Outcome: "near miss"}
+	added, other, unknown := near, near, near
+	added.Outcome, other.Imdb, unknown.Imdb = "added", "tt2", ""
+	for _, items := range [][]Item{{near, other, unknown}, {added}, {near}} { // it was removed from Radarr before the last one
+		if err := db.AddRun(Run{Lists: []ListRun{{Name: "a", Items: items}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, _, err := db.Items(Query{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []bool
+	for _, i := range items {
+		got = append(got, i.InLibrary)
+	}
+	if fmt.Sprint(got) != "[false true true false false]" {
+		t.Errorf("got %v", got)
+	}
+	if one, total, err := db.Items(Query{ID: items[3].ID, Limit: 10}); err != nil || total != 1 || one[0].Imdb != "tt2" {
+		t.Errorf("got %+v, %v", one, err)
+	}
+}
+
 func TestOldDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a.db")
 	all := schema
