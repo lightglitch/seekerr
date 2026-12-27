@@ -4,8 +4,8 @@ export const modes = { system: "System", light: "Light", dark: "Dark" }
 
 /** The colours of app.css. */
 export const colors = {
-  teal: "Teal",
   blue: "Blue",
+  teal: "Teal",
   violet: "Violet",
   rose: "Rose",
   amber: "Amber",
@@ -34,7 +34,7 @@ const write = (key: string, value: string) => {
 
 const system = matchMedia("(prefers-color-scheme: dark)")
 const [mode, showMode] = createSignal<Mode>(read("mode", modes, "system"))
-const [color, showColor] = createSignal<Color>(read("color", colors, "teal"))
+const [color, showColor] = createSignal<Color>(read("color", colors, "blue"))
 
 const apply = (mode: Mode, color: Color) => {
   const root = document.documentElement

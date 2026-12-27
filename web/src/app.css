@@ -8,13 +8,13 @@
  * in theme.ts. The lightness is the same for all, which keeps the contrast.
  */
 :root,
-[data-color="teal"] {
-  --hue: 195;
-  --strength: 1;
-}
 [data-color="blue"] {
   --hue: 258;
   --strength: 1.5;
+}
+[data-color="teal"] {
+  --hue: 195;
+  --strength: 1;
 }
 [data-color="violet"] {
   --hue: 295;

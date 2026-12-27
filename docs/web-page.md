@@ -161,8 +161,8 @@ A bar at the bottom shows how many changes are not saved, also when you go to an
 
 ## Themes and phones
 
-The menu at the bottom of the side bar has the theme: light, dark or the one of your system, in six colours. Each browser
-remembers its own.
+The menu at the bottom of the side bar has the theme: light, dark or the one of your system, in six colours. It starts with blue.
+Each browser remembers its own.
 
 On a phone, the button at the top left opens the menu.
 

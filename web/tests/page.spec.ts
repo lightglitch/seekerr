@@ -520,8 +520,36 @@ test("the documentation is part of the page", async ({ page }) => {
   }
 })
 
+test("a page that is older than Seekerr loads again", async ({ page }) => {
+  let missing = 1
+  let asked = 0
+  await page.route("**/assets/docs-*.js", (route) => {
+    asked++
+    return missing-- > 0 ? route.fulfill({ status: 404 }) : route.continue()
+  })
+  await page.goto("/")
+  await open(page, "Documentation")
+  await expect(
+    page.getByRole("navigation", { name: "Documentation" })
+  ).toBeVisible()
+  expect(asked).toBe(2)
+
+  // It does not do that forever.
+  missing = 100
+  await page.reload()
+  await expect(page.getByText("The documentation did not load")).toBeVisible()
+  await page.waitForTimeout(1000)
+  expect(asked).toBe(3)
+  missing = 0
+  await page.getByRole("button", { name: "Reload the page" }).click()
+  await expect(
+    page.getByRole("navigation", { name: "Documentation" })
+  ).toBeVisible()
+})
+
 test("the theme is remembered", async ({ page }) => {
   await page.goto("/")
+  await expect(page.locator("html")).toHaveAttribute("data-color", "blue")
   for (const name of ["Dark", "Violet"]) {
     const item = page.getByRole("menuitemradio", { name })
     if (!(await item.isVisible())) {

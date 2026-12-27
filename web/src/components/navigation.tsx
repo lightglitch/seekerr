@@ -29,7 +29,7 @@ import {
   useSidebar
 } from "~/components/ui/sidebar"
 
-type Entry = { page: string; name: string; icon: Component }
+type Entry = { page: string; name: string; icon: Component<{ class?: string }> }
 
 const groups: { name: string; entries: Entry[] }[] = [
   {
@@ -107,7 +107,7 @@ export const Navigation = (props: { page: string; status: Status }) => {
                             }
                             onClick={() => setOpenMobile(false)}
                           >
-                            <entry.icon />
+                            <entry.icon class="text-sidebar-primary" />
                             <span>{entry.name}</span>
                           </SidebarMenuButton>
                           <Show when={entry.page === "lists" && broken()}>
@@ -139,7 +139,7 @@ export const Navigation = (props: { page: string; status: Status }) => {
               aria-current={props.page === help.page ? "page" : undefined}
               onClick={() => setOpenMobile(false)}
             >
-              <help.icon />
+              <help.icon class="text-sidebar-primary" />
               <span>{help.name}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

@@ -30,7 +30,29 @@ import { HistoryPage } from "~/pages/history"
 import { sections, SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
 
-const DocsPage = lazy(() => import("~/pages/docs"))
+/** reloadOnce loads the page again, unless it did that a moment ago. */
+const reloadOnce = () => {
+  try {
+    const last = Number(sessionStorage.getItem("reloaded"))
+    if (Date.now() - last < 60_000) return
+    sessionStorage.setItem("reloaded", String(Date.now()))
+  } catch {
+    return // without a note it could reload forever
+  }
+  location.reload() // the browser asks first when there are changes that are not saved
+}
+
+const DocsPage = lazy(async () => {
+  try {
+    return await import("~/pages/docs")
+  } catch {
+    // The files have other names after an update of Seekerr, and this page still has the old ones.
+    reloadOnce()
+    throw new Error(
+      "The documentation did not load. Seekerr was updated, or is not running."
+    )
+  }
+})
 
 export const App = () => {
   const [status, setStatus] = createSignal<Status>()
@@ -149,12 +171,16 @@ export const App = () => {
                     </Alert>
                   </Show>
                   <Errored
-                    fallback={(error, reset) => (
+                    fallback={(error) => (
                       <Alert variant="destructive">
                         <AlertDescription>
                           {message(error())}
-                          <Button variant="outline" size="sm" onClick={reset}>
-                            Try again
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => location.reload()}
+                          >
+                            Reload the page
                           </Button>
                         </AlertDescription>
                       </Alert>
