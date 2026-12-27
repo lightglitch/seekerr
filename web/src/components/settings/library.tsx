@@ -138,6 +138,7 @@ export const Library = (props: {
             draft={props.draft}
             path={path() + ".rootFolder"}
             label="Root folder"
+            folder
             from={props.name}
             choices={choices()?.rootFolders}
             every={

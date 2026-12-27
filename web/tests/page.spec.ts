@@ -144,11 +144,16 @@ test("the names of lists open their settings", async ({ page }) => {
 })
 
 test("the page tells when the sign-in of a proxy ended", async ({ page }) => {
-  await page.route("**/api/status", (route) =>
-    route.fulfill({ status: 401, json: { message: "Unauthorized" } })
-  )
-  await page.goto("/")
-  await expect(page.getByText("Your sign-in ended")).toBeVisible()
+  for (const answer of [
+    { status: 302, headers: { location: "https://auth.example.com/login" } },
+    { status: 401, json: { message: "Unauthorized" } }
+  ]) {
+    await page.route("**/api/status", (route) => route.fulfill(answer))
+    await page.goto("/")
+    await page.reload()
+    await expect(page.getByText("Your sign-in ended")).toBeVisible()
+    await page.unroute("**/api/status")
+  }
 })
 
 test("settings", async ({ page }) => {
@@ -276,6 +281,19 @@ test("quality and folder have the choices of Radarr", async ({ page }) => {
   await expect(card.getByRole("combobox", { name: "Root folder" })).toHaveValue(
     "/media"
   )
+
+  // Radarr does not accept another case in a folder, so the page must show the mistake.
+  await page.route("**/api/connections", async (route) => {
+    const answer = await route.fetch()
+    const text = (await answer.text()).replaceAll('"/media"', '"/Media"')
+    await route.fulfill({ response: answer, body: text })
+  })
+  await page.reload()
+  await expect(
+    card
+      .getByRole("combobox", { name: "Root folder" })
+      .locator("option:checked")
+  ).toHaveText("/media (not in Radarr)")
 
   // The choices of the old server are not for the new one.
   await card.getByLabel("Address").fill("http://other.example")

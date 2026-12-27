@@ -136,22 +136,26 @@ export const ChoiceField = (
   )
 }
 
-/** Seekerr also ignores the case, and a slash at the end of a folder. */
-const same = (a: string, b: string) =>
-  a.replace(/[\\/]+$/, "").toLowerCase() ===
-  b.replace(/[\\/]+$/, "").toLowerCase()
+/** same compares as internal/arr does: only Windows ignores the case of folders. */
+const same = (a: string, b: string, folder = false) => {
+  const [x, y] = folder ? [a, b].map((s) => s.replace(/[\\/]+$/, "")) : [a, b]
+  if (folder && !x!.includes("\\")) return x === y
+  return x!.toLowerCase() === y!.toLowerCase()
+}
 
 /** PickField has the choices of Radarr or Sonarr. Without them it is a text field. */
 export const PickField = (
   props: Common & {
     from: string // Radarr or Sonarr
+    folder?: boolean
     choices?: string[]
     every: string // name of the empty choice
   }
 ) => {
   const id = createUniqueId()
   const value = () => String(props.draft.get(props.path) ?? "")
-  const known = () => props.choices?.find((name) => same(name, value()))
+  const known = () =>
+    props.choices?.find((name) => same(name, value(), props.folder))
   const options = () => ({
     ...(value() && !known()
       ? { [value()]: `${value()} (not in ${props.from})` }
@@ -161,7 +165,10 @@ export const PickField = (
   const choose = (name: string) => {
     // Going back to the saved choice must not leave a change.
     const saved = String(props.draft.saved(props.path) ?? "")
-    props.draft.set(props.path, name && same(name, saved) ? saved : name)
+    props.draft.set(
+      props.path,
+      name && same(name, saved, props.folder) ? saved : name
+    )
   }
   return (
     <Show

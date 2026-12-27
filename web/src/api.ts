@@ -98,14 +98,15 @@ async function call<T>(method: string, path: string, body?: unknown) {
   try {
     answer = await fetch("/api/" + path, {
       method,
+      redirect: "manual",
       body: body === undefined ? undefined : JSON.stringify(body)
     })
   } catch {
     throw new Error("Seekerr does not answer. Is it still running?")
   }
   const data = await answer.json().catch(() => null)
-  if (answer.status === 401) {
-    // Only a proxy with sign-in answers this.
+  // Seekerr never answers these. A proxy sends them to ask for a sign-in.
+  if (answer.type === "opaqueredirect" || answer.status === 401) {
     throw new Error("Your sign-in ended. Reload the page to sign in again.")
   }
   if (!answer.ok) {

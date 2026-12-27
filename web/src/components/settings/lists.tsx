@@ -296,6 +296,7 @@ const ListForm = (props: {
                 draft={props.draft}
                 path={path() + ".rootFolder"}
                 label="Root folder"
+                folder
                 from={list.media() === "series" ? "Sonarr" : "Radarr"}
                 every="General"
                 choices={library()?.rootFolders}
