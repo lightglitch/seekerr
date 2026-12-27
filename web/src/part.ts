@@ -4,7 +4,7 @@ import { lazy } from "solid-js"
 import { t } from "~/i18n"
 
 /** reloadOnce loads the page again, unless it did that a moment ago. */
-const reloadOnce = () => {
+export const reloadOnce = () => {
   try {
     const last = Number(sessionStorage.getItem("reloaded"))
     if (Date.now() - last < 60_000) return

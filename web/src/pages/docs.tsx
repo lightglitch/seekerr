@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, onSettled, Show } from "solid-js"
 
 import { t } from "~/i18n"
 import { pages } from "~/pages/docs-pages"
+import { reloadOnce } from "~/part"
 
 type Page = (typeof pages)[number]
 
@@ -41,6 +42,16 @@ function reading(page: Page) {
   return known.findLast((id) => top(id) < 110) ?? ""
 }
 
+/** Pictures have other names after an update of Seekerr, and this page still has the old ones. */
+const missing = async (event: Event) => {
+  const picture = event.target
+  if (!(picture instanceof HTMLImageElement) || !picture.closest(".docs"))
+    return
+  // Without an answer, there would be nothing to load.
+  const answer = await fetch("/", { method: "HEAD" }).catch(() => null)
+  if (answer?.ok) reloadOnce()
+}
+
 /** DocsPage shows the Markdown files of the docs folder, which are part of the build. */
 const DocsPage = (props: { address: { part: string } }) => {
   const page = () =>
@@ -58,7 +69,11 @@ const DocsPage = (props: { address: { part: string } }) => {
   )
   onSettled(() => {
     addEventListener("scroll", follow, { passive: true })
-    return () => removeEventListener("scroll", follow)
+    addEventListener("error", missing, true) // it does not bubble
+    return () => {
+      removeEventListener("scroll", follow)
+      removeEventListener("error", missing, true)
+    }
   })
   return (
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] min-[88rem]:grid-cols-[13rem_minmax(0,1fr)_13rem]">

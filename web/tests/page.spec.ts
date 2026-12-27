@@ -685,6 +685,28 @@ test("the examples of the documentation have colours", async ({ page }) => {
     document.documentElement.dataset.color = "rose"
   })
   expect(await color(".hljs-attr")).not.toBe(name)
+
+  const rules = page.getByRole("article").locator("pre").last()
+  await expect(rules.locator(".hljs-string").first()).toHaveText('"Horror"')
+  await expect(rules.locator(".hljs-property").first()).toHaveText("Year")
+})
+
+test("a picture that is older than Seekerr loads again", async ({ page }) => {
+  let missing = 1
+  await page.route("**/assets/status-*.png", (route) =>
+    missing-- > 0 ? route.fulfill({ status: 404 }) : route.continue()
+  )
+  await page.goto("/#docs/web-interface")
+  const picture = page.getByRole("article").locator("img").first()
+  await expect
+    .poll(() =>
+      picture
+        .evaluate((img: HTMLImageElement) => img.naturalWidth)
+        .catch(() => 0)
+    )
+    .toBeGreaterThan(0)
+  expect(missing).toBeLessThan(1)
+  await expect(page).toHaveURL(/#docs\/web-interface$/)
 })
 
 test("a page that is older than Seekerr loads again", async ({ page }) => {
@@ -807,6 +829,7 @@ const pages = [
   "general",
   "docs",
   "docs/web-interface",
+  "docs/filters",
   "docs/lists",
   "docs/configuration"
 ]
@@ -882,12 +905,12 @@ test("the language can be changed", async ({ page }) => {
   // The documentation stays on the same page.
   await page.goto("/#docs/filters")
   const title = page.getByRole("article").getByRole("heading").first()
-  await expect(title).toHaveText("Filtros")
+  await expect(title).toHaveText("Filtros globais")
   await page
     .getByRole("button", { name: pt["Profile, theme and language"] })
     .click()
   await page.getByRole("menuitemradio", { name: "Français" }).click()
-  await expect(title).toHaveText("Filtres")
+  await expect(title).toHaveText("Filtres globaux")
 })
 
 test("the messages of Seekerr are translated", async ({ page }) => {
