@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Version 2. Configuration files of version 1 still work, see [how to upgrade](docs/migrating-to-v2.md).
+## [2.0.0] - 2026-12-27
+
+Seekerr now also adds series to Sonarr, reads more sites, and has a web interface to set it up and follow the imports.
+Configuration files of version 1 still work, but some defaults changed: read [how to upgrade](docs/migrating-to-v2.md).
 
 ### Added
 
@@ -33,9 +36,10 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - The page has a form for the schedule, which shows the next imports.
 - An editor for the rules, with colours, suggestions, examples and a check while typing.
 - Buttons that test Radarr, Sonarr and the keys of the data services before they are saved.
+- The page asks before it removes a list, key or webhook, and shows which pages have changes that are not saved.
 - The first setup can be done in the web interface, when it is on and there is no configuration yet.
 - A button on the page gives old settings in the configuration file their current names, and keeps the values.
-- An Unraid template. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
+- An Unraid template, and a new icon. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
 - The web interface and its documentation in English, French and European Portuguese. It follows the browser,
   and the menu at the bottom of the sidebar changes it.
 - Documentation of every page and setting, in the `docs` folder and in the web interface.
@@ -89,3 +93,6 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 
 - API keys and webhooks no longer appear in the log when a call fails.
 - OMDb is called over HTTPS.
+
+[Unreleased]: https://github.com/lightglitch/seekerr/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lightglitch/seekerr/compare/v1.0.8...v2.0.0
