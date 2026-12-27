@@ -183,6 +183,9 @@ export const fr: Record<Text, string> = {
   "Not released yet": "Pas encore sorti",
   "Horror with a low rating": "Horreur avec une note basse",
   "Without scores of critics": "Sans notes des critiques",
+  "Few votes, unless other sites like it":
+    "Peu de votes, sauf si d’autres sites l’aiment",
+  "Movies longer than 3 hours": "Films de plus de 3 heures",
   "Not in English": "Pas en anglais",
   "Old series with many seasons": "Séries terminées avec beaucoup de saisons",
   "less than": "inférieur à",

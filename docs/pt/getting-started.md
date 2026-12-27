@@ -50,5 +50,5 @@ Use `--config ficheiro` para uma configuração que não está em `config/seeker
 ## A seguir
 
 1. Ligue a [interface web](web-interface.md) para ver o que as importações fazem.
-2. Adicione [listas](lists.md) e escolha os seus [filtros](filters.md).
+2. Escolha os seus [filtros globais](filters.md) e adicione [listas](lists.md).
 3. Receba [notificações](notifications.md).

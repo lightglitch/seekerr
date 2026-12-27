@@ -50,5 +50,5 @@ Utilisez `--config fichier` pour une configuration qui n’est pas dans `config/
 ## Ensuite
 
 1. Activez l’[interface web](web-interface.md) pour voir ce que font les importations.
-2. Ajoutez des [listes](lists.md) et choisissez vos [filtres](filters.md).
+2. Choisissez vos [filtres globaux](filters.md) et ajoutez des [listes](lists.md).
 3. Recevez des [notifications](notifications.md).

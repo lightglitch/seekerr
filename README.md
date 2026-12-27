@@ -17,8 +17,9 @@ filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or
 - [Getting started](docs/getting-started.md), with all commands
 - [Unraid](docs/unraid.md)
 - [Web interface](docs/web-interface.md), and how to [add a sign-in](docs/sign-in.md)
+- [Global filters](docs/filters.md) and [lists](docs/lists.md)
 - [Configuration](docs/configuration.md): keys, schedule and environment variables
-- [Lists](docs/lists.md), [filters](docs/filters.md) and [notifications](docs/notifications.md)
+- [Notifications](docs/notifications.md)
 - [Upgrading from version 1](docs/migrating-to-v2.md)
 
 ## Quick start

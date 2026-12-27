@@ -1,4 +1,4 @@
-# Filters
+# Global filters
 
 Filters decide which titles of your lists are good enough. You can edit them in the [web interface](web-interface.md#global-filters), or in
 the configuration file:
@@ -37,15 +37,39 @@ importer:
 exclude:
   - 'Year > Now().Year()'
   - '"Horror" in Genre && Ratings.Imdb < 8'
-  - 'Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0'
-  - 'ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)'
-  - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
 Rules can use `Type`, `Title`, `OtherTitle` (a translation in brackets, only from feeds and AniList), `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
 `Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `Ratings.Anilist`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
 `Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
 not exist is 0.
+
+### Examples
+
+A title is rejected when the rule is true. The editor in the web interface has the same ones, under **Examples**.
+
+```expr
+// Not released yet
+Year > Now().Year()
+
+// Horror with a low rating
+"Horror" in Genre && Ratings.Imdb < 8
+
+// Without scores of critics
+Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0
+
+// Few votes, unless other sites like it
+ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)
+
+// Movies longer than 3 hours
+Type == "movie" && Runtime > 180
+
+// Not in English
+!("English" in Language)
+
+// Old series with many seasons
+Type == "series" && Status == "ended" && Seasons > 10
+```
 
 ## Near misses
 

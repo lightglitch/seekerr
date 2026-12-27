@@ -1,4 +1,4 @@
-# Filtros
+# Filtros globais
 
 Os filtros decidem que títulos das suas listas são suficientemente bons. Pode editá-los na
 [interface web](web-interface.md#filtros-globais), ou no ficheiro de configuração:
@@ -38,15 +38,39 @@ O `exclude` tem regras na [linguagem Expr](https://expr-lang.org/docs/language-d
 exclude:
   - 'Year > Now().Year()'
   - '"Horror" in Genre && Ratings.Imdb < 8'
-  - 'Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0'
-  - 'ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)'
-  - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
 As regras podem usar `Type`, `Title`, `OtherTitle` (uma tradução entre parênteses, só de feeds e do AniList), `Year`, `Genre`,
 `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`, `Ratings.Metacritic`, `Ratings.RottenTomatoes`,
 `Ratings.Trakt`, `Ratings.Letterboxd`, `Ratings.Anilist`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` e, para séries, `Seasons`,
 `Status` e `Network`. `Ratings.Sites()` é o número de sites com classificação. Uma classificação que não existe é 0.
+
+### Exemplos
+
+Um título é rejeitado quando a regra é verdadeira. O editor da interface web tem os mesmos, em **Exemplos**.
+
+```expr
+// Ainda não lançado
+Year > Now().Year()
+
+// Terror com classificação baixa
+"Horror" in Genre && Ratings.Imdb < 8
+
+// Sem classificações dos críticos
+Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0
+
+// Poucos votos, a não ser que outros sites gostem
+ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)
+
+// Filmes com mais de 3 horas
+Type == "movie" && Runtime > 180
+
+// Não está em inglês
+!("English" in Language)
+
+// Séries terminadas com muitas temporadas
+Type == "series" && Status == "ended" && Seasons > 10
+```
 
 ## Quase aceites
 

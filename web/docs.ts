@@ -12,6 +12,21 @@ const repository = "https://github.com/lightglitch/seekerr/blob/master/"
 
 highlighter.registerLanguage("sh", bash)
 highlighter.registerLanguage("yaml", yaml)
+// Rules, with the colours of the editor in src/rules.ts.
+highlighter.registerLanguage("expr", () => ({
+  name: "expr",
+  contains: [
+    { scope: "comment", begin: /\/\//, end: /$/ },
+    { scope: "string", begin: /"/, end: /"/ },
+    { scope: "number", begin: /\b\d+(\.\d+)?/ },
+    {
+      scope: "operator",
+      begin:
+        /\b(in|and|or|not|contains|startsWith|endsWith|matches)\b|[<>=!&|]+/
+    },
+    { scope: "property", begin: /[A-Za-z_][\w.]*/ }
+  ]
+}))
 
 // The colours of the examples are in app.css.
 const marked = new Marked({

@@ -180,6 +180,9 @@ export const pt = {
   "Not released yet": "Ainda não lançado",
   "Horror with a low rating": "Terror com classificação baixa",
   "Without scores of critics": "Sem classificações dos críticos",
+  "Few votes, unless other sites like it":
+    "Poucos votos, a não ser que outros sites gostem",
+  "Movies longer than 3 hours": "Filmes com mais de 3 horas",
   "Not in English": "Não está em inglês",
   "Old series with many seasons": "Séries terminadas com muitas temporadas",
   "less than": "menor que",

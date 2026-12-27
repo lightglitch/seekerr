@@ -174,7 +174,8 @@
   }
   .hljs-attr,
   .hljs-built_in,
-  .hljs-keyword {
+  .hljs-keyword,
+  .hljs-property {
     color: var(--primary);
   }
   .hljs-string {
@@ -185,7 +186,8 @@
   .hljs-variable {
     color: var(--warning);
   }
-  .hljs-comment {
+  .hljs-comment,
+  .hljs-operator {
     color: var(--muted-foreground);
   }
   blockquote {

@@ -127,6 +127,14 @@ export const examples = [
     name: t("Without scores of critics"),
     rule: "Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0"
   },
+  {
+    name: t("Few votes, unless other sites like it"),
+    rule: "ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)"
+  },
+  {
+    name: t("Movies longer than 3 hours"),
+    rule: 'Type == "movie" && Runtime > 180'
+  },
   { name: t("Not in English"), rule: '!("English" in Language)' },
   {
     name: t("Old series with many seasons"),

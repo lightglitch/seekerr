@@ -51,5 +51,5 @@ Use `--config file` for a configuration that is not in `config/seekerr.yaml`, an
 ## Next
 
 1. Turn on the [web interface](web-interface.md) to see what the imports do.
-2. Add [lists](lists.md) and choose your [filters](filters.md).
+2. Choose your [global filters](filters.md) and add [lists](lists.md).
 3. Get [notifications](notifications.md).

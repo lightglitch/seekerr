@@ -1,4 +1,4 @@
-# Filtres
+# Filtres globaux
 
 Les filtres décident quels titres de vos listes sont assez bons. Vous pouvez les modifier dans
 l’[interface web](web-interface.md#filtres-globaux), ou dans le fichier de configuration :
@@ -38,15 +38,39 @@ Une liste peut remplacer certaines valeurs avec son propre `filter`.
 exclude:
   - 'Year > Now().Year()'
   - '"Horror" in Genre && Ratings.Imdb < 8'
-  - 'Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0'
-  - 'ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)'
-  - 'Type == "series" && Status == "ended" && Seasons > 10'
 ```
 
 Les règles peuvent utiliser `Type`, `Title`, `OtherTitle` (une traduction entre parenthèses, seulement pour les flux et AniList),
 `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`, `Ratings.Metacritic`,
 `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `Ratings.Anilist`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` et, pour
 les séries, `Seasons`, `Status` et `Network`. `Ratings.Sites()` est le nombre de sites avec une note. Une note absente vaut 0.
+
+### Exemples
+
+Un titre est rejeté quand la règle est vraie. L’éditeur de l’interface web a les mêmes, sous **Exemples**.
+
+```expr
+// Pas encore sorti
+Year > Now().Year()
+
+// Horreur avec une note basse
+"Horror" in Genre && Ratings.Imdb < 8
+
+// Sans notes des critiques
+Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0
+
+// Peu de votes, sauf si d’autres sites l’aiment
+ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)
+
+// Films de plus de 3 heures
+Type == "movie" && Runtime > 180
+
+// Pas en anglais
+!("English" in Language)
+
+// Séries terminées avec beaucoup de saisons
+Type == "series" && Status == "ended" && Seasons > 10
+```
 
 ## Presque acceptés
 

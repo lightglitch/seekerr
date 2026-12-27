@@ -283,7 +283,7 @@ func TestDocs(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := regexp.MustCompile(`(?m)^ +- '(.+)'\r?$`).FindAllStringSubmatch(string(docs), -1)
-	if len(rules) < 3 {
+	if len(rules) < 2 {
 		t.Fatalf("found only %d rules", len(rules))
 	}
 	for _, rule := range rules {
@@ -299,6 +299,39 @@ func TestDocs(t *testing.T) {
 	for _, name := range fieldNames(reflect.TypeFor[Config](), "") {
 		if name = strings.ToLower(name[:1]) + name[1:]; !strings.Contains(string(docs), "`"+name+"`") {
 			t.Errorf("the setting %s is not in docs/filters.md", name)
+		}
+	}
+}
+
+// The documentation has the examples of the editor, in the same order.
+func TestDocsHaveTheExamples(t *testing.T) {
+	code, err := os.ReadFile("../../web/src/rules.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, example := range regexp.MustCompile(`(?s)name: t\("([^"]+)"\),\s+rule:\s+(?:'([^']+)'|"([^"]+)")`).FindAllStringSubmatch(string(code), -1) {
+		want = append(want, "// "+example[1], example[2]+example[3])
+	}
+	if len(want) < 10 {
+		t.Fatalf("found only %d lines", len(want))
+	}
+	for _, folder := range []string{"", "pt/", "fr/"} {
+		docs, err := os.ReadFile("../../docs/" + folder + "filters.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, block, _ := strings.Cut(strings.ReplaceAll(string(docs), "\r\n", "\n"), "```expr\n")
+		block, _, _ = strings.Cut(block, "\n```")
+		got := strings.Split(strings.ReplaceAll(block, "\n\n", "\n"), "\n")
+		if len(got) != len(want) {
+			t.Errorf("%q: got %d lines, want %d", folder, len(got), len(want))
+			continue
+		}
+		for i := range want {
+			if name := i%2 == 0; got[i] != want[i] && (!name || folder == "") { // names are translated
+				t.Errorf("%q: got %s, want %s", folder, got[i], want[i])
+			}
 		}
 	}
 }
