@@ -37,6 +37,7 @@ type world struct {
 	messages  []string          // bodies sent to Slack
 	ratings   map[string]string // IMDb ID to IMDb rating
 	omdbCalls int
+	batches   int            // calls to MDBList for many titles
 	refused   map[string]int // calls with an error from "broken", by service
 	slow      time.Duration  // of OMDb
 
@@ -87,14 +88,18 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		reply(`{"Response":"True","imdbID":%q,"Year":"2020","Runtime":%q,"Genre":"Drama, Crime","Language":"English, French","Plot":"The plot of OMDb.","Poster":"https://m.media-amazon.com/x.jpg","imdbVotes":"12,345",
 			"Ratings":[{"Source":"Internet Movie Database","Value":"%s/10"},{"Source":"Metacritic","Value":"80/100"},{"Source":"Rotten Tomatoes","Value":"90%%"}]}`, id, w.omdbRuntime, rating)
 	case "mdblist/imdb/movie/tt65", "mdblist/imdb/movie/tt66", "mdblist/imdb/show/" + imdbID("Some Show"):
-		runtime := 100
-		if strings.Contains(path, "/show/") {
-			runtime = 1002 // of all episodes
+		reply("%s", mdblistTitle(path))
+	case "mdblist/imdb/movie/", "mdblist/imdb/show/":
+		w.batches++
+		var body struct{ IDs []string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		var found []string
+		for _, id := range body.IDs {
+			if w.broken["GET "+path+id] != http.StatusNotFound { // it leaves out what it does not know
+				found = append(found, mdblistTitle(path+id))
+			}
 		}
-		reply(`{"title":"x","year":2020,"runtime":%d,"language":"ja","description":"The plot of MDBList.","poster":"https://image.tmdb.org/m.jpg",
-			"genres":[{"id":24,"title":"Animation"},{"id":16,"title":"Science Fiction"}],
-			"ratings":[{"source":"imdb","value":8.0,"score":80,"votes":12345,"url":1},{"source":"metacritic","value":80,"score":80,"votes":9},{"source":"metacriticuser","value":null,"score":null,"votes":null,"url":null},
-				{"source":"tomatoes","value":90,"score":90,"votes":9},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82},{"source":"tmdb","value":77,"score":77}]}`, runtime)
+		reply("[%s]", strings.Join(found, ","))
 	case "ids":
 		reply(`[{"type":"TV","anilist_id":1,"tvdb_id":77}]`)
 	case "anilist":
@@ -106,6 +111,18 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	default:
 		w.serveLibrary(rw, r, path)
 	}
+}
+
+// mdblistTitle is what MDBList knows about a title.
+func mdblistTitle(path string) string {
+	runtime := 100
+	if strings.Contains(path, "/show/") {
+		runtime = 1002 // of all episodes
+	}
+	return fmt.Sprintf(`{"ids":{"imdb":%q},"title":"x","year":2020,"runtime":%d,"language":"ja","description":"The plot of MDBList.","poster":"https://image.tmdb.org/m.jpg",
+			"genres":[{"id":24,"title":"Animation"},{"id":16,"title":"Science Fiction"}],
+			"ratings":[{"source":"imdb","value":8.0,"score":80,"votes":12345,"url":1},{"source":"metacritic","value":80,"score":80,"votes":9},{"source":"metacriticuser","value":null,"score":null,"votes":null,"url":null},
+				{"source":"tomatoes","value":90,"score":90,"votes":9},{"source":"trakt","value":79,"score":79},{"source":"letterboxd","value":4.1,"score":82},{"source":"tmdb","value":77,"score":77}]}`, path[strings.LastIndex(path, "/")+1:], runtime)
 }
 
 // serveLibrary answers as Radarr or Sonarr.
@@ -459,6 +476,9 @@ func TestBackupOfTheRatings(t *testing.T) {
 		w.feed = []string{"Movie A", "Movie B"}
 		if test.mdblist != ok {
 			w.broken["GET mdblist/imdb/movie/tt65"], w.broken["GET mdblist/imdb/movie/tt66"] = test.mdblist, test.mdblist
+			if test.mdblist != unknown {
+				w.broken["POST mdblist/imdb/movie/"] = test.mdblist
+			}
 		}
 		if test.omdb != ok {
 			w.broken["GET omdb"] = test.omdb
@@ -480,9 +500,28 @@ func TestBackupOfTheRatings(t *testing.T) {
 		if w.omdbCalls != test.omdbCalls {
 			t.Errorf("%s: %d calls to OMDb, want %d", test.name, w.omdbCalls, test.omdbCalls)
 		}
-		if test.mdblist == limit && w.refused["GET mdblist"] != 1 {
-			t.Errorf("%s: asked MDBList %d times after it refused", test.name, w.refused["GET mdblist"])
+		if calls := w.refused["GET mdblist"] + w.refused["POST mdblist"]; test.mdblist == limit && calls != 1 {
+			t.Errorf("%s: asked MDBList %d times, and it always refused", test.name, calls)
 		}
+	}
+}
+
+// MDBList refuses many calls in a short time, so long lists need few of them.
+func TestRatingsComeTogether(t *testing.T) {
+	t.Setenv("SEEKERR_SERVICES_MDBLIST_APIKEY", "key")
+	w := newWorld(t)
+	for n := range 60 {
+		w.feed = append(w.feed, fmt.Sprintf("Movie %c", 'A'+n%26))
+	}
+	w.broken["GET mdblist/imdb/movie/tt65"] = http.StatusTooManyRequests // single titles are not asked
+	results, err := w.app(t, feedList+`
+  filter: { minTrakt: 60 }
+`).Run(t.Context(), importer.Options{})
+	if err != nil || len(results) == 0 || results[0].Outcome != importer.Added {
+		t.Fatalf("got %+v, %v", results, err)
+	}
+	if w.batches != 1 || w.refused["GET mdblist"] != 0 {
+		t.Errorf("made %d calls for many titles and %d for single ones", w.batches, w.refused["GET mdblist"])
 	}
 }
 

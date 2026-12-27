@@ -36,6 +36,11 @@ type Ratings interface {
 	Enrich(ctx context.Context, item *media.Item) error
 }
 
+// preparer is a source that can get the ratings of many items with one call.
+type preparer interface {
+	Prepare(ctx context.Context, items []media.Item) error
+}
+
 // List is a list with its filters.
 type List struct {
 	lists.List
@@ -290,6 +295,9 @@ func (i *Importer) runItems(ctx context.Context, list List, shelves map[media.Ty
 	var unknown error
 	for n, item := range items {
 		i.progress(list.Name, n, len(items))
+		if n%prepared == 0 && options.Pick == nil {
+			i.prepare(ctx, list, shelves, items[n:min(n+prepared, len(items))])
+		}
 		if shelves[item.Type] == nil {
 			continue
 		}

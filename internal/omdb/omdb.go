@@ -70,7 +70,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		var status *httpx.StatusError
 		errors.As(err, &status)
 		_ = json.Unmarshal(status.Body, a)
-		return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error))
+		return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error), cache.Pause)
 	}
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (c *Client) get(ctx context.Context, query map[string]string) (*answer, err
 		message := strings.ToLower(a.Error)
 		switch {
 		case strings.Contains(message, "limit"), strings.Contains(message, "api key"):
-			return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error))
+			return nil, c.refusal.Set(fmt.Errorf("OMDb %w: %s", media.ErrRefused, a.Error), cache.Pause)
 		case strings.Contains(message, "not found"), strings.Contains(message, "incorrect imdb id"):
 			a = nil
 		default:

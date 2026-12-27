@@ -50,7 +50,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - `services.resty` is now `services.http`, with 2 retries by default.
 - A list without a `limit` reads 100 items instead of 1000.
 - The default of `monitored` is now `true`, and of `minimumAvailability` is `released`.
-- Ratings are kept for a day, also after a restart, to stay under the limits of free keys.
+- Ratings are kept for a day, also after a restart, to stay under the limits of free keys. MDBList gives the ones of up to 50
+  titles with one call.
 - Notifications show all known ratings, genres and runtime, and no longer show unknown scores as 0.
 - `FINISH_FEED` and `FINISH_ALL_FEEDS` list what was added, and are not sent when nothing happened.
 - An item rejected by one list can still be added by another one with other filters.

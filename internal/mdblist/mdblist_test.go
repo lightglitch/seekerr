@@ -3,10 +3,13 @@ package mdblist
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/media"
@@ -62,6 +65,87 @@ func TestEnrich(t *testing.T) {
 		if err := client.Enrich(t.Context(), &missing); !errors.Is(err, media.ErrNotFound) {
 			t.Errorf("got %v for %v", err, missing)
 		}
+	}
+}
+
+func TestPrepare(t *testing.T) {
+	var calls []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		calls = append(calls, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+string(body)))
+		switch r.Method + r.URL.Path {
+		case "POST/imdb/movie/": // in another order, and without tt3
+			_, _ = fmt.Fprint(w, `[{"ids":{"imdb":"tt2","tmdb":2,"tvdb":null},"ratings":[{"source":"imdb","score":72}]},
+				{"ids":{"imdb":"tt1","tmdb":1},"ratings":[{"source":"imdb","score":81}]}]`)
+		case "POST/tvdb/show/":
+			_, _ = fmt.Fprint(w, `[{"ids":{"imdb":"tt7","tmdb":5,"tvdb":77},"ratings":[{"source":"imdb","score":90}]}]`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client := New("key", &httpx.Client{})
+	client.URL = server.URL + "/"
+
+	items := []media.Item{
+		{Type: media.Movie, Imdb: "tt1"}, {Type: media.Movie, Imdb: "tt2"}, {Type: media.Movie, Imdb: "tt1"},
+		{Type: media.Movie, Imdb: "tt3"}, {Type: media.Movie, Title: "Without ID"}, {Type: media.Series, Tvdb: 77},
+	}
+	for range 2 { // the second time only asks for the one that is missing
+		if err := client.Prepare(t.Context(), items); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, want := range map[int]float64{0: 8.1, 1: 7.2, 5: 9} {
+		if err := client.Enrich(t.Context(), &items[n]); err != nil || items[n].Ratings.Imdb != want {
+			t.Errorf("got %v, %v for %+v, want %v", items[n].Ratings.Imdb, err, items[n], want)
+		}
+	}
+	if err := client.Enrich(t.Context(), &items[3]); !errors.Is(err, media.ErrNotFound) {
+		t.Errorf("got %v for the missing one", err)
+	}
+	want := []string{
+		`POST /imdb/movie/ {"ids":["tt1","tt2","tt3"]}`, `POST /tvdb/show/ {"ids":[77]}`,
+		`POST /imdb/movie/ {"ids":["tt3"]}`, `GET /imdb/movie/tt3`,
+	}
+	if !slices.Equal(calls, want) {
+		t.Errorf("got the calls %q, want %q", calls, want)
+	}
+}
+
+func TestRefusals(t *testing.T) {
+	for _, test := range []struct {
+		status            int
+		body, wait, error string
+		min, max          time.Duration
+	}{
+		{429, `{"error":"API rate limit exceeded!"}`, "0", "too many calls in a short time", 50 * time.Second, time.Minute},
+		{429, `{"error":"API rate limit exceeded!"}`, "120", "too many calls in a short time", 110 * time.Second, 2 * time.Minute},
+		{429, `{"error":"API rate limit exceeded!"}`, "9999", "too many calls in a short time", 4 * time.Minute, 5 * time.Minute},
+		{429, `{"error":"Daily API limit exceeded!"}`, "0", "daily limit", 29 * time.Minute, 30 * time.Minute},
+		{401, `{}`, "", "401", 29 * time.Minute, 30 * time.Minute},
+	} {
+		calls := 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls++
+			w.Header().Set("Retry-After", test.wait)
+			w.WriteHeader(test.status)
+			_, _ = fmt.Fprint(w, test.body)
+		}))
+		client := New("key", &httpx.Client{})
+		client.URL = server.URL + "/"
+		item := media.Item{Type: media.Movie, Imdb: "tt1"}
+		err := client.Prepare(t.Context(), []media.Item{item})
+		if !errors.Is(err, media.ErrRefused) || !strings.Contains(err.Error(), test.error) {
+			t.Errorf("got %v, want %q", err, test.error)
+		}
+		if err := client.Enrich(t.Context(), &item); !errors.Is(err, media.ErrRefused) || calls != 1 {
+			t.Errorf("%s: got %v after %d calls", test.error, err, calls)
+		}
+		if left := time.Until(client.refusal.Until()); left < test.min || left > test.max {
+			t.Errorf("%s: waits %v, want %v to %v", test.body, left, test.min, test.max)
+		}
+		server.Close()
 	}
 }
 

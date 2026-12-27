@@ -70,6 +70,9 @@ OMDb does not have Trakt and Letterboxd. So when MDBList refuses and your filter
 the next import. They also wait when OMDb refuses. The page and the `PROBLEMS` notification tell you.
 An unknown score never adds a title by mistake.
 
+Free keys of both services allow 1,000 calls a day. Seekerr keeps each answer for a day, and asks MDBList for up to 50 titles
+with one call. MDBList also refuses many calls in a short time. Seekerr then stops asking it for a minute or more.
+
 Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with MDBList.
 
 ## AniList

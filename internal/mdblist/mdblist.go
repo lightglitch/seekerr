@@ -4,10 +4,14 @@ package mdblist
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
@@ -48,24 +52,113 @@ func New(key string, client *httpx.Client) *Client {
 	return &Client{URL: "https://api.mdblist.com/", key: key, http: client}
 }
 
-// Enrich adds the ratings to an item. It returns media.ErrNotFound when MDBList does not have it.
-func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
+// maxBatch is how many titles MDBList accepts in a call.
+const maxBatch = 200
+
+// address returns the best ID of an item, and the part of the API that it belongs to.
+func address(item media.Item) (group, id string) {
 	kind := "movie"
 	if item.Type == media.Series {
 		kind = "show"
 	}
-	var path string
 	switch {
 	case item.Imdb != "":
-		path = "imdb/" + kind + "/" + item.Imdb
+		return "imdb/" + kind + "/", item.Imdb
 	case item.Tmdb != 0:
-		path = "tmdb/" + kind + "/" + strconv.Itoa(item.Tmdb)
+		return "tmdb/" + kind + "/", strconv.Itoa(item.Tmdb)
 	case item.Tvdb != 0:
-		path = "tvdb/" + kind + "/" + strconv.Itoa(item.Tvdb)
-	default:
+		return "tvdb/" + kind + "/", strconv.Itoa(item.Tvdb)
+	}
+	return "", ""
+}
+
+// Prepare gets the ratings of many items with few calls, because MDBList has a daily limit and also
+// refuses many calls in a short time. Enrich then has them.
+func (c *Client) Prepare(ctx context.Context, items []media.Item) error {
+	wanted := map[string][]string{} // IDs by group
+	for _, item := range items {
+		group, id := address(item)
+		if _, known := c.Cache.Get(group + id); id != "" && !known && !slices.Contains(wanted[group], id) {
+			wanted[group] = append(wanted[group], id)
+		}
+	}
+	for _, group := range slices.Sorted(maps.Keys(wanted)) {
+		for ids := range slices.Chunk(wanted[group], maxBatch) {
+			if err := c.batch(ctx, group, ids); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (c *Client) batch(ctx context.Context, group string, ids []string) error {
+	if err := c.refusal.Err(); err != nil {
+		return err
+	}
+	var body struct {
+		IDs []any `json:"ids"`
+	}
+	for _, id := range ids {
+		if number, err := strconv.Atoi(id); err == nil {
+			body.IDs = append(body.IDs, number)
+		} else {
+			body.IDs = append(body.IDs, id)
+		}
+	}
+	var answers []struct {
+		answer
+		IDs struct {
+			Imdb       string
+			Tmdb, Tvdb int
+		}
+	}
+	request := httpx.Request{Method: http.MethodPost, URL: c.URL + group, Query: map[string]string{"apikey": c.key}, Body: body}
+	if _, err := c.http.JSON(ctx, request, &answers); err != nil {
+		return c.check(err)
+	}
+	found := map[string]*answer{}
+	kind := strings.SplitN(group, "/", 2)[1]
+	for _, a := range answers {
+		for _, path := range []string{"imdb/" + kind + a.IDs.Imdb, "tmdb/" + kind + strconv.Itoa(a.IDs.Tmdb), "tvdb/" + kind + strconv.Itoa(a.IDs.Tvdb)} {
+			found[path] = &a.answer
+		}
+		// Radarr or Sonarr can add this ID to the item, which then has the first place.
+		if a.IDs.Imdb != "" {
+			c.Cache.Put("imdb/"+kind+a.IDs.Imdb, &a.answer)
+		}
+	}
+	for _, id := range ids {
+		// Enrich asks for the missing ones again, because only a 404 says that MDBList does not know a title.
+		if a := found[group+id]; a != nil {
+			c.Cache.Put(group+id, a)
+		}
+	}
+	return nil
+}
+
+// check finds out if MDBList refused, and for how long.
+func (c *Client) check(err error) error {
+	var status *httpx.StatusError
+	switch {
+	case !httpx.IsStatus(err, 401, 403, 429) || !errors.As(err, &status):
+		return err
+	case status.Code != 429:
+		return c.refusal.Set(fmt.Errorf("MDBList %w: %w", media.ErrRefused, err), cache.Pause)
+	case strings.Contains(strings.ToLower(string(status.Body)), "daily"):
+		return c.refusal.Set(fmt.Errorf("MDBList %w: its daily limit is reached", media.ErrRefused), cache.Pause)
+	}
+	wait := min(max(status.RetryAfter, time.Minute), 5*time.Minute)
+	return c.refusal.Set(fmt.Errorf("MDBList %w: too many calls in a short time", media.ErrRefused), wait)
+}
+
+// Enrich adds the ratings to an item. It returns media.ErrNotFound when MDBList does not have it.
+func (c *Client) Enrich(ctx context.Context, item *media.Item) error {
+	group, id := address(*item)
+	if id == "" {
 		return media.ErrNotFound
 	}
-	a, err := c.get(ctx, path)
+	a, err := c.get(ctx, group+id)
 	if err != nil {
 		return err
 	}
@@ -86,12 +179,10 @@ func (c *Client) get(ctx context.Context, path string) (*answer, error) {
 	a := &answer{}
 	_, err := c.http.JSON(ctx, httpx.Request{URL: c.URL + path, Query: map[string]string{"apikey": c.key}}, a)
 	switch {
-	case httpx.IsStatus(err, 401, 403, 429):
-		return nil, c.refusal.Set(fmt.Errorf("MDBList %w: %w", media.ErrRefused, err))
 	case httpx.IsStatus(err, 404):
 		a = nil
 	case err != nil:
-		return nil, err
+		return nil, c.check(err)
 	}
 	c.Cache.Put(path, a)
 	return a, nil

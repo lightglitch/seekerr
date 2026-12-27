@@ -41,6 +41,8 @@ type StatusError struct {
 	Code   int
 	Target string
 	Body   []byte
+	// RetryAfter is how long the service wants to wait, when it tells.
+	RetryAfter time.Duration
 }
 
 func (e *StatusError) Error() string {
@@ -109,7 +111,7 @@ func (c *Client) Do(ctx context.Context, r Request) (http.Header, []byte, error)
 		}
 		wait := c.Wait << min(attempt, 10)
 		if seconds, err := strconv.Atoi(header.Get("Retry-After")); err == nil {
-			wait = time.Duration(seconds) * time.Second
+			wait = max(wait, time.Duration(seconds)*time.Second) // some services answer 0
 		}
 		select {
 		case <-ctx.Done():
@@ -158,7 +160,8 @@ func (c *Client) send(ctx context.Context, r Request, target, label string, payl
 		return nil, nil, fmt.Errorf("reading %s: %w", label, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return resp.Header, nil, &StatusError{Code: resp.StatusCode, Target: label, Body: body}
+		seconds, _ := strconv.Atoi(resp.Header.Get("Retry-After"))
+		return resp.Header, nil, &StatusError{Code: resp.StatusCode, Target: label, Body: body, RetryAfter: time.Duration(seconds) * time.Second}
 	}
 	return resp.Header, body, nil
 }

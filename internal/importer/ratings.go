@@ -85,3 +85,35 @@ func merge(item *media.Item, found media.Item) {
 	item.About.Overview = cmp.Or(item.About.Overview, found.About.Overview)
 	item.About.Poster = cmp.Or(item.About.Poster, found.About.Poster)
 }
+
+// prepared is how many items get their ratings together. More would leave the progress still.
+const prepared = 50
+
+// prepare saves calls to the services that can rate many items at once. Problems do not matter
+// here, because each item then finds them again.
+func (i *Importer) prepare(ctx context.Context, list List, shelves map[media.Type]*shelf, items []media.Item) {
+	if len(i.Ratings) == 0 {
+		return
+	}
+	service, ok := i.Ratings[0].(preparer)
+	if !ok {
+		return
+	}
+	var unknown []media.Item
+	for _, item := range items {
+		if shelves[item.Type] == nil {
+			continue
+		}
+		j := &job{Importer: i, list: list, shelf: shelves[item.Type], item: item}
+		outcome, err := j.identify(ctx)
+		if err != nil && !errors.Is(err, media.ErrNotFound) {
+			break // such as when Radarr is down, which can be slow for each item
+		}
+		if err == nil && outcome == "" {
+			unknown = append(unknown, j.item)
+		}
+	}
+	if err := service.Prepare(ctx, unknown); err != nil {
+		i.Logger.Debug().Err(err).Msg("The ratings of many titles did not come together")
+	}
+}
