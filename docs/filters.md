@@ -1,0 +1,69 @@
+# Filters
+
+Filters decide which titles of your lists are good enough. You can edit them on the [web page](web-page.md#filters), or in
+the configuration file:
+
+```yaml
+importer:
+  filter:
+    minImdb: 7
+    minVotes: 1000
+  seriesFilter:
+    minImdb: 7.5
+```
+
+## Settings
+
+`filter` is for movies and `seriesFilter` for series. Without them, an item needs `minImdb: 7` and `minVotes: 1000`. A list can replace single values with its own `filter`.
+
+| Setting | An item needs |
+| --- | --- |
+| `minImdb`, `minVotes` | This IMDb rating and number of votes |
+| `minMetacritic`, `minRottenTomatoes` | This score, if it has one |
+| `minTrakt`, `minLetterboxd` | This score, if it has one: 0 to 100 on Trakt, 0 to 5 on Letterboxd. Needs an MDBList key |
+| `minAnilist` | This [AniList](https://anilist.co) score from 0 to 100, if it is an anime with a score |
+| `minScores` | A score on this many sites, out of IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd |
+| `minRuntime`, `minYear` | This length in minutes, and year |
+| `minUserRating` | This rating from the Letterboxd user, from 0.5 to 5 |
+| `genres`, `excludeGenres` | One of these genres, and none of these |
+| `limit` | To be in the first items of the list (100, or 0 for 1000) |
+| `exclude` | No rule that is true |
+
+## Rules
+
+`exclude` has rules in the [Expr language](https://expr-lang.org/docs/language-definition) for everything else:
+
+```yaml
+exclude:
+  - 'Year > Now().Year()'
+  - '"Horror" in Genre && Ratings.Imdb < 8'
+  - 'Ratings.Metacritic == 0 && Ratings.RottenTomatoes == 0'
+  - 'ImdbVotes < 2000 && !(Ratings.Letterboxd >= 3.8 && Ratings.Trakt >= 65)'
+  - 'Type == "series" && Status == "ended" && Seasons > 10'
+```
+
+Rules can use `Type`, `Title`, `OtherTitle` (a translation in brackets, only from feeds and AniList), `Year`, `Genre`, `Language`, `Runtime`, `ImdbVotes`, `CountRatings`, `Ratings.Imdb`,
+`Ratings.Metacritic`, `Ratings.RottenTomatoes`, `Ratings.Trakt`, `Ratings.Letterboxd`, `Ratings.Anilist`, `UserRating`, `Imdb`, `Tmdb`, `Tvdb` and, for series, `Seasons`,
+`Status` and `Network`. `Ratings.Sites()` is the number of sites with a score. A rating that does
+not exist is 0.
+
+## Near misses
+
+With `importer.nearMisses: true`, Seekerr tells you about items that were almost added, so you can decide yourself. These
+pass every filter but one score, which is at most 10% too low: "Trakt 67 is below 70". `import --dry-run` always shows
+them. This only works for the simple score filters, not for `exclude` rules.
+
+## Trakt and Letterboxd ratings
+
+OMDb only has IMDb, Rotten Tomatoes and Metacritic. For the ratings of Trakt and Letterboxd, get a free key in your
+[MDBList preferences](https://mdblist.com/preferences/#api) and set `services.mdblist.apiKey`. MDBList also fills in
+scores that OMDb is missing. Almost every movie has a score on Trakt and Letterboxd, so use a higher `minScores` with it.
+
+## AniList
+
+AniList has an entry for each season of an anime. Seekerr finds the right series with the IDs of
+[Fribb/anime-lists](https://github.com/Fribb/anime-lists) (ODbL), which it downloads once a day. An item of an AniList
+list has the score of that season, and other items the one of the first season.
+
+These scores are only read when a filter uses them. AniList allows 30 calls per minute, so a first import with many anime
+takes some minutes. They do not count for `minScores`.

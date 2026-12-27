@@ -1,0 +1,161 @@
+# Web page
+
+`seekerr cron` can serve a page that shows what the imports do, and where you can change the settings. The pictures here
+have sample data.
+
+![The status page](images/status.png)
+
+- [Turn it on](#turn-it-on)
+- [Status](#status)
+- [History](#history)
+- [Lists](#lists)
+- [Filters](#filters)
+- [Radarr and Sonarr](#radarr-and-sonarr)
+- [Data services](#data-services)
+- [Notifications](#notifications)
+- [Schedule](#schedule)
+- [Saving changes](#saving-changes)
+- [Themes and phones](#themes-and-phones)
+- [Privacy and safety](#privacy-and-safety)
+
+## Turn it on
+
+The page is off by default. Turn it on in the configuration file, and restart `seekerr cron`:
+
+```yaml
+web:
+  enabled: true
+  listen: ":8484"
+```
+
+Then open port 8484 of that computer, such as `http://192.168.1.100:8484`. With Docker, remove the `#` before `ports`
+and `SEEKERR_WEB_ENABLED` in [docker-compose.yml](../docker-compose.yml).
+
+> **The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a
+> network that you trust, and never open the port to the internet. To use it from outside, [add a sign-in](sign-in.md).
+
+## Status
+
+- **At the top**, on every page: when the next import starts, or the progress of the one that is running. **Dry run** shows
+  what an import would do, without adding anything. **Import now** adds what passes your filters. **Stop** ends an import.
+- **Added**: how many titles the last 100 imports added.
+- **Radarr** and **Sonarr**: if they work, and their version. The arrow checks them again.
+- **Ratings**: the services that give the ratings.
+- **Latest added**: the newest titles. The big card has the one with the best IMDb rating. Choose a poster for its details.
+- **Lists**: the last import of each list, with its results or its error. A list can also run alone here. Its name opens its
+  settings.
+
+## History
+
+The last 100 imports, and what happened to each title.
+
+![The history, with a table of titles](images/history.png)
+
+Choose the date of an import to only see its titles. You can also search by title, and filter by result or list.
+
+| Result | Meaning |
+| --- | --- |
+| Added, Would add | It passed the filters. A dry run would add it |
+| Near miss | Only one score was a bit too low, see [near misses](filters.md#near-misses) |
+| Rejected | It did not pass the filters, or Radarr or Sonarr do not know it. The reason is next to it |
+| Already there | It is in Radarr or Sonarr |
+| Excluded | It is in the exclusions of Radarr or Sonarr, often because you deleted it |
+| Failed | Something went wrong, and the next import tries again |
+
+The colours of the ratings compare them with the filter of the list:
+
+- **Green** reaches the minimum.
+- **Red**, with an arrow, is below the minimum.
+- **Grey** has no minimum.
+
+They use the current settings, so they can differ from an old result. They do not know your [rules](filters.md#rules).
+`RT` is Rotten Tomatoes, `MC` is Metacritic and `LB` is Letterboxd. Titles that are already there have the ratings that
+Radarr and Sonarr know. A title without ratings was rejected before Seekerr asked for them, or is excluded.
+
+Choose a title to see its synopsis, ratings, reason, and links to IMDb, TMDB, TheTVDB, Trakt, Letterboxd and MDBList:
+
+![The details of a title](images/title.png)
+
+## Lists
+
+A card for each list. Choose one to change it, or write a name in **New list** to add one.
+
+![The cards of the lists](images/lists.png)
+
+![The settings of a list](images/list.png)
+
+- **Source**: the type, if it has movies, series or both, and the address. See [all types](lists.md#types).
+- **Destination**: the quality profile, root folder and, for series, what to monitor. **General** uses the ones of
+  Radarr or Sonarr.
+- **Filter of this list**: only what should be different from the general filter. An empty field shows the general value.
+
+## Filters
+
+What a title needs, for all lists. Movies and series have their own.
+
+![The filters](images/filters.png)
+
+- **Minimum ratings**: every title must reach the first group. The others only count when a title has that score.
+- **Genres, length and year**
+- **Rules**: for everything else, one in each line. A title is rejected when one of them is true. See
+  [rules](filters.md#rules).
+- **Size**: how many titles to read from the start of each list.
+
+## Radarr and Sonarr
+
+![The settings of Radarr and Sonarr](images/libraries.png)
+
+- **Test connection** tries what is in the card, also before you save it.
+- After changing the address, enter the API key again. Otherwise somebody could send your key to another server.
+- The quality profiles and root folders come from Radarr and Sonarr. While they do not answer, you can type the name.
+- **Search right away** starts a search for each new title. Without it, Radarr and Sonarr wait for new releases.
+
+## Data services
+
+The keys of the services with ratings and lists, and if one that you need is missing. See
+[where to get the keys](configuration.md#keys).
+
+![The data services](images/services.png)
+
+## Notifications
+
+Enter the [webhook](notifications.md#webhooks) of a service to turn it on, and choose what it sends in the table.
+
+![The notification services and their events](images/notifications.png)
+
+The last event of a service cannot be removed, because a service without events gets all of them. Remove the webhook to
+turn it off.
+
+## Schedule
+
+When to import, see [the format](configuration.md#schedule), and how long to wait for other services.
+
+![The schedule](images/schedule.png)
+
+## Saving changes
+
+A bar at the bottom shows how many changes are not saved, also when you go to another page. **Save** checks them first, and
+**Discard** goes back to the saved settings.
+
+- The changes go to the configuration file, which keeps its comments. They work from the next import on, without a restart.
+- The file from before is next to it, and ends in `.bak`.
+- When somebody changed the file in the meantime, the page asks you to load it again.
+- Settings that come from [environment variables](configuration.md#environment-variables) are locked.
+- The settings in `web` and `logger` can only be changed in the file, followed by a restart.
+
+## Themes and phones
+
+The menu at the bottom of the side bar has the theme: light, dark or the one of your system, in six colours. Each browser
+remembers its own.
+
+On a phone, the button at the top left opens the menu.
+
+<img src="images/phone.png" alt="The status page on a phone" width="300">
+
+## Privacy and safety
+
+- The page never shows keys, webhooks and addresses of feeds. It can only replace them.
+- Your browser loads the posters from TMDB, TheTVDB and Amazon (for IMDb), which can see your IP address.
+- When you give the page a name in a proxy, add the name to `web.hosts`. Other names are refused.
+- Behind a [proxy with sign-in](sign-in.md), the menu shows who you are, from the headers `Remote-User`, `Remote-Name` and
+  `Remote-Email`. The name is only shown, it gives no permissions.

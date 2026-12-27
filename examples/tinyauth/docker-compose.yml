@@ -1,4 +1,4 @@
-# Seekerr behind a sign-in. The steps are in README.md, next to this file.
+# Seekerr behind a sign-in. The steps are in docs/sign-in.md.
 services:
   caddy:
     image: caddy:2.11.9-alpine

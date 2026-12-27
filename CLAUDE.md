@@ -51,7 +51,7 @@ go run . check | init | import --dry-run | cron | version
 | `guessit` | Reads release names. **LGPL**, see below |
 
 To add a list site, write a `source` in `internal/lists`, register it in `NewReader`, and add it to `TestSources`, the
-README table and the sample configuration.
+table in `docs/lists.md` and the sample configuration.
 
 ## Things to know
 
@@ -73,5 +73,6 @@ README table and the sample configuration.
 
 ## Conventions
 
+- The documentation for users is in `docs`, in Markdown. When a page or setting changes, change it there too. Its pictures come from sample data, never from a real configuration.
 - Conventional Commits: summary on the first line, details below. No co-author trailers.
 - Everything in English. New behaviour and fixes need a test. Add user-facing changes to `CHANGELOG.md`.

@@ -252,12 +252,12 @@ func TestMerge(t *testing.T) {
 	}
 }
 
-func TestReadme(t *testing.T) {
-	readme, err := os.ReadFile("../../README.md")
+func TestDocs(t *testing.T) {
+	docs, err := os.ReadFile("../../docs/filters.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := regexp.MustCompile(`(?m)^ +- '(.+)'\r?$`).FindAllStringSubmatch(string(readme), -1)
+	rules := regexp.MustCompile(`(?m)^ +- '(.+)'\r?$`).FindAllStringSubmatch(string(docs), -1)
 	if len(rules) < 3 {
 		t.Fatalf("found only %d rules", len(rules))
 	}
@@ -267,13 +267,13 @@ func TestReadme(t *testing.T) {
 		}
 	}
 	for _, name := range append(fieldNames(reflect.TypeFor[media.Item](), ""), "Ratings.Sites()") {
-		if !strings.Contains(string(readme), "`"+name+"`") {
-			t.Errorf("the rule field %s is not in the README", name)
+		if !strings.Contains(string(docs), "`"+name+"`") {
+			t.Errorf("the rule field %s is not in docs/filters.md", name)
 		}
 	}
 	for _, name := range fieldNames(reflect.TypeFor[Config](), "") {
-		if name = strings.ToLower(name[:1]) + name[1:]; !strings.Contains(string(readme), "`"+name+"`") {
-			t.Errorf("the setting %s is not in the README", name)
+		if name = strings.ToLower(name[:1]) + name[1:]; !strings.Contains(string(docs), "`"+name+"`") {
+			t.Errorf("the setting %s is not in docs/filters.md", name)
 		}
 	}
 }

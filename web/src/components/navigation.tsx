@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   Clock,
   Database,
   Funnel,
@@ -127,6 +128,18 @@ export const Navigation = (props: { page: string; status: Status }) => {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              as="a"
+              href="https://github.com/lightglitch/seekerr/tree/master/docs#readme"
+              target="_blank"
+              rel="noreferrer"
+              tooltip="Documentation"
+            >
+              <BookOpen />
+              <span>Documentation</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <Profile user={props.status.user} version={props.status.version} />
           </SidebarMenuItem>
