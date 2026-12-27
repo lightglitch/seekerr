@@ -209,8 +209,8 @@ func TestSecretsAreHidden(t *testing.T) {
 // the key of the other service would go to the new address.
 func TestEditSharedAddress(t *testing.T) {
 	file := []byte(`services:
-  radarr: { url: &url "http://nas", apiKey: one, quality: Any, rootFolder: /movies }
-  sonarr: { url: *url, apiKey: two, quality: Any, rootFolder: /series }
+  radarr: &shared { url: "http://nas", apiKey: one, quality: Any, rootFolder: /movies }
+  sonarr: { <<: *shared, apiKey: two }
 importer:
   lists:
     feed: { type: rss, url: "http://feed" }
@@ -220,7 +220,7 @@ importer:
 		t.Fatal("no configuration")
 	}
 	_, now, err := cfg.Edit(file, map[string]any{"services.radarr.url": "http://evil", "services.radarr.apiKey": "x"})
-	if err == nil || now != nil && now.Services.Sonarr.URL != "http://nas" {
+	if err == nil || now != nil {
 		t.Errorf("got %+v, %v", now, err)
 	}
 }
