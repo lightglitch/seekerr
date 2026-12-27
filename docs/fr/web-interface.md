@@ -149,8 +149,12 @@ définissez la variable `TZ` dans Docker, comme `TZ: Europe/Paris`.
 
 ## Enregistrer les modifications
 
-Une barre en bas montre combien de modifications ne sont pas enregistrées, même quand vous changez de page. **Enregistrer** les
-vérifie d’abord, et **Abandonner** revient aux paramètres enregistrés.
+Ce que vous modifiez n’est utilisé qu’après **Enregistrer**. Une barre jaune en bas montre combien de modifications ne sont pas
+enregistrées et sur quelles pages, même quand vous changez de page. Le menu a un point à côté de ces pages. **Enregistrer** vérifie
+d’abord les modifications, et **Abandonner** revient aux paramètres enregistrés.
+
+Supprimer une liste, une clé ou un webhook demande une confirmation, puis modifie tout de suite le fichier, sans **Enregistrer**.
+Vos autres modifications restent telles quelles. Les règles font partie d’un filtre, donc en supprimer une demande **Enregistrer**.
 
 - Les modifications vont dans le fichier de configuration, qui garde ses commentaires. Elles s’appliquent dès la prochaine
   importation, sans redémarrage.

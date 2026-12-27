@@ -29,6 +29,16 @@ const open = (page: Page, name: string) =>
 const save = (page: Page) =>
   page.getByRole("button", { name: "Save", exact: true })
 
+/** confirm answers the question about removing or discarding. */
+const confirm = (page: Page, action: string) =>
+  page.getByRole("alertdialog").getByRole("button", { name: action }).click()
+
+const discard = async (page: Page) => {
+  await page.getByRole("button", { name: "Discard" }).click()
+  await confirm(page, "Discard")
+  await expect(page.getByRole("alertdialog")).toBeHidden()
+}
+
 const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"><rect width="342" height="513" fill="teal"/></svg>`
 
 test.beforeEach(async ({ page }) => {
@@ -262,9 +272,11 @@ test("rules have suggestions, examples and a check", async ({ page }) => {
   await page.getByRole("menuitem", { name: /Not in English/ }).click()
   await expect(rule(3)).toHaveText('!("English" in Language)')
   await page.getByRole("button", { name: "Remove rule 1" }).click()
+  await expect(page.getByRole("alertdialog")).toContainText('"Horror" in')
+  await confirm(page, "Remove")
   await expect(rule(1)).toHaveText("Year < 1950")
   await expect(rule(3)).toHaveCount(0)
-  await page.getByRole("button", { name: "Discard" }).click()
+  await discard(page)
   await expect(rule(1)).toContainText("Horror") // only the example for an empty rule
   await expect(rule(2)).toHaveCount(0)
 })
@@ -283,12 +295,62 @@ test("lists can be added and removed", async ({ page }) => {
 
   await page.getByRole("link", { name: "All lists" }).click()
   await page.getByRole("link", { name: /^gone/ }).click()
-  await page.getByRole("button", { name: "Remove this list" }).click()
-  await save(page).click()
+  // Removing needs no other button, and leaves the other changes alone.
+  await page.getByLabel("Address").fill("https://not.saved")
+  await open(page, "Global filters")
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Global filters" })
+  ).toBeVisible()
+  await page.getByLabel("IMDb votes").fill("321")
+  await page.goBack()
+  await expect(page.getByText("In Lists, Global filters")).toBeVisible()
+  const remove = page.getByRole("button", { name: "Remove this list" })
+  await remove.click()
+  await confirm(page, "Cancel")
+  await expect(remove).toBeVisible()
+  await remove.click()
+  await confirm(page, "Remove")
+  await expect(page.getByText("Removed: gone")).toBeVisible()
+  await expect(page.getByRole("link", { name: /^gone/ })).toBeHidden()
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
+  await expect(page.getByText("In Global filters")).toBeVisible()
+  await discard(page)
   await expect(save(page)).toBeHidden()
   await open(page, "Status")
   await expect(row(page, "fresh")).toBeVisible()
   await expect(row(page, "gone")).toBeHidden()
+})
+
+test("removing a key says when it is not possible", async ({ page }) => {
+  await page.goto("/#services")
+  await page.getByRole("button", { name: "Remove API key" }).click()
+  const question = page.getByRole("alertdialog")
+  await expect(question).toContainText("Remove API key of OMDb?")
+  await confirm(page, "Remove")
+  await expect(question.getByRole("alert")).toContainText("is missing")
+  await confirm(page, "Cancel")
+  await expect(question).toBeHidden()
+  await expect(save(page)).toBeHidden()
+
+  // Radarr makes no sense without its key.
+  let sent: unknown
+  await page.route("**/api/settings", (route) => {
+    if (route.request().method() !== "PATCH") return route.continue()
+    sent = route.request().postDataJSON().changes
+    return route.fulfill({ status: 422, json: { error: "no" } })
+  })
+  await open(page, "Radarr and Sonarr")
+  await page
+    .getByRole("region", { name: "Radarr" })
+    .getByRole("button", { name: "Remove API key" })
+    .click()
+  await expect(question).toContainText("address is removed too")
+  await confirm(page, "Remove")
+  await expect(question.getByRole("alert")).toHaveText("no")
+  expect(sent).toEqual({
+    "services.radarr.apiKey": null,
+    "services.radarr.url": null
+  })
 })
 
 test("what is typed while saving or loading stays", async ({ page }) => {
@@ -300,7 +362,7 @@ test("what is typed while saving or loading stays", async ({ page }) => {
     await route.continue()
   })
   await page.getByLabel("Timeout of calls").fill("25s")
-  await page.getByRole("button", { name: "Discard" }).click()
+  await discard(page)
   await retries.fill("1")
   await page.waitForTimeout(700)
   await expect(retries).toHaveValue("1")
@@ -308,7 +370,7 @@ test("what is typed while saving or loading stays", async ({ page }) => {
   await save(page).click()
   await page.getByLabel("Timeout of calls").fill("30s")
   await page.waitForTimeout(700)
-  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
   await expect(page.getByLabel("Timeout of calls")).toHaveValue("30s")
 })
 
@@ -318,7 +380,7 @@ test("the address of Radarr needs its key", async ({ page }) => {
   await address.fill("http://evil.example")
   await save(page).click()
   await expect(page.getByRole("alert")).toContainText("apiKey again")
-  await page.getByRole("button", { name: "Discard" }).click()
+  await discard(page)
   await expect(address).toHaveValue(/Radarr$/)
 })
 
@@ -339,7 +401,7 @@ test("connections can be tested before saving", async ({ page }) => {
   await test.click()
   await expect(result).toContainText("It works: version")
 
-  await page.getByRole("button", { name: "Discard" }).click()
+  await discard(page)
   await card.getByLabel("Address").fill("http://evil.example")
   await test.click()
   await expect(result).toContainText("apiKey again")
@@ -357,7 +419,7 @@ test("quality and folder have the choices of Radarr", async ({ page }) => {
   // The file has "hd", which is the same profile.
   await expect(quality).toHaveValue("HD")
   await quality.selectOption("Any")
-  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
   await quality.selectOption("HD")
   await expect(save(page)).toBeHidden()
   await expect(card.getByRole("combobox", { name: "Root folder" })).toHaveValue(
@@ -431,15 +493,15 @@ test("each service has its own events", async ({ page }) => {
     .fill("https://discord.com/api/webhooks/1/x")
   await expect(box("Problems to Discord")).toBeChecked()
   await box("List started to Discord").click()
-  await expect(page.getByText("2 changes")).toBeVisible()
+  await expect(page.getByText("2 changes are not saved")).toBeVisible()
   await box("List started to Discord").click()
-  await expect(page.getByText("1 change", { exact: true })).toBeVisible()
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
 
   // The last event cannot be removed, because that would send everything.
   await box("Near misses to Slack").click()
   await box("Series added to Slack").click()
   await expect(box("Movie added to Slack")).toBeDisabled()
-  await page.getByRole("button", { name: "Discard" }).click()
+  await discard(page)
   await expect(box("Series added to Slack")).toBeChecked()
 })
 

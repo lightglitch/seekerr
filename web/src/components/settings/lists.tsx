@@ -2,6 +2,7 @@ import { ArrowLeft, FolderOutput, Link, Plus, Trash2 } from "@lucide/solid"
 import { createSignal, For, Show } from "solid-js"
 
 import type { Connection, List } from "~/api"
+import { Confirm } from "~/components/confirm"
 import {
   ChoiceField,
   PickField,
@@ -206,18 +207,32 @@ const ListForm = (props: {
             <ArrowLeft />
             {t("All lists")}
           </a>
-          <h2 class="text-xl font-semibold break-words">{props.name}</h2>
+          <h2 class="flex flex-wrap items-center gap-2.5 text-xl font-semibold break-words">
+            {props.name}
+            <Show when={Object.keys(props.draft.changesOf(path())).length}>
+              <Badge variant="warning">{t("Not saved")}</Badge>
+            </Show>
+          </h2>
         </div>
-        <Button
-          variant="destructive"
-          onClick={() => {
-            props.draft.removeList(props.name)
-            location.hash = "lists"
+        <Confirm
+          trigger={(part) => (
+            <Button {...part} variant="destructive">
+              <Trash2 />
+              {t("Remove this list")}
+            </Button>
+          )}
+          title={t("Remove the list {list}?", { list: props.name })}
+          action={t("Remove")}
+          onConfirm={async () => {
+            const problem = await props.draft.remove([path()], props.name)
+            if (!problem) location.hash = "lists"
+            return problem
           }}
         >
-          <Trash2 />
-          {t("Remove this list")}
-        </Button>
+          {t(
+            "Its settings and filter are deleted from the configuration file right away. What it added stays in Radarr and Sonarr."
+          )}
+        </Confirm>
       </div>
       <div class="grid gap-6 xl:grid-cols-2">
         <Section

@@ -94,8 +94,28 @@ export const fr: Record<Text, string> = {
   Language: "Langue",
   Save: "Enregistrer",
   Discard: "Abandonner",
-  "1 change": "1 modification",
-  "{count} changes": "{count} modifications",
+  "1 change is not saved": "1 modification n’est pas enregistrée",
+  "{count} changes are not saved":
+    "{count} modifications ne sont pas enregistrées",
+  "Changes that are not saved": "Modifications non enregistrées",
+  "In {pages}": "Dans {pages}",
+  "Discard what is not saved?": "Abandonner ce qui n’est pas enregistré ?",
+  "The settings go back to the ones in the file.":
+    "Les paramètres reviennent à ceux du fichier.",
+  "Saved. The next import uses it.":
+    "Enregistré. La prochaine importation l’utilisera.",
+  "Removed: {name}": "Supprimé : {name}",
+  "Remove {name} of {service}?": "Supprimer {name} de {service} ?",
+  "Its address is removed too, so {service} is no longer used.":
+    "Son adresse est aussi supprimée, donc {service} n’est plus utilisé.",
+  "This changes the configuration file right away.":
+    "Cela modifie tout de suite le fichier de configuration.",
+  "Remove the list {list}?": "Supprimer la liste {list} ?",
+  "Its settings and filter are deleted from the configuration file right away. What it added stays in Radarr and Sonarr.":
+    "Ses paramètres et son filtre sont tout de suite effacés du fichier de configuration. Ce qu’elle a ajouté reste dans Radarr et Sonarr.",
+  "Remove rule {n}?": "Supprimer la règle {n} ?",
+  "The file changes when you save.":
+    "Le fichier change quand vous enregistrez.",
   "no minimum": "sans minimum",
   "below the minimum of {score}": "sous le minimum de {score}",
   "reaches the minimum of {score}": "atteint le minimum de {score}",

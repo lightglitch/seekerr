@@ -3,6 +3,7 @@ import { createUniqueId, Show } from "solid-js"
 
 import type { Hidden } from "~/api"
 import { Choice } from "~/components/choice"
+import { Confirm } from "~/components/confirm"
 import { Button } from "~/components/ui/button"
 import {
   Field,
@@ -63,6 +64,10 @@ export const SecretField = (
   props: Common & {
     placeholder?: string
     address?: boolean
+    /** What the secret belongs to. Without it, it can be replaced but not removed. */
+    service?: string
+    /** The settings that make no sense without it. */
+    also?: string[]
     /** What is at the right of the label, and of the field. */
     side?: JSX.Element
     action?: JSX.Element
@@ -110,14 +115,35 @@ export const SecretField = (
             )
           }}
         />
-        <Show when={saved() && !lock(props)}>
-          <Button
-            variant="outline"
-            aria-label={t("Remove {name}", { name: props.label })}
-            onClick={() => props.draft.set(props.path, null)}
+        <Show when={props.service && saved() && !lock(props)}>
+          <Confirm
+            trigger={(part) => (
+              <Button
+                {...part}
+                variant="outline"
+                aria-label={t("Remove {name}", { name: props.label })}
+              >
+                {t("Remove")}
+              </Button>
+            )}
+            title={t("Remove {name} of {service}?", {
+              name: props.label,
+              service: props.service!
+            })}
+            action={t("Remove")}
+            onConfirm={() =>
+              props.draft.remove(
+                [props.path, ...(props.also ?? [])],
+                `${props.service}, ${props.label}`
+              )
+            }
           >
-            {t("Remove")}
-          </Button>
+            {props.also &&
+              t("Its address is removed too, so {service} is no longer used.", {
+                service: props.service!
+              }) + " "}
+            {t("This changes the configuration file right away.")}
+          </Confirm>
         </Show>
         {props.action}
       </div>

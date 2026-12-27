@@ -18,6 +18,7 @@ import {
 } from "solid-js"
 
 import { api } from "~/api"
+import { Confirm } from "~/components/confirm"
 import { Button } from "~/components/ui/button"
 import {
   DropdownMenu,
@@ -96,15 +97,44 @@ const Rules = (props: { draft: Draft; path: string }) => {
                   mistake={mistakes()[rule()] ?? ""}
                   onChange={(value) => change(rules().with(i, value))}
                 />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("Remove rule {n}", { n: i + 1 })}
-                  disabled={rules().length === 1 && !rule()}
-                  onClick={() => change(rules().toSpliced(i, 1))}
+                <Show
+                  when={rule().trim()}
+                  fallback={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("Remove rule {n}", { n: i + 1 })}
+                      disabled={rules().length === 1}
+                      onClick={() => change(rules().toSpliced(i, 1))}
+                    >
+                      <X />
+                    </Button>
+                  }
                 >
-                  <X />
-                </Button>
+                  <Confirm
+                    trigger={(part) => (
+                      <Button
+                        {...part}
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("Remove rule {n}", { n: i + 1 })}
+                      >
+                        <X />
+                      </Button>
+                    )}
+                    title={t("Remove rule {n}?", { n: i + 1 })}
+                    action={t("Remove")}
+                    onConfirm={() => {
+                      change(rules().toSpliced(i, 1))
+                      return ""
+                    }}
+                  >
+                    <code class="mb-2 block font-mono break-words text-foreground">
+                      {rule()}
+                    </code>
+                    {t("The file changes when you save.")}
+                  </Confirm>
+                </Show>
               </div>
             </div>
           )}

@@ -93,8 +93,25 @@ export const pt = {
   Language: "Idioma",
   Save: "Guardar",
   Discard: "Descartar",
-  "1 change": "1 alteração",
-  "{count} changes": "{count} alterações",
+  "1 change is not saved": "1 alteração não está guardada",
+  "{count} changes are not saved": "{count} alterações não estão guardadas",
+  "Changes that are not saved": "Alterações que não estão guardadas",
+  "In {pages}": "Em {pages}",
+  "Discard what is not saved?": "Descartar o que não está guardado?",
+  "The settings go back to the ones in the file.":
+    "As definições voltam às que estão no ficheiro.",
+  "Saved. The next import uses it.": "Guardado. A próxima importação já o usa.",
+  "Removed: {name}": "Removido: {name}",
+  "Remove {name} of {service}?": "Remover {name} de {service}?",
+  "Its address is removed too, so {service} is no longer used.":
+    "O endereço também é removido, por isso o {service} deixa de ser usado.",
+  "This changes the configuration file right away.":
+    "Isto altera logo o ficheiro de configuração.",
+  "Remove the list {list}?": "Remover a lista {list}?",
+  "Its settings and filter are deleted from the configuration file right away. What it added stays in Radarr and Sonarr.":
+    "As suas definições e o seu filtro são logo apagados do ficheiro de configuração. O que ela adicionou fica no Radarr e no Sonarr.",
+  "Remove rule {n}?": "Remover a regra {n}?",
+  "The file changes when you save.": "O ficheiro só muda quando guardar.",
   "no minimum": "sem mínimo",
   "below the minimum of {score}": "abaixo do mínimo de {score}",
   "reaches the minimum of {score}": "atinge o mínimo de {score}",

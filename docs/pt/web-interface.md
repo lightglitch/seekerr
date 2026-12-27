@@ -146,8 +146,12 @@ A página mostra as próximas importações antes de guardar. As horas são as d
 
 ## Guardar alterações
 
-Uma barra no fundo mostra quantas alterações não estão guardadas, mesmo quando muda de página. **Guardar** verifica-as primeiro, e
+O que edita só é usado depois de **Guardar**. Uma barra amarela no fundo mostra quantas alterações não estão guardadas e em que
+páginas, mesmo quando muda de página. O menu tem um ponto ao lado dessas páginas. **Guardar** verifica primeiro as alterações, e
 **Descartar** volta às definições guardadas.
+
+Remover uma lista, chave ou webhook pede confirmação, e depois altera logo o ficheiro, sem **Guardar**. As suas outras alterações
+ficam como estão. As regras fazem parte de um filtro, por isso remover uma precisa de **Guardar**.
 
 - As alterações vão para o ficheiro de configuração, que mantém os seus comentários. Funcionam a partir da próxima importação, sem
   reiniciar.

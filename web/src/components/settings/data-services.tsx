@@ -151,6 +151,7 @@ const Row = (props: { draft: Draft; service: Service }) => {
             draft={props.draft}
             path={path!}
             label={key ?? t("API key")}
+            service={name}
             side={
               <Show when={!set() || error()}>
                 <a

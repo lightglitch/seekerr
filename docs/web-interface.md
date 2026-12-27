@@ -142,8 +142,12 @@ variable in Docker, such as `TZ: Europe/Lisbon`.
 
 ## Saving changes
 
-A bar at the bottom shows how many changes are not saved, also when you go to another page. **Save** checks them first, and
-**Discard** goes back to the saved settings.
+What you edit is only used after **Save**. A yellow bar at the bottom shows how many changes are not saved and on which pages,
+also when you go to another page. The menu has a dot next to these pages. **Save** checks the changes first, and **Discard** goes
+back to the saved settings.
+
+Removing a list, key or webhook asks first, and then changes the file right away, without **Save**. Your other changes stay as
+they are. Rules are part of a filter, so removing one needs **Save**.
 
 - The changes go to the configuration file, which keeps its comments. They work from the next import on, without a restart.
 - The file from before is next to it, and ends in `.bak`.

@@ -79,6 +79,8 @@ export const Library = (props: {
             draft={props.draft}
             path={path() + ".apiKey"}
             label={t("API key")}
+            service={props.name}
+            also={[path() + ".url"]}
             help={t("In {service}, under Settings, General.", {
               service: props.name
             })}

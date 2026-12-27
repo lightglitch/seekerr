@@ -101,7 +101,11 @@ export const App = () => {
         <Lists value={() => now().lists}>
           <Refresh value={() => void poll()}>
             <SidebarProvider>
-              <Navigation page={page()} status={now()} />
+              <Navigation
+                page={page()}
+                status={now()}
+                changed={draft.pages()}
+              />
               <SidebarInset class="min-w-0">
                 <header class="sticky top-0 z-10 flex items-center gap-x-3 border-b bg-card px-4 py-3 sm:px-6">
                   <SidebarTrigger class="-ml-2" />

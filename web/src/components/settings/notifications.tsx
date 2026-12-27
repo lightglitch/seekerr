@@ -100,6 +100,7 @@ export const Notifications = (props: { draft: Draft }) => {
                 draft={props.draft}
                 path={`notifications.${service.id}.webhook`}
                 label="Webhook"
+                service={service.name}
                 placeholder={service.example}
                 address
               />

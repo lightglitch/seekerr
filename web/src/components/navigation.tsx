@@ -77,7 +77,12 @@ export const readAddress = () => {
   }
 }
 
-export const Navigation = (props: { page: string; status: Status }) => {
+export const Navigation = (props: {
+  page: string
+  status: Status
+  /** The pages with changes that are not saved. */
+  changed: string[]
+}) => {
   const { setOpenMobile } = useSidebar()
   const broken = () => props.status.lists.filter((list) => list.error).length
   return (
@@ -115,6 +120,13 @@ export const Navigation = (props: { page: string; status: Status }) => {
                           >
                             <entry.icon class="text-sidebar-primary" />
                             <span>{entry.name}</span>
+                            <Show when={props.changed.includes(entry.page)}>
+                              <span
+                                aria-hidden="true"
+                                title={t("Not saved")}
+                                class="size-2 shrink-0 rounded-full bg-warning"
+                              />
+                            </Show>
                           </SidebarMenuButton>
                           <Show when={entry.page === "lists" && broken()}>
                             <SidebarMenuBadge

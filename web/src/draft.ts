@@ -40,12 +40,31 @@ export const ready = (changes: Changes): Changes =>
     Object.entries(changes).map(([path, value]) => [path, prepare(path, value)])
   )
 
+/** pageOf finds the page with a setting. */
+const pageOf = (path: string) => {
+  const [first, second] = path.split(".")
+  if (first === "notifications" || second === "nearMisses")
+    return "notifications"
+  if (first === "importer") return second === "lists" ? "lists" : "filters"
+  if (first !== "services" || second === "http") return "general"
+  return second === "radarr" || second === "sonarr" ? "libraries" : "services"
+}
+
 /** createDraft has the settings of the file and the changes that are not saved yet. */
 export function createDraft(onSaved: () => void) {
   const [settings, setSettings] = createSignal<Settings>()
   const [changes, setChanges] = createSignal<Changes>({})
   const [problem, setProblem] = createSignal("")
   const [busy, setBusy] = createSignal(false)
+  const [notice, setNotice] = createSignal("")
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  /** tell shows for a moment what was done. */
+  const tell = (text: string) => {
+    clearTimeout(timer)
+    setNotice(text)
+    timer = setTimeout(() => setNotice(""), 6000)
+  }
 
   /** run gets new settings. What the user typed in the meantime stays. */
   const run = async (
@@ -78,6 +97,7 @@ export function createDraft(onSaved: () => void) {
   return {
     settings,
     problem,
+    notice,
     busy,
     saved,
     load: () => run(api.settings),
@@ -86,14 +106,47 @@ export function createDraft(onSaved: () => void) {
       return run(
         async () => api.save(settings()!.revision, ready(sent)),
         sent,
-        onSaved
+        () => {
+          tell(t("Saved. The next import uses it."))
+          onSaved()
+        }
       )
+    },
+    /**
+     * remove deletes settings or a whole list from the file right away. The other changes stay as
+     * they are. The result is what went wrong, or empty.
+     */
+    remove: async (paths: string[], name: string) => {
+      const inside = (path: string) =>
+        paths.some((gone) => path === gone || path.startsWith(gone + "."))
+      setBusy(true)
+      try {
+        if (Object.keys(settings()!.values).some(inside)) {
+          const gone = Object.fromEntries(paths.map((path) => [path, null]))
+          setSettings(await api.save(settings()!.revision, gone))
+          onSaved()
+        }
+        setChanges((now) =>
+          Object.fromEntries(
+            Object.entries(now).filter(([path]) => !inside(path))
+          )
+        )
+        setProblem("")
+        tell(t("Removed: {name}", { name }))
+        return ""
+      } catch (error) {
+        return message(error)
+      } finally {
+        setBusy(false)
+      }
     },
     discard: () => {
       setProblem("")
       setChanges({})
     },
     count: () => Object.keys(changes()).length,
+    /** pages has the ones with changes. */
+    pages: () => [...new Set(Object.keys(changes()).map(pageOf))],
     /** changesOf has the changes of a part, such as "services.radarr". */
     changesOf: (part: string): Changes =>
       Object.fromEntries(
@@ -140,21 +193,8 @@ export function createDraft(onSaved: () => void) {
           names.add(name)
         }
       }
-      for (const name of names) {
-        if (changes()[`importer.lists.${name}`] === null) names.delete(name)
-      }
       return [...names].sort((a, b) => a.localeCompare(b))
-    },
-    /** removeList forgets the changes of a list, and removes it when it is in the file. */
-    removeList: (name: string) =>
-      setChanges((now) => {
-        const list = `importer.lists.${name}`
-        const next = Object.fromEntries(
-          Object.entries(now).filter(([path]) => !path.startsWith(list + "."))
-        )
-        if (saved(list + ".type") !== undefined) next[list] = null
-        return next
-      })
+    }
   }
 }
 
