@@ -20,6 +20,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
 	"github.com/lightglitch/seekerr/v2/internal/store"
 	"github.com/lightglitch/seekerr/v2/internal/web"
@@ -161,6 +162,7 @@ func TestWebDescribesTitles(t *testing.T) {
 	w := newWorld(t)
 	w.feed = []string{"Movie A", "Movie B", "Movie C"}
 	w.library = `[{"title":"Movie B","tmdbId":66,"imdbId":"tt66","overview":"From the library.","genres":["Drama"],"runtime":90,
+		"ratings":{"imdb":{"value":7.5},"rottenTomatoes":{"value":92},"metacritic":{"value":72},"trakt":{"value":7.9527}},
 		"images":[{"coverType":"poster","url":"/MediaCover/1/poster.jpg","remoteUrl":"https://image.tmdb.org/b.jpg"}]}]`
 	path := w.configure(t, feedList+`    csv: { type: imdb, url: list.csv, filter: { minImdb: 9 } }`)
 	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "list.csv"), []byte("Const,Title,Title Type,Year\ntt90,Known by ID,Movie,2020\n"), 0o600); err != nil {
@@ -173,6 +175,11 @@ func TestWebDescribesTitles(t *testing.T) {
 	got := map[string]string{}
 	for _, i := range found.Items {
 		got[i.Title] = fmt.Sprint(i.Outcome, "|", i.Overview, "|", i.Poster, "|", i.Genres, i.Runtime)
+	}
+	for _, i := range found.Items {
+		if want := (media.Ratings{Imdb: 7.5, RottenTomatoes: 92, Metacritic: 72, Trakt: 80}); i.Title == "Movie B" && i.Ratings != want {
+			t.Errorf("got the ratings %+v", i.Ratings)
+		}
 	}
 	want := map[string]string{
 		"Movie A":     "added|The story of Movie A.|https://image.tmdb.org/t/p/original/tt65.jpg|[Drama Crime] 100",

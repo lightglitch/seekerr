@@ -358,6 +358,10 @@ func (j *job) identify(ctx context.Context) (Outcome, error) {
 func (j *job) known() Outcome {
 	if found := j.shelf.existing.Find(j.item); found != nil {
 		complete(&j.item, *found)
+		// These are only to show, because the filters do not check what is in the library.
+		anilist := j.item.Ratings.Anilist
+		j.item.Ratings = found.Ratings
+		j.item.Ratings.Anilist = anilist
 		return Existing
 	}
 	if j.shelf.excluded.Has(j.item) {

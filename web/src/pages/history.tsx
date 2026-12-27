@@ -3,7 +3,7 @@ import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 import { api, type Item, type Run } from "~/api"
 import { Choice } from "~/components/choice"
 import { Counts, Outcome } from "~/components/outcome"
-import { Poster, TitleDialog } from "~/components/title"
+import { Poster, Scores, TitleDialog } from "~/components/title"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import {
@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow
 } from "~/components/ui/table"
-import { counts, date, duration, outcomes } from "~/format"
+import { scores, counts, date, duration, outcomes } from "~/format"
 
 const pageSize = 50
 
@@ -169,6 +169,7 @@ const Items = (props: {
               <TableHead>Title</TableHead>
               <TableHead>Result</TableHead>
               <TableHead>Reason</TableHead>
+              <TableHead>Ratings</TableHead>
               <TableHead>List</TableHead>
               <TableHead>Import</TableHead>
             </TableRow>
@@ -178,7 +179,7 @@ const Items = (props: {
               each={found().items}
               fallback={
                 <TableRow>
-                  <TableCell colspan={5} class="text-muted-foreground">
+                  <TableCell colspan={6} class="text-muted-foreground">
                     Nothing matches.
                   </TableCell>
                 </TableRow>
@@ -242,6 +243,9 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
       <Outcome name={props.item.outcome} />
     </TableCell>
     <TableCell class="whitespace-normal">{props.item.reason}</TableCell>
+    <TableCell class="min-w-52 whitespace-normal max-sm:basis-full">
+      {scores(props.item).length > 0 && <Scores item={props.item} brief />}
+    </TableCell>
     <TableCell>{props.item.list}</TableCell>
     <TableCell>{date(props.item.started)}</TableCell>
   </TableRow>

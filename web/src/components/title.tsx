@@ -46,13 +46,24 @@ export const Poster = (props: {
   )
 }
 
-export const Scores = (props: { item: Item }) => (
+const short: Record<string, string> = {
+  "Rotten Tomatoes": "RT",
+  Metacritic: "MC",
+  Letterboxd: "LB"
+}
+
+/** Scores can be brief, for tables. The full name is then in the tooltip. */
+export const Scores = (props: { item: Item; brief?: boolean }) => (
   <ul class="flex flex-wrap gap-1.5" aria-label="Ratings">
     <For each={scores(props.item)}>
       {([site, score]) => (
         <li>
-          <Badge variant="info">
-            {site} <span class="font-semibold">{score}</span>
+          <Badge variant="info" title={props.brief ? site : undefined}>
+            <Show when={props.brief && short[site]} fallback={site}>
+              <span aria-hidden="true">{short[site]}</span>
+              <span class="sr-only">{site}</span>
+            </Show>{" "}
+            <span class="font-semibold">{score}</span>
           </Badge>
         </li>
       )}

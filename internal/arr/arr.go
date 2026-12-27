@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -212,6 +213,10 @@ type resource struct {
 	Runtime  int
 	Seasons  []struct{ SeasonNumber int }
 	Images   []struct{ CoverType, RemoteURL string }
+	Ratings  struct {
+		Value                                   float64 // Sonarr only has the one of IMDb
+		Imdb, RottenTomatoes, Metacritic, Trakt struct{ Value float64 }
+	}
 }
 
 func (r resource) item(t media.Type) media.Item {
@@ -234,6 +239,16 @@ func (r resource) item(t media.Type) media.Item {
 	return item
 }
 
+// ratings are only used for what is in the library. New items get theirs from the rating services.
+func (r resource) ratings() media.Ratings {
+	return media.Ratings{
+		Imdb:           cmp.Or(r.Ratings.Imdb.Value, r.Ratings.Value),
+		RottenTomatoes: int(math.Round(r.Ratings.RottenTomatoes.Value)),
+		Metacritic:     int(math.Round(r.Ratings.Metacritic.Value)),
+		Trakt:          int(math.Round(r.Ratings.Trakt.Value * 10)), // Radarr has it from 0 to 10
+	}
+}
+
 func decode(data json.RawMessage, t media.Type) (*media.Candidate, error) {
 	var r resource
 	candidate := &media.Candidate{}
@@ -251,7 +266,9 @@ func (c *client) library(ctx context.Context, endpoint string, t media.Type) ([]
 	}
 	items := make([]media.Item, 0, len(resources))
 	for _, r := range resources {
-		items = append(items, r.item(t))
+		item := r.item(t)
+		item.Ratings = r.ratings()
+		items = append(items, item)
 	}
 	return items, nil
 }

@@ -84,6 +84,12 @@ test("titles have a poster, a synopsis and links", async ({ page }) => {
 
   await open(page, "History")
   await page.getByRole("combobox", { name: "Result" }).selectOption("added")
+  await expect(
+    page.getByRole("columnheader", { name: "Ratings" })
+  ).toBeVisible()
+  await expect(row(page, "About Movie Z").first()).toContainText(
+    "Rotten Tomatoes 90%"
+  )
   await page.getByRole("button", { name: "About Movie Z" }).first().click()
   const dialog = page.getByRole("dialog")
   await expect(dialog).toContainText("The story of Movie Z.")
