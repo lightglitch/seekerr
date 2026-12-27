@@ -23,6 +23,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/web"
 )
 
@@ -86,7 +87,11 @@ func overview(cfg *config.Config) web.Overview {
 		return o
 	}
 	for _, l := range app.Lists {
-		list := web.List{Name: l.Name, Type: l.Type, Media: cfg.Importer.Lists[l.Name].Media}
+		settings := cfg.Importer.Lists[l.Name]
+		list := web.List{Name: l.Name, Type: l.Type, Media: settings.Media, Minimums: map[media.Type]media.Ratings{}}
+		for t := range l.Filters {
+			list.Minimums[t] = cfg.Importer.FilterFor(settings, t).Minimums()
+		}
 		if l.Err != nil {
 			list.Error = l.Err.Error()
 		}

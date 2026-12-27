@@ -15,6 +15,7 @@ import (
 
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/store"
 )
 
@@ -62,6 +63,8 @@ type List struct {
 	Type  string `json:"type"`
 	Media string `json:"media"`
 	Error string `json:"error"`
+	// Minimums are the lowest scores that pass the filters now.
+	Minimums map[media.Type]media.Ratings `json:"minimums"`
 }
 
 // Connection is the state of Radarr or Sonarr.

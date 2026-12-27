@@ -10,7 +10,14 @@ export type Import = {
   total: number
 }
 
-export type List = { name: string; type: string; media: string; error: string }
+export type List = {
+  name: string
+  type: string
+  media: string
+  error: string
+  /** The lowest scores that pass the filters now. Zero is no minimum. */
+  minimums: Partial<Record<Item["type"], Record<string, number>>>
+}
 
 export type Status = {
   version: string

@@ -59,9 +59,13 @@ export const titleOf = (page: string) =>
 /** readAddress returns the page and its part, such as the list in "/#lists/popular". */
 export const readAddress = () => {
   const [page = "", part = ""] = location.hash.slice(1).split("/")
-  return entries.some((entry) => entry.page === page)
-    ? { page, part }
-    : { page: "status", part: "" }
+  if (!entries.some((entry) => entry.page === page))
+    return { page: "status", part: "" }
+  try {
+    return { page, part: decodeURIComponent(part) }
+  } catch {
+    return { page, part: "" }
+  }
 }
 
 export const Navigation = (props: { page: string; status: Status }) => {

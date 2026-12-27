@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -122,6 +123,30 @@ func TestWebStatus(t *testing.T) {
 		t.Errorf("got %+v", connections)
 	}
 
+}
+
+func TestWebMinimums(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, `
+  filter: { minImdb: 7, minMetacritic: 60 }
+  seriesFilter: { minTrakt: 80 }
+  lists:
+    general: { type: rss, media: both, url: "URL/feed" }
+    own: { type: rss, url: "URL/feed", filter: { minImdb: 0, minLetterboxd: 3.5 } }
+`))
+	var status web.Overview
+	s.get("/api/status", &status)
+	got := map[string]map[media.Type]media.Ratings{}
+	for _, list := range status.Lists {
+		got[list.Name] = list.Minimums
+	}
+	want := map[string]map[media.Type]media.Ratings{
+		"general": {media.Movie: {Imdb: 7, Metacritic: 60}, media.Series: {Trakt: 80}},
+		"own":     {media.Movie: {Metacritic: 60, Letterboxd: 3.5}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
 }
 
 func TestWebImports(t *testing.T) {
@@ -286,6 +311,7 @@ func TestDemo(t *testing.T) {
     popular: { type: rss, media: both, url: "URL/feed", filter: { minImdb: 6 } }
     gone: { type: rss, url: "URL/gone" }
     typo: { type: wrong, url: x }
+    "my séries": { type: rss, url: "URL/gone" }
 `))
 	listener, err := net.Listen("tcp", address)
 	if err != nil {

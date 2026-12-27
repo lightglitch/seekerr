@@ -82,8 +82,18 @@ export function links(item: Item): [site: string, address: string][] {
   return found.filter((link): link is [string, string] => !!link[1])
 }
 
+export type Score = {
+  site: string
+  text: string
+  minimum: string // empty when there is none
+  low: boolean
+}
+
 /** scores has the known ratings, as their sites write them. */
-export function scores(item: Item): [site: string, score: string][] {
+export function scores(
+  item: Item,
+  minimums: Record<string, number> = {}
+): Score[] {
   const write: [string, string, (score: number) => string][] = [
     ["Imdb", "IMDb", (n) => n.toFixed(1)],
     ["RottenTomatoes", "Rotten Tomatoes", (n) => `${n}%`],
@@ -94,7 +104,16 @@ export function scores(item: Item): [site: string, score: string][] {
   ]
   return write.flatMap(([name, site, text]) => {
     const score = item.ratings[name]
-    return score ? [[site, text(score)] as [string, string]] : []
+    if (!score) return []
+    const minimum = minimums[name] || 0
+    return [
+      {
+        site,
+        text: text(score),
+        minimum: minimum ? text(minimum) : "",
+        low: score < minimum
+      }
+    ]
   })
 }
 

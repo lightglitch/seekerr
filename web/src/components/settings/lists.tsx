@@ -110,7 +110,7 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
   }
   return (
     <a
-      href={"#lists/" + props.name}
+      href={"#lists/" + encodeURIComponent(props.name)}
       class="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span class="flex items-start justify-between gap-2">
@@ -149,7 +149,7 @@ const NewList = (props: { draft: Draft }) => {
     const path = `importer.lists.${name()}`
     props.draft.set(path + ".type", "mdblist")
     props.draft.set(path + ".media", "movie")
-    location.hash = "lists/" + name()
+    location.hash = "lists/" + encodeURIComponent(name())
   }
   return (
     <form

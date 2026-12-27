@@ -3,7 +3,7 @@ import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 import { api, type Item, type Run } from "~/api"
 import { Choice } from "~/components/choice"
 import { Counts, Outcome } from "~/components/outcome"
-import { Poster, Scores, TitleDialog } from "~/components/title"
+import { ListName, Poster, Scores, TitleDialog } from "~/components/title"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import {
@@ -246,7 +246,9 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
     <TableCell class="min-w-52 whitespace-normal max-sm:basis-full">
       {scores(props.item).length > 0 && <Scores item={props.item} brief />}
     </TableCell>
-    <TableCell>{props.item.list}</TableCell>
+    <TableCell>
+      <ListName name={props.item.list} />
+    </TableCell>
     <TableCell>{date(props.item.started)}</TableCell>
   </TableRow>
 )

@@ -50,6 +50,21 @@ func (c Config) Empty() bool {
 	return reflect.ValueOf(c).IsZero()
 }
 
+// Minimums are the lowest scores that pass. Zero means that there is no minimum.
+func (c Config) Minimums() media.Ratings {
+	return media.Ratings{
+		Imdb: value(c.MinImdb), RottenTomatoes: value(c.MinRottenTomatoes), Metacritic: value(c.MinMetacritic),
+		Trakt: value(c.MinTrakt), Letterboxd: value(c.MinLetterboxd), Anilist: value(c.MinAnilist),
+	}
+}
+
+func value[T int | float64](setting *T) T {
+	if setting == nil {
+		return 0
+	}
+	return *setting
+}
+
 // Env is what rules can use: the fields of media.Item and Now().
 type Env struct {
 	media.Item

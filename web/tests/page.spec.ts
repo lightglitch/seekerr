@@ -90,6 +90,18 @@ test("titles have a poster, a synopsis and links", async ({ page }) => {
   await expect(row(page, "About Movie Z").first()).toContainText(
     "Rotten Tomatoes 90%"
   )
+  // The list feed needs 7.0 of IMDb, and nothing of the others.
+  await expect(row(page, "About Movie Z").first()).toContainText(
+    "reaches the minimum of 7.0"
+  )
+  await expect(
+    row(page, "About Movie Z").first().getByTitle("Metacritic, no minimum")
+  ).toBeVisible()
+  await page.getByRole("combobox", { name: "Result" }).selectOption("rejected")
+  await expect(row(page, "About Movie A").first()).toContainText(
+    "below the minimum of"
+  )
+  await page.getByRole("combobox", { name: "Result" }).selectOption("added")
   await page.getByRole("button", { name: "About Movie Z" }).first().click()
   const dialog = page.getByRole("dialog")
   await expect(dialog).toContainText("The story of Movie Z.")
@@ -104,6 +116,31 @@ test("titles have a poster, a synopsis and links", async ({ page }) => {
   ).toHaveAttribute("href", "https://letterboxd.com/tmdb/90")
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
+})
+
+test("the names of lists open their settings", async ({ page }) => {
+  await page.goto("/")
+  await page.getByRole("link", { name: "popular", exact: true }).click()
+  await expect(
+    page.getByRole("heading", { name: "popular", exact: true })
+  ).toBeVisible()
+  await expect(page).toHaveURL(/#lists\/popular$/)
+
+  await open(page, "Status")
+  await page.getByRole("link", { name: "my séries" }).click()
+  await expect(page.getByRole("heading", { name: "my séries" })).toBeVisible()
+
+  await open(page, "History")
+  await page.getByRole("combobox", { name: "List" }).selectOption("feed")
+  await page
+    .getByRole("button", { name: /^About/ })
+    .first()
+    .click()
+  await page.getByRole("dialog").getByRole("link", { name: "feed" }).click()
+  await expect(
+    page.getByRole("heading", { name: "feed", exact: true })
+  ).toBeVisible()
+  await expect(page.getByRole("dialog")).toBeHidden()
 })
 
 test("settings", async ({ page }) => {

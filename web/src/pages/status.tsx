@@ -5,6 +5,7 @@ import { createMemo, createSignal, For, Loading, Show } from "solid-js"
 import { api, type List, type Run, type Status } from "~/api"
 import { ImportButtons } from "~/components/import-button"
 import { Latest } from "~/components/latest"
+import { ListName } from "~/components/title"
 import { Counts } from "~/components/outcome"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import { Badge } from "~/components/ui/badge"
@@ -194,7 +195,9 @@ const ListRow = (props: {
   return (
     <TableRow>
       <TableCell>
-        <div class="font-medium">{props.list.name}</div>
+        <div class="font-medium">
+          <ListName name={props.list.name} />
+        </div>
         <div class="text-xs text-muted-foreground">
           {props.list.type},{" "}
           {props.list.media === "both" ? "movies and series" : props.list.media}

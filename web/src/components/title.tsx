@@ -1,7 +1,14 @@
-import { Clapperboard, ExternalLink } from "@lucide/solid"
-import { createMemo, createSignal, For, Show } from "solid-js"
+import { ArrowDown, Clapperboard, ExternalLink } from "@lucide/solid"
+import {
+  createContext,
+  createMemo,
+  createSignal,
+  For,
+  Show,
+  useContext
+} from "solid-js"
 
-import type { Item } from "~/api"
+import type { Item, List } from "~/api"
 import { Outcome } from "~/components/outcome"
 import { Badge } from "~/components/ui/badge"
 import {
@@ -12,7 +19,7 @@ import {
   DialogTitle
 } from "~/components/ui/dialog"
 import { cn } from "~/lib/utils"
-import { date, facts, links, picture, scores } from "~/format"
+import { date, facts, links, picture, scores, type Score } from "~/format"
 
 /** Poster shows a picture, or a drawing when there is none or it does not load. */
 export const Poster = (props: {
@@ -52,24 +59,73 @@ const short: Record<string, string> = {
   Letterboxd: "LB"
 }
 
-/** Scores can be brief, for tables. The full name is then in the tooltip. */
-export const Scores = (props: { item: Item; brief?: boolean }) => (
-  <ul class="flex flex-wrap gap-1.5" aria-label="Ratings">
-    <For each={scores(props.item)}>
-      {([site, score]) => (
-        <li>
-          <Badge variant="info" title={props.brief ? site : undefined}>
-            <Show when={props.brief && short[site]} fallback={site}>
-              <span aria-hidden="true">{short[site]}</span>
-              <span class="sr-only">{site}</span>
-            </Show>{" "}
-            <span class="font-semibold">{score}</span>
-          </Badge>
-        </li>
-      )}
-    </For>
-  </ul>
-)
+/** Lists has the configured lists, for the minimum scores of their filters. */
+export const Lists = createContext<() => List[]>(() => [])
+
+/**
+ * Scores are green or red when the filter of the list has a minimum for them. They can be brief,
+ * for tables. The full name is then in the tooltip.
+ */
+export const Scores = (props: { item: Item; brief?: boolean }) => {
+  const lists = useContext(Lists)
+  const minimums = () =>
+    lists().find((list) => list.name === props.item.list)?.minimums[
+      props.item.type
+    ]
+  const about = (score: Score) =>
+    !score.minimum
+      ? "no minimum"
+      : `${score.low ? "below" : "reaches"} the minimum of ${score.minimum}`
+  return (
+    <ul class="flex flex-wrap gap-1.5" aria-label="Ratings">
+      <For each={scores(props.item, minimums())}>
+        {(score) => (
+          <li>
+            <Badge
+              variant={
+                !score.minimum ? "muted" : score.low ? "destructive" : "success"
+              }
+              title={`${score.site}, ${about(score)}`}
+            >
+              <Show
+                when={props.brief && short[score.site]}
+                fallback={score.site}
+              >
+                <span aria-hidden="true">{short[score.site]}</span>
+                <span class="sr-only">{score.site}</span>
+              </Show>{" "}
+              <span class="font-semibold">{score.text}</span>
+              <Show when={score.low}>
+                <ArrowDown aria-hidden="true" />
+              </Show>
+              <Show when={score.minimum}>
+                <span class="sr-only">, {about(score)}</span>
+              </Show>
+            </Badge>
+          </li>
+        )}
+      </For>
+    </ul>
+  )
+}
+
+/** ListName links to the settings of a list, if it still exists. */
+export const ListName = (props: { name: string }) => {
+  const lists = useContext(Lists)
+  return (
+    <Show
+      when={lists().some((list) => list.name === props.name)}
+      fallback={props.name}
+    >
+      <a
+        href={"#lists/" + encodeURIComponent(props.name)}
+        class="text-primary underline-offset-4 hover:underline"
+      >
+        {props.name}
+      </a>
+    </Show>
+  )
+}
 
 export const Links = (props: { item: Item }) => (
   <ul class="flex flex-wrap gap-x-4 gap-y-2" aria-label="More about this title">
@@ -132,7 +188,7 @@ export const TitleDialog = (props: { item?: Item; onClose: () => void }) => {
                     {item().reason}
                   </span>
                   <span>
-                    From {item().list}, {date(item().started)}
+                    From <ListName name={item().list} />, {date(item().started)}
                     {item().dryRun ? " (dry run)" : ""}
                   </span>
                 </div>
