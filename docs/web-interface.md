@@ -71,6 +71,18 @@ Choose a title to see its synopsis, ratings, reason, and links to IMDb, TMDB, Th
 A near miss has a button to add it to Radarr or Sonarr after all, in the table and in its details. It uses the quality, folder
 and other settings of its list, but not the filter. Titles that are excluded or already there are not added.
 
+## Global filters
+
+What a title needs, for all lists. Movies and series have their own.
+
+![The filters](images/filters.png)
+
+- **Minimum ratings**: every title must reach the first group. The others only count when a title has that score.
+- **Genres, length and year**
+- **Rules**: for everything else. A title is rejected when one of them is true. See [rules](filters.md#rules). The editor suggests
+  what can come next, and shows mistakes while you type. **Examples** has some to start with.
+- **Size**: how many titles to read from the start of each list.
+
 ## Lists
 
 A card for each list. Choose one to change it, or write a name in **New list** to add one.
@@ -82,19 +94,7 @@ A card for each list. Choose one to change it, or write a name in **New list** t
 - **Source**: the type, if it has movies, series or both, and the address. See [all types](lists.md#types).
 - **Destination**: the quality profile, root folder and, for series, what to monitor. **General** uses the ones of
   Radarr or Sonarr.
-- **Filter of this list**: only what should be different from the general filter. An empty field shows the general value.
-
-## Filters
-
-What a title needs, for all lists. Movies and series have their own.
-
-![The filters](images/filters.png)
-
-- **Minimum ratings**: every title must reach the first group. The others only count when a title has that score.
-- **Genres, length and year**
-- **Rules**: for everything else. A title is rejected when one of them is true. See [rules](filters.md#rules). The editor suggests
-  what can come next, and shows mistakes while you type. **Examples** has some to start with.
-- **Size**: how many titles to read from the start of each list.
+- **Filter of this list**: only what should be different from the global filters. An empty field shows the global value.
 
 ## Radarr and Sonarr
 

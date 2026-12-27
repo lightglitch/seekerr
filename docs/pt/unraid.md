@@ -22,7 +22,7 @@ A página mostra o que falta. Nada é importado até guardar.
 1. **Radarr e Sonarr**: introduza o endereço e a chave da API de um ou de ambos, como `http://192.168.1.100:7878`. `localhost`
    não funciona, porque é o próprio contentor. Escolha **Testar ligação**, e depois o perfil de qualidade e a pasta raiz.
 2. **Serviços de dados**: introduza a chave do MDBList. Uma chave do OMDb é uma boa alternativa.
-3. **Listas** e **Filtros**: há uma lista de filmes para começar. Remova-a se só usa o Sonarr, e adicione uma lista de séries.
+3. **Filtros globais** e **Listas**: há uma lista de filmes para começar. Remova-a se só usa o Sonarr, e adicione uma lista de séries.
 4. Escolha **Guardar** no fundo da página.
 5. Escolha **Simulação** no topo. O [histórico](web-interface.md#histórico) mostra então o que uma importação adicionaria.
 

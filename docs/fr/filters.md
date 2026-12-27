@@ -1,7 +1,7 @@
 # Filtres
 
 Les filtres décident quels titres de vos listes sont assez bons. Vous pouvez les modifier dans
-l’[interface web](web-interface.md#filtres), ou dans le fichier de configuration :
+l’[interface web](web-interface.md#filtres-globaux), ou dans le fichier de configuration :
 
 ```yaml
 importer:

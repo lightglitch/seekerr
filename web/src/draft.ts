@@ -11,7 +11,7 @@ const numeric = /(^|\.)(min[A-Z]\w*|limit|retry)$/
 export function prepare(path: string, value: Value | null): Value | null {
   if (Array.isArray(value)) {
     const lines = value.map((line) => line.trim()).filter(Boolean)
-    // A list without rules is different from one that uses the general rules.
+    // A list without rules is different from one that uses the global rules.
     const keep = path.startsWith("importer.lists.") && path.endsWith(".exclude")
     return lines.length || keep ? lines : null
   }

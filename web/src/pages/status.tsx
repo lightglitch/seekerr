@@ -36,8 +36,8 @@ const steps: [address: string, name: string, about: string][] = [
     t("Data services"),
     t("Enter your MDBList key, which is free. The other keys are optional.")
   ],
-  ["lists", t("Lists"), t("There is one list of movies to start with.")],
-  ["filters", t("Filters"), t("Choose how good a title must be.")]
+  ["filters", t("Global filters"), t("Choose how good a title must be.")],
+  ["lists", t("Lists"), t("There is one list of movies to start with.")]
 ]
 
 /** Setup is for the first start, or when the configuration file has mistakes. */

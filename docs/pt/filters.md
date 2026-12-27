@@ -1,7 +1,7 @@
 # Filtros
 
 Os filtros decidem que títulos das suas listas são suficientemente bons. Pode editá-los na
-[interface web](web-interface.md#filtros), ou no ficheiro de configuração:
+[interface web](web-interface.md#filtros-globais), ou no ficheiro de configuração:
 
 ```yaml
 importer:

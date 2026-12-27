@@ -1,6 +1,6 @@
 # Filters
 
-Filters decide which titles of your lists are good enough. You can edit them in the [web interface](web-interface.md#filters), or in
+Filters decide which titles of your lists are good enough. You can edit them in the [web interface](web-interface.md#global-filters), or in
 the configuration file:
 
 ```yaml

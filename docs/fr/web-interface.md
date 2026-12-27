@@ -76,6 +76,18 @@ Un titre presque accepté a un bouton pour l’ajouter malgré tout à Radarr ou
 utilise la qualité, le dossier et les autres paramètres de sa liste, mais pas le filtre. Les titres exclus ou déjà présents ne
 sont pas ajoutés.
 
+## Filtres globaux
+
+Ce qu’il faut à un titre, pour toutes les listes. Les films et les séries ont chacun leurs filtres.
+
+![Les filtres](../images/filters.png)
+
+- **Notes minimales** : tous les titres doivent atteindre le premier groupe. Les autres ne comptent que si le titre a cette note.
+- **Genres, durée et année**
+- **Règles** : pour tout le reste. Un titre est rejeté quand l’une d’elles est vraie. Voir [règles](filters.md#règles).
+  L’éditeur propose ce qui peut suivre, et montre les erreurs pendant que vous écrivez. **Exemples** en a quelques-unes pour commencer.
+- **Taille** : combien de titres lire au début de chaque liste.
+
 ## Listes
 
 Une carte pour chaque liste. Choisissez-en une pour la modifier, ou écrivez un nom sous **Nouvelle liste** pour en ajouter une.
@@ -87,19 +99,7 @@ Une carte pour chaque liste. Choisissez-en une pour la modifier, ou écrivez un 
 - **Source** : le type, si elle contient des films, des séries ou les deux, et l’adresse. Voir [tous les types](lists.md#types).
 - **Destination** : le profil de qualité, le dossier racine et, pour les séries, ce qu’il faut surveiller. **Général** utilise
   ceux de Radarr ou de Sonarr.
-- **Filtre de cette liste** : seulement ce qui doit être différent du filtre général. Un champ vide montre la valeur générale.
-
-## Filtres
-
-Ce qu’il faut à un titre, pour toutes les listes. Les films et les séries ont chacun leurs filtres.
-
-![Les filtres](../images/filters.png)
-
-- **Notes minimales** : tous les titres doivent atteindre le premier groupe. Les autres ne comptent que si le titre a cette note.
-- **Genres, durée et année**
-- **Règles** : pour tout le reste. Un titre est rejeté quand l’une d’elles est vraie. Voir [règles](filters.md#règles).
-  L’éditeur propose ce qui peut suivre, et montre les erreurs pendant que vous écrivez. **Exemples** en a quelques-unes pour commencer.
-- **Taille** : combien de titres lire au début de chaque liste.
+- **Filtre de cette liste** : seulement ce qui doit être différent des filtres globaux. Un champ vide montre la valeur globale.
 
 ## Radarr et Sonarr
 

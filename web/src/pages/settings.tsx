@@ -78,7 +78,7 @@ export const SettingsPage = (props: {
           <Match when={props.section === "filters"}>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Parts
-                label={t("Filters")}
+                label={t("Global filters")}
                 now={filter()}
                 parts={{
                   filters: t("Movies"),

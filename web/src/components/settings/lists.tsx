@@ -332,7 +332,7 @@ const ListForm = (props: {
                   list.media() === "series" ? "#filters/series" : "#filters"
                 }
               >
-                {t("general filter")}
+                {t("global filters")}
               </a>
             )
           })}

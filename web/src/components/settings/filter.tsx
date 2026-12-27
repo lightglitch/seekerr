@@ -28,21 +28,21 @@ const critics: Setting[] = [
 ]
 
 /**
- * Filter has the cards of a filter. The filter of a list has a base, and shows the general values
+ * Filter has the cards of a filter. The filter of a list has a base, and shows the global values
  * that it can replace.
  */
 export const Filter = (props: {
   draft: Draft
   path: string
-  /** The general filter, or "both" for a list with movies and series. */
+  /** The global filter, or "both" for a list with movies and series. */
   base?: string
 }) => {
-  const general = (name: string) => {
+  const global = (name: string) => {
     if (!props.base) return undefined
-    if (props.base === "both") return t("General")
+    if (props.base === "both") return t("Global")
     const value = props.draft.get(`${props.base}.${name}`)
     if (value === undefined || value === "") return undefined
-    return t("{value} (general)", {
+    return t("{value} (global)", {
       value: Array.isArray(value) ? value.join(", ") : String(value)
     })
   }
@@ -52,12 +52,12 @@ export const Filter = (props: {
       path={`${props.path}.${name}`}
       label={label}
       help={help}
-      placeholder={general(name)}
+      placeholder={global(name)}
     />
   )
   const rules = () => props.path + ".exclude"
   const own = () => props.draft.get(rules()) !== undefined
-  /** changed counts the values that a list has instead of the general ones. */
+  /** changed counts the values that a list has instead of the global ones. */
   const changed = (...names: string[]) => (
     <Show when={props.base}>
       <Own
@@ -135,7 +135,7 @@ export const Filter = (props: {
                 size="sm"
                 onClick={() => props.draft.set(rules(), own() ? null : [])}
               >
-                {own() ? t("Use the general rules") : t("Use own rules")}
+                {own() ? t("Use the global rules") : t("Use own rules")}
               </Button>
             </Show>
           }
@@ -144,7 +144,7 @@ export const Filter = (props: {
             when={!props.base || own()}
             fallback={
               <p class="text-muted-foreground">
-                {t("This list uses the general rules.")}
+                {t("This list uses the global rules.")}
               </p>
             }
           >
@@ -166,7 +166,7 @@ export const Filter = (props: {
               draft={props.draft}
               path={props.path + ".limit"}
               label={t("Items")}
-              placeholder={general("limit") ?? "100"}
+              placeholder={global("limit") ?? "100"}
             />
           </Numbers>
         </Section>
@@ -177,6 +177,6 @@ export const Filter = (props: {
 
 const Own = (props: { count: number }) => (
   <Badge variant={props.count ? "info" : "muted"}>
-    {props.count ? t("{count} own", { count: props.count }) : t("General")}
+    {props.count ? t("{count} own", { count: props.count }) : t("Global")}
   </Badge>
 )

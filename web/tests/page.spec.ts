@@ -652,7 +652,7 @@ test("the documentation has a table of contents", async ({ page }) => {
     page.getByRole("article").getByRole("heading", { name, exact: true })
 
   // The last one is too short to reach the top of the window.
-  for (const name of ["Filters", "Privacy and safety"]) {
+  for (const name of ["Global filters", "Privacy and safety"]) {
     await link(name).click()
     await expect(heading(name)).toBeInViewport()
     await expect(link(name)).toHaveAttribute("aria-current", "location")
@@ -663,10 +663,10 @@ test("the documentation has a table of contents", async ({ page }) => {
 
   // On a small screen it is folded.
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(link("Filters")).toBeHidden()
+  await expect(link("Global filters")).toBeHidden()
   await page.getByText("On this page").filter({ visible: true }).click()
-  await link("Filters").click()
-  await expect(heading("Filters")).toBeInViewport()
+  await link("Global filters").click()
+  await expect(heading("Global filters")).toBeInViewport()
 })
 
 test("the examples of the documentation have colours", async ({ page }) => {
@@ -852,9 +852,11 @@ test("the menu opens on a phone", async ({ page }) => {
   await page.goto("/")
   await expect(page.getByText("Connected")).toHaveCount(2)
   await page.getByRole("button", { name: "Toggle Sidebar" }).click()
-  await open(page, "Filters")
-  await expect(page.getByRole("heading", { name: "Filters" })).toBeVisible()
-  await expect(page.getByRole("link", { name: "Filters" })).toBeHidden()
+  await open(page, "Global filters")
+  await expect(
+    page.getByRole("heading", { name: "Global filters" })
+  ).toBeVisible()
+  await expect(page.getByRole("link", { name: "Global filters" })).toBeHidden()
   const wide = await page.evaluate(
     () => document.documentElement.scrollWidth > innerWidth
   )

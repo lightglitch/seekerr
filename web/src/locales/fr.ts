@@ -77,7 +77,8 @@ export const fr: Record<Text, string> = {
   History: "Historique",
   Settings: "Paramètres",
   Lists: "Listes",
-  Filters: "Filtres",
+  "What to import": "Quoi importer",
+  "Global filters": "Filtres globaux",
   "Radarr and Sonarr": "Radarr et Sonarr",
   "Data services": "Services de données",
   Notifications: "Notifications",
@@ -143,7 +144,8 @@ export const fr: Record<Text, string> = {
   "0 to 5, with MDBList": "0 à 5, avec MDBList",
   "0 to 100, for anime": "0 à 100, pour les anime",
   General: "Général",
-  "{value} (general)": "{value} (général)",
+  Global: "Global",
+  "{value} (global)": "{value} (global)",
   "Minimum ratings": "Notes minimales",
   "What a title needs. Every title must reach the first group. The others only count when a title has that score.":
     "Ce qu’il faut à un titre. Tous doivent atteindre le premier groupe. Les autres ne comptent que si le titre a cette note.",
@@ -164,10 +166,10 @@ export const fr: Record<Text, string> = {
   Rules: "Règles",
   "For everything else, such as Ratings.Imdb < 8 for one genre. An item is rejected when one of the rules is true.":
     "Pour tout le reste, comme Ratings.Imdb < 8 pour un genre. Un titre est rejeté quand une des règles est vraie.",
-  "Use the general rules": "Utiliser les règles générales",
+  "Use the global rules": "Utiliser les règles globales",
   "Use own rules": "Utiliser ses propres règles",
-  "This list uses the general rules.":
-    "Cette liste utilise les règles générales.",
+  "This list uses the global rules.":
+    "Cette liste utilise les règles globales.",
   "Genres, in English": "Genres, en anglais",
   "Of the release": "De la sortie",
   "Languages, in English": "Langues, en anglais",
@@ -284,8 +286,8 @@ export const fr: Record<Text, string> = {
   Monitor: "Surveiller",
   "Filter of this list": "Filtre de cette liste",
   "Only fill in what should be different from the {filter}.":
-    "Remplissez seulement ce qui doit être différent du {filter}.",
-  "general filter": "filtre général",
+    "Remplissez seulement ce qui doit être différent des {filter}.",
+  "global filters": "filtres globaux",
   "In the settings of a channel, under Integrations.":
     "Dans les paramètres d’un salon, sous Intégrations.",
   "Your server, with the token of an application.":

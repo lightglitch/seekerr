@@ -23,7 +23,7 @@ La page montre ce qui manque. Rien n’est importé avant que vous enregistriez.
    `localhost` ne fonctionne pas, car c’est le conteneur lui-même. Choisissez **Tester la connexion**, puis le profil de qualité
    et le dossier racine.
 2. **Services de données** : saisissez la clé MDBList. Une clé OMDb est un bon secours.
-3. **Listes** et **Filtres** : il y a une liste de films pour commencer. Supprimez-la si vous n’utilisez que Sonarr, et ajoutez
+3. **Filtres globaux** et **Listes** : il y a une liste de films pour commencer. Supprimez-la si vous n’utilisez que Sonarr, et ajoutez
    une liste de séries.
 4. Choisissez **Enregistrer** en bas de la page.
 5. Choisissez **Simulation** en haut. L’[historique](web-interface.md#historique) montre alors ce qu’une importation ajouterait.

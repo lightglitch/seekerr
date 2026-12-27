@@ -74,19 +74,7 @@ MDBList:
 Um quase aceite tem um botão para o adicionar ao Radarr ou ao Sonarr mesmo assim, na tabela e nos seus detalhes. Usa a qualidade,
 a pasta e as outras definições da sua lista, mas não o filtro. Os títulos excluídos ou que já existem não são adicionados.
 
-## Listas
-
-Um cartão para cada lista. Escolha um para o alterar, ou escreva um nome em **Nova lista** para adicionar uma.
-
-![Os cartões das listas](../images/lists.png)
-
-![As definições de uma lista](../images/list.png)
-
-- **Origem**: o tipo, se tem filmes, séries ou ambos, e o endereço. Veja [todos os tipos](lists.md#tipos).
-- **Destino**: o perfil de qualidade, a pasta raiz e, para séries, o que monitorizar. **Geral** usa os do Radarr ou do Sonarr.
-- **Filtro desta lista**: só o que deve ser diferente do filtro geral. Um campo vazio mostra o valor geral.
-
-## Filtros
+## Filtros globais
 
 O que um título precisa, para todas as listas. Os filmes e as séries têm os seus próprios filtros.
 
@@ -98,6 +86,18 @@ O que um título precisa, para todas as listas. Os filmes e as séries têm os s
 - **Regras**: para tudo o resto. Um título é rejeitado quando uma delas é verdadeira. Veja [regras](filters.md#regras). O editor
   sugere o que pode vir a seguir, e mostra os erros enquanto escreve. **Exemplos** tem algumas para começar.
 - **Tamanho**: quantos títulos ler do início de cada lista.
+
+## Listas
+
+Um cartão para cada lista. Escolha um para o alterar, ou escreva um nome em **Nova lista** para adicionar uma.
+
+![Os cartões das listas](../images/lists.png)
+
+![As definições de uma lista](../images/list.png)
+
+- **Origem**: o tipo, se tem filmes, séries ou ambos, e o endereço. Veja [todos os tipos](lists.md#tipos).
+- **Destino**: o perfil de qualidade, a pasta raiz e, para séries, o que monitorizar. **Geral** usa os do Radarr ou do Sonarr.
+- **Filtro desta lista**: só o que deve ser diferente dos filtros globais. Um campo vazio mostra o valor global.
 
 ## Radarr e Sonarr
 

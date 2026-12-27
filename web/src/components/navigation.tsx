@@ -41,10 +41,15 @@ const groups: { name: string; entries: Entry[] }[] = [
     ]
   },
   {
+    name: t("What to import"),
+    entries: [
+      { page: "filters", name: t("Global filters"), icon: Funnel },
+      { page: "lists", name: t("Lists"), icon: ListVideo }
+    ]
+  },
+  {
     name: t("Settings"),
     entries: [
-      { page: "lists", name: t("Lists"), icon: ListVideo },
-      { page: "filters", name: t("Filters"), icon: Funnel },
       { page: "libraries", name: t("Radarr and Sonarr"), icon: Library },
       { page: "services", name: t("Data services"), icon: Database },
       { page: "notifications", name: t("Notifications"), icon: Bell },

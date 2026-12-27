@@ -76,7 +76,8 @@ export const pt = {
   History: "Histórico",
   Settings: "Definições",
   Lists: "Listas",
-  Filters: "Filtros",
+  "What to import": "O que importar",
+  "Global filters": "Filtros globais",
   "Radarr and Sonarr": "Radarr e Sonarr",
   "Data services": "Serviços de dados",
   Notifications: "Notificações",
@@ -141,7 +142,8 @@ export const pt = {
   "0 to 5, with MDBList": "0 a 5, com o MDBList",
   "0 to 100, for anime": "0 a 100, para anime",
   General: "Geral",
-  "{value} (general)": "{value} (geral)",
+  Global: "Global",
+  "{value} (global)": "{value} (global)",
   "Minimum ratings": "Classificações mínimas",
   "What a title needs. Every title must reach the first group. The others only count when a title has that score.":
     "O que um título precisa. Todos têm de atingir o primeiro grupo. Os outros só contam quando o título tem essa classificação.",
@@ -162,9 +164,9 @@ export const pt = {
   Rules: "Regras",
   "For everything else, such as Ratings.Imdb < 8 for one genre. An item is rejected when one of the rules is true.":
     "Para tudo o resto, como Ratings.Imdb < 8 para um género. Um título é rejeitado quando uma das regras é verdadeira.",
-  "Use the general rules": "Usar as regras gerais",
+  "Use the global rules": "Usar as regras globais",
   "Use own rules": "Usar regras próprias",
-  "This list uses the general rules.": "Esta lista usa as regras gerais.",
+  "This list uses the global rules.": "Esta lista usa as regras globais.",
   "Genres, in English": "Géneros, em inglês",
   "Of the release": "Do lançamento",
   "Languages, in English": "Idiomas, em inglês",
@@ -281,8 +283,8 @@ export const pt = {
   Monitor: "Monitorizar",
   "Filter of this list": "Filtro desta lista",
   "Only fill in what should be different from the {filter}.":
-    "Preencha só o que deve ser diferente do {filter}.",
-  "general filter": "filtro geral",
+    "Preencha só o que deve ser diferente dos {filter}.",
+  "global filters": "filtros globais",
   "In the settings of a channel, under Integrations.":
     "Nas definições de um canal, em Integrações.",
   "Your server, with the token of an application.":

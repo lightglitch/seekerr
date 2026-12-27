@@ -22,7 +22,7 @@ The page shows what is missing. Nothing is imported until you save.
 1. **Radarr and Sonarr**: enter the address and API key of one or both, such as `http://192.168.1.100:7878`. `localhost` does
    not work, because that is the container itself. Choose **Test connection**, then the quality profile and root folder.
 2. **Data services**: enter the MDBList key. A key of OMDb is a good backup.
-3. **Lists** and **Filters**: there is one list of movies to start with. Remove it if you only use Sonarr, and add a
+3. **Global filters** and **Lists**: there is one list of movies to start with. Remove it if you only use Sonarr, and add a
    list of series.
 4. Choose **Save** at the bottom.
 5. Choose **Dry run** at the top. The [history](web-interface.md#history) then shows what an import would add.
