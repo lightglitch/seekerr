@@ -338,6 +338,52 @@ test("each service has its own events", async ({ page }) => {
   await expect(box("Series added to Slack")).toBeChecked()
 })
 
+test("the documentation is part of the page", async ({ page }) => {
+  await page.goto("/")
+  await open(page, "Documentation")
+  const text = page.getByRole("article")
+  const menu = page.getByRole("navigation", { name: "Documentation" })
+  await text.getByRole("link", { name: "Add a sign-in" }).click()
+  await expect(
+    text.getByRole("heading", { name: "Add a sign-in to the web page" })
+  ).toBeVisible()
+
+  // A link to a heading of another page goes there.
+  await menu.getByRole("link", { name: "Notifications" }).click()
+  await page.goto("/#docs/web-page/themes-and-phones")
+  await expect(
+    text.getByRole("heading", { name: "Themes and phones" })
+  ).toBeInViewport()
+
+  // Every picture loads, and every link inside of the documentation has a target.
+  const links = new Set<string>()
+  const names = await menu.getByRole("link").all()
+  expect(names.length).toBeGreaterThan(7)
+  for (const name of names) {
+    await name.click()
+    await expect(name).toHaveAttribute("aria-current", "page")
+    for (const image of await text.locator("img").all()) {
+      await image.scrollIntoViewIfNeeded()
+      await expect
+        .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0)
+    }
+    for (const link of await text.locator('a[href^="#"]').all())
+      links.add((await link.getAttribute("href"))!)
+  }
+  for (const link of links) {
+    await page.goto("/" + link)
+    const [, name, heading] = link.split("/")
+    if (heading)
+      await expect(page.locator(`[id="${link.slice(1)}"]`)).toBeInViewport()
+    else if (name)
+      await expect(menu.locator(`[href="${link}"]`)).toHaveAttribute(
+        "aria-current",
+        "page"
+      )
+  }
+})
+
 test("the theme is remembered", async ({ page }) => {
   await page.goto("/")
   for (const name of ["Dark", "Violet"]) {
@@ -420,7 +466,11 @@ const pages = [
   "libraries",
   "services",
   "notifications",
-  "general"
+  "general",
+  "docs",
+  "docs/web-page",
+  "docs/lists",
+  "docs/configuration"
 ]
 
 test("no page is wider than a phone", async ({ page }) => {
@@ -437,7 +487,10 @@ test("no page is wider than a phone", async ({ page }) => {
       [...document.querySelectorAll("main *")]
         .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
         // What a box cuts off or scrolls is fine.
-        .filter((e) => !e.closest(".sr-only, .truncate, .snap-x, .blur-2xl"))
+        .filter(
+          (e) =>
+            !e.closest(".sr-only, .truncate, .snap-x, .blur-2xl, .scroll, pre")
+        )
         .map((e) => e.outerHTML.slice(0, 120))
     )
     expect(wide, address).toEqual([])

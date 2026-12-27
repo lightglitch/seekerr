@@ -52,7 +52,9 @@ const groups: { name: string; entries: Entry[] }[] = [
   }
 ]
 
-const entries = groups.flatMap((group) => group.entries)
+const help: Entry = { page: "docs", name: "Documentation", icon: BookOpen }
+
+const entries = [...groups.flatMap((group) => group.entries), help]
 
 export const titleOf = (page: string) =>
   entries.find((entry) => entry.page === page)!.name
@@ -131,13 +133,14 @@ export const Navigation = (props: { page: string; status: Status }) => {
           <SidebarMenuItem>
             <SidebarMenuButton
               as="a"
-              href="https://github.com/lightglitch/seekerr/tree/master/docs#readme"
-              target="_blank"
-              rel="noreferrer"
-              tooltip="Documentation"
+              href={"#" + help.page}
+              tooltip={help.name}
+              isActive={props.page === help.page}
+              aria-current={props.page === help.page ? "page" : undefined}
+              onClick={() => setOpenMobile(false)}
             >
-              <BookOpen />
-              <span>Documentation</span>
+              <help.icon />
+              <span>{help.name}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

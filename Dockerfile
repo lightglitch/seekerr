@@ -1,6 +1,8 @@
 FROM --platform=$BUILDPLATFORM node:24.21.0-alpine AS page
 
 WORKDIR /src/web
+# The page also shows the documentation.
+COPY docs ../docs
 COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci
 COPY web ./

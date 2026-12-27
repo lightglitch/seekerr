@@ -3,6 +3,7 @@ import {
   createMemo,
   createSignal,
   Errored,
+  lazy,
   Loading,
   Match,
   onSettled,
@@ -28,6 +29,8 @@ import { ago, date } from "~/format"
 import { HistoryPage } from "~/pages/history"
 import { sections, SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
+
+const DocsPage = lazy(() => import("~/pages/docs"))
 
 export const App = () => {
   const [status, setStatus] = createSignal<Status>()
@@ -57,7 +60,7 @@ export const App = () => {
     void poll()
     const follow = () => {
       setAddress(readAddress())
-      scrollTo(0, 0)
+      scrollTo(0, 0) // the documentation then goes to its heading
     }
     addEventListener("hashchange", follow)
     return () => {
@@ -156,6 +159,9 @@ export const App = () => {
                           runs={runs()}
                           lists={now().lists.map((list) => list.name)}
                         />
+                      </Match>
+                      <Match when={page() === "docs"}>
+                        <DocsPage address={address()} />
                       </Match>
                       <Match when={section()}>
                         {(name) => (

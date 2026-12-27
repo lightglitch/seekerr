@@ -34,6 +34,8 @@ and `SEEKERR_WEB_ENABLED` in [docker-compose.yml](../docker-compose.yml).
 > **The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a
 > network that you trust, and never open the port to the internet. To use it from outside, [add a sign-in](sign-in.md).
 
+The menu has this documentation too, for the version that you use.
+
 ## Status
 
 - **At the top**, on every page: when the next import starts, or the progress of the one that is running. **Dry run** shows

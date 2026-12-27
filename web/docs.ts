@@ -1,0 +1,93 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { marked } from "marked"
+import type { Plugin } from "vite"
+
+const folder = resolve(import.meta.dirname, "../docs")
+const repository = "https://github.com/lightglitch/seekerr/blob/master/"
+
+/** docs makes the module "virtual:docs" of the Markdown files in the docs folder. */
+export const docs = (): Plugin => ({
+  name: "seekerr-docs",
+  resolveId: (id) => (id === "virtual:docs" ? "\0docs" : undefined),
+  load(id) {
+    if (id !== "\0docs") return
+    const files = readdirSync(folder).filter((name) => name.endsWith(".md"))
+    for (const name of files) this.addWatchFile(resolve(folder, name))
+
+    // The table of the README has the pages in their order.
+    const pages = [{ name: "", title: "Overview", html: html("README") }]
+    const links = read("README").matchAll(/^\| \[(.+?)\]\((.+?)\.md\)/gm)
+    for (const [, title, name] of links) {
+      pages.push({ name: name!, title: title!, html: html(name!) })
+    }
+
+    // Vite adds the pictures to the build, and gives them their final names.
+    const pictures: string[] = []
+    const code = JSON.stringify(pages).replace(
+      /%PICTURE:(.+?)%/g,
+      (_, file: string) => {
+        if (!pictures.includes(file)) pictures.push(file)
+        return `" + picture${pictures.indexOf(file)} + "`
+      }
+    )
+    const imports = pictures.map(
+      (file, i) =>
+        `import picture${i} from ${JSON.stringify(resolve(folder, file).replaceAll("\\", "/"))}`
+    )
+    return `${imports.join("\n")}\nexport default ${code}`
+  }
+})
+
+const read = (name: string) =>
+  readFileSync(resolve(folder, name + ".md"), "utf8").replaceAll("\r\n", "\n")
+
+/** address of a part of the page, such as "docs/web-page/lists". */
+const address = (name: string, heading = "") =>
+  [
+    "docs",
+    ...(name === "README" ? [] : [name]),
+    ...(heading ? [heading] : [])
+  ].join("/")
+
+/** slug makes the same names for headings as GitHub. */
+const slug = (heading: string) =>
+  heading
+    .replace(/<[^>]+>|&\w+;|&#\d+;/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .replaceAll(" ", "-")
+
+function html(name: string) {
+  return (marked.parse(read(name), { async: false }) as string)
+    .replace(
+      /<h(\d)>(.*?)<\/h\d>/g,
+      // The title of the page is the first level.
+      (_, level: string, text: string) =>
+        `<h${+level + 1} id="${address(name, slug(text))}">${text}</h${+level + 1}>`
+    )
+    .replace(/href="([^"]+)"/g, (_, target: string) => link(name, target))
+    .replace(/src="([^"]+)"/g, (_, file: string) => {
+      const data = readFileSync(resolve(folder, file))
+      // With its size, the text does not move when the picture appears.
+      const size = file.endsWith(".png")
+        ? ` style="aspect-ratio: ${data.readUInt32BE(16)} / ${data.readUInt32BE(20)}"`
+        : ""
+      return `src="%PICTURE:${file}%" loading="lazy"${size}`
+    })
+    .replace(/<table>/g, '<div class="scroll"><table>')
+    .replace(/<\/table>/g, "</table></div>")
+}
+
+function link(from: string, target: string) {
+  const [path = "", heading] = target.split("#")
+  if (path === "") return `href="#${address(from, heading)}"`
+  if (/^[\w-]+\.md$/.test(path)) {
+    return `href="#${address(path.slice(0, -3), heading)}"`
+  }
+  const url = /^\w+:/.test(target)
+    ? target
+    : repository + target.replace(/^(\.\.\/)+/, "")
+  return `href="${url}" target="_blank" rel="noreferrer"`
+}
