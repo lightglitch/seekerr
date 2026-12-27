@@ -104,6 +104,10 @@ async function call<T>(method: string, path: string, body?: unknown) {
     throw new Error("Seekerr does not answer. Is it still running?")
   }
   const data = await answer.json().catch(() => null)
+  if (answer.status === 401) {
+    // Only a proxy with sign-in answers this.
+    throw new Error("Your sign-in ended. Reload the page to sign in again.")
+  }
   if (!answer.ok) {
     throw new Error(data?.error ?? `Seekerr answered with ${answer.status}`)
   }

@@ -143,6 +143,14 @@ test("the names of lists open their settings", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden()
 })
 
+test("the page tells when the sign-in of a proxy ended", async ({ page }) => {
+  await page.route("**/api/status", (route) =>
+    route.fulfill({ status: 401, json: { message: "Unauthorized" } })
+  )
+  await page.goto("/")
+  await expect(page.getByText("Your sign-in ended")).toBeVisible()
+})
+
 test("settings", async ({ page }) => {
   await page.goto("/#lists")
   await page.getByRole("link", { name: /^popular/ }).click()

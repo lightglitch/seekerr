@@ -27,7 +27,9 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - Warnings about unknown settings, to find typing mistakes.
 - A web page for `seekerr cron`, off by default, with the progress, the history, the settings and
   buttons to start imports. It has six colour themes, light and dark, and works on phones.
-  Titles have a poster, a synopsis, ratings (green or red, when the filter has a minimum) and links to other sites, and the status highlights the best new one.
+  Titles have a poster, a synopsis, ratings (green or red, when the filter has a minimum) and links
+  to other sites, and the status highlights the best new one.
+- An example with a sign-in for the web page, with Tinyauth and Caddy.
 - A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.
 - Tests, and checks for every pull request.
 

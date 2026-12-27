@@ -1,0 +1,39 @@
+# Seekerr behind a sign-in. The steps are in README.md, next to this file.
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set it in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  tinyauth:
+    image: ghcr.io/tinyauthapp/tinyauth:v5.2.0
+    restart: unless-stopped
+    environment:
+      TINYAUTH_APPURL: https://auth.${DOMAIN}
+      TINYAUTH_AUTH_USERS: ${USERS:?set it in .env}
+      TINYAUTH_AUTH_SECURECOOKIE: "true"
+      TINYAUTH_ANALYTICS_ENABLED: "false"
+    volumes:
+      - tinyauth:/data
+
+  # It has no ports, so the only way to the page is through the sign-in.
+  seekerr:
+    image: lightglitch/seekerr:stable
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Lisbon
+      SEEKERR_WEB_ENABLED: "true"
+      SEEKERR_WEB_HOSTS: seekerr.${DOMAIN}
+    volumes:
+      - ./config:/config
+
+volumes:
+  caddy:
+  tinyauth:

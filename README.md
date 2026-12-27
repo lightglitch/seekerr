@@ -216,12 +216,13 @@ web:
 
 Then open port 8484 of that computer. With Docker, also publish the port, see [docker-compose.yml](docker-compose.yml).
 
-**The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a network that you trust, and
-never open the port to the internet. When you give it a name in a proxy, add the name to `web.hosts`.
+**The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a
+network that you trust, and never open the port to the internet. To add a sign-in, put it behind a proxy: there is a
+[complete example with Tinyauth](examples/tinyauth). When you give it a name in a proxy, add the name to `web.hosts`.
 
-Titles have a poster, a synopsis, ratings and links to other sites. A rating is green when it reaches the minimum of the filter of
-its list, red when it is below, and grey without a minimum. This uses the current settings, and does not know your rules. Your browser loads the posters from TMDB, TheTVDB and
-Amazon (for IMDb), which can see your IP address.
+Titles have a poster, a synopsis, ratings and links to other sites. A rating is green when it reaches the minimum of the
+filter of its list, red when it is below, and grey without a minimum. This uses the current settings, and does not know
+your rules. Your browser loads the posters from TMDB, TheTVDB and Amazon (for IMDb), which can see your IP address.
 
 Radarr and Sonarr have a button to test the address, key, profile and folder before you save them.
 
