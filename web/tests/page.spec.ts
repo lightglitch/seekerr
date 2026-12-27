@@ -1136,3 +1136,29 @@ test("the logo and the icon are there", async ({ page, request }) => {
   const mask = page.locator('[class*="mask:url(/logo.svg)"]')
   await expect(mask).toHaveCSS("mask-image", /logo\.svg/)
 })
+
+test("the version has a link to GitHub", async ({ page }) => {
+  await page.goto("/")
+  await page
+    .getByRole("button", { name: "Profile, theme and language" })
+    .click()
+  const link = page.getByRole("menuitem", { name: /^Seekerr .+GitHub$/ })
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://github.com/lightglitch/seekerr"
+  )
+  const opened = page.waitForEvent("popup")
+  await page.context().route("https://github.com/**", (route) => route.abort())
+  await link.click()
+  await opened
+})
+
+test("the documentation starts with the goal of Seekerr", async ({ page }) => {
+  await page.goto("/#docs")
+  const article = page.getByRole("article")
+  await expect(article).toContainText("finds good movies and series for you")
+  await expect(
+    article.getByRole("heading", { name: "How it works" })
+  ).toBeVisible()
+  await expect(article.getByRole("link", { name: "Lists" })).toBeVisible()
+})

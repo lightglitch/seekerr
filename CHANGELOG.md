@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A link to GitHub next to the version, in the menu at the bottom of the sidebar.
+- The documentation starts with the goal of Seekerr and how it works.
+
 ## [2.0.0] - 2026-12-27
 
 Seekerr now also adds series to Sonarr, reads more sites, and has a web interface to set it up and follow the imports.

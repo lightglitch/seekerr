@@ -1,4 +1,4 @@
-import { ChevronsUpDown, UserRound } from "@lucide/solid"
+import { ChevronsUpDown, ExternalLink, UserRound } from "@lucide/solid"
 import { For, Show } from "solid-js"
 
 import type { Status } from "~/api"
@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -33,6 +34,10 @@ const initials = (name: string) =>
     .slice(0, 2)
     .map((word) => word[0]!.toUpperCase())
     .join("")
+
+/** short cuts the version of the edge image, which is the 40 characters of a commit. */
+const short = (version: string) =>
+  /^[0-9a-f]{40}$/.test(version) ? version.slice(0, 7) : version
 
 /** Profile has the user of the proxy, when there is one, and the look of the page. */
 export const Profile = (props: { user: Status["user"]; version: string }) => (
@@ -120,7 +125,22 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuLabel>Seekerr {props.version}</DropdownMenuLabel>
+        <DropdownMenuItem
+          render={(part) => (
+            <a
+              {...part}
+              href="https://github.com/lightglitch/seekerr"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span class="min-w-0 flex-1 truncate">
+                Seekerr {short(props.version)}
+              </span>
+              GitHub
+              <ExternalLink />
+            </a>
+          )}
+        />
       </DropdownMenuGroup>
     </DropdownMenuContent>
   </DropdownMenu>
