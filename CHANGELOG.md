@@ -33,6 +33,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
 - The page has a form for the schedule, which shows the next imports.
 - The first setup can be done in the web interface, when it is on and there is no configuration yet.
 - An Unraid template. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
+- The web interface and its documentation in English, French and European Portuguese. It follows the browser,
+  and the menu at the bottom of the sidebar changes it.
 - Documentation of every page and setting, in the `docs` folder and in the web interface.
 - An example with a sign-in for the web interface, with Tinyauth and Caddy.
 - A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.

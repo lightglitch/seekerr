@@ -19,6 +19,8 @@ import { Schedule } from "~/components/settings/schedule"
 import { Grid, Parts, Section } from "~/components/settings/section"
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
+import { server } from "~/server"
 
 /** The sections of the settings, by their address. */
 export const sections = [
@@ -56,9 +58,9 @@ export const SettingsPage = (props: {
       <Show when={props.draft.settings()?.problem}>
         {(text) => (
           <Alert variant="destructive">
-            <AlertTitle>The configuration file has mistakes</AlertTitle>
+            <AlertTitle>{t("The configuration file has mistakes")}</AlertTitle>
             <AlertDescription class="whitespace-pre-wrap">
-              {text()}
+              {server(text())}
             </AlertDescription>
           </Alert>
         )}
@@ -76,13 +78,17 @@ export const SettingsPage = (props: {
           <Match when={props.section === "filters"}>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
               <Parts
-                label="Filters"
+                label={t("Filters")}
                 now={filter()}
-                parts={{ filters: "Movies", "filters/series": "Series" }}
+                parts={{
+                  filters: t("Movies"),
+                  "filters/series": t("Series|many")
+                }}
               />
               <p class="text-sm text-muted-foreground">
-                For all lists. Without any value, the IMDb rating must be 7 with
-                1000 votes.
+                {t(
+                  "For all lists. Without any value, the IMDb rating must be 7 with 1000 votes."
+                )}
               </p>
             </div>
             <Filter
@@ -100,27 +106,33 @@ export const SettingsPage = (props: {
                 draft={props.draft}
                 name="Radarr"
                 icon={<Film />}
-                description="Gets the movies that pass your filters."
+                description={t("Gets the movies that pass your filters.")}
                 port={7878}
                 connections={connections()}
               >
                 <ChoiceField
                   draft={props.draft}
                   path="services.radarr.minimumAvailability"
-                  label="Minimum availability"
-                  options={["announced", "inCinemas", "released"]}
+                  label={t("Minimum availability")}
+                  options={{
+                    announced: t("Announced"),
+                    inCinemas: t("In cinemas"),
+                    released: t("Released")
+                  }}
                 />
                 <div class="flex flex-col gap-4">
                   <SwitchField
                     draft={props.draft}
                     path="services.radarr.monitored"
-                    label="Monitored"
-                    help="Radarr can download new releases of what is added."
+                    label={t("Monitored")}
+                    help={t(
+                      "Radarr can download new releases of what is added."
+                    )}
                   />
                   <SwitchField
                     draft={props.draft}
                     path="services.radarr.searchForMovie"
-                    label="Search right away"
+                    label={t("Search right away")}
                   />
                 </div>
               </Library>
@@ -128,31 +140,35 @@ export const SettingsPage = (props: {
                 draft={props.draft}
                 name="Sonarr"
                 icon={<Tv />}
-                description="Gets the series that pass your filters."
+                description={t("Gets the series that pass your filters.")}
                 port={8989}
                 connections={connections()}
               >
                 <ChoiceField
                   draft={props.draft}
                   path="services.sonarr.monitor"
-                  label="Monitor"
+                  label={t("Monitor")}
                   options={monitors}
                 />
                 <ChoiceField
                   draft={props.draft}
                   path="services.sonarr.seriesType"
-                  label="Series type"
-                  options={["standard", "daily", "anime"]}
+                  label={t("Series type")}
+                  options={{
+                    standard: t("Standard"),
+                    daily: t("Daily"),
+                    anime: t("Anime")
+                  }}
                 />
                 <SwitchField
                   draft={props.draft}
                   path="services.sonarr.seasonFolder"
-                  label="Season folders"
+                  label={t("Season folders")}
                 />
                 <SwitchField
                   draft={props.draft}
                   path="services.sonarr.searchForMissing"
-                  label="Search right away"
+                  label={t("Search right away")}
                 />
               </Library>
             </div>
@@ -165,31 +181,32 @@ export const SettingsPage = (props: {
           </Match>
           <Match when={props.section === "general"}>
             <div class="grid gap-6 lg:grid-cols-2">
-              <Section title="Imports" icon={<Clock />}>
+              <Section title={t("Imports")} icon={<Clock />}>
                 <Schedule draft={props.draft} />
               </Section>
               <Section
-                title="Network"
-                description="For the calls to all services and lists."
+                title={t("Network")}
+                description={t("For the calls to all services and lists.")}
               >
                 <Grid>
                   <TextField
                     draft={props.draft}
                     path="services.http.timeout"
-                    label="Timeout of calls"
-                    help="Such as 20s."
+                    label={t("Timeout of calls")}
+                    help={t("Such as 20s.")}
                   />
                   <TextField
                     draft={props.draft}
                     path="services.http.retry"
-                    label="Retries after a temporary failure"
+                    label={t("Retries after a temporary failure")}
                   />
                 </Grid>
               </Section>
             </div>
             <p class="text-sm text-muted-foreground">
-              The settings of the log and of this page can only be changed in
-              the configuration file.
+              {t(
+                "The settings of the log and of this page can only be changed in the configuration file."
+              )}
             </p>
           </Match>
         </Switch>

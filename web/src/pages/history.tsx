@@ -21,6 +21,8 @@ import {
   TableRow
 } from "~/components/ui/table"
 import { scores, counts, date, duration, outcomes } from "~/format"
+import { t } from "~/i18n"
+import { server } from "~/server"
 
 const pageSize = 50
 
@@ -31,7 +33,7 @@ export const HistoryPage = (props: { runs: Run[]; lists: string[] }) => {
       when={props.runs.length}
       fallback={
         <p class="text-muted-foreground">
-          There are no imports yet. Start with a dry run.
+          {t("There are no imports yet. Start with a dry run.")}
         </p>
       }
     >
@@ -56,13 +58,13 @@ const Runs = (props: {
   const [all, setAll] = createSignal(false)
   return (
     <section class="flex flex-col gap-2">
-      <h2 class="text-base font-medium">Imports</h2>
+      <h2 class="text-base font-medium">{t("Imports")}</h2>
       <Table class="stack [&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
-            <TableHead>Started</TableHead>
-            <TableHead>Took</TableHead>
-            <TableHead>Results</TableHead>
+            <TableHead>{t("Started")}</TableHead>
+            <TableHead>{t("Took")}</TableHead>
+            <TableHead>{t("Results")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -82,13 +84,17 @@ const Runs = (props: {
                   >
                     {date(run.started)}
                   </button>
-                  {run.dryRun ? " (dry run)" : run.single ? " (one title)" : ""}
+                  {run.dryRun
+                    ? ` (${t("dry run")})`
+                    : run.single
+                      ? ` (${t("one title")})`
+                      : ""}
                 </TableCell>
                 <TableCell>{duration(run)}</TableCell>
                 <TableCell class="whitespace-normal">
                   <Counts counts={counts(run)} />
                   <For each={run.problems ?? []}>
-                    {(text) => <p class="text-destructive">{text}</p>}
+                    {(text) => <p class="text-destructive">{server(text)}</p>}
                   </For>
                 </TableCell>
               </TableRow>
@@ -103,7 +109,9 @@ const Runs = (props: {
           class="self-start"
           onClick={() => setAll((shown) => !shown)}
         >
-          {all() ? "Show less" : `Show all ${props.runs.length}`}
+          {all()
+            ? t("Show less")
+            : t("Show all {count}", { count: props.runs.length })}
         </Button>
       </Show>
     </section>
@@ -138,46 +146,46 @@ const Items = (props: {
   })
   return (
     <section class="flex flex-col gap-2">
-      <h2 class="text-base font-medium">Movies and series</h2>
+      <h2 class="text-base font-medium">{t("Movies and series")}</h2>
       <div class="flex flex-wrap gap-2">
         <Input
           type="search"
           class="w-full sm:w-56"
-          placeholder="Title"
-          aria-label="Title"
+          placeholder={t("Title")}
+          aria-label={t("Title")}
           value={text()}
           onValueChange={(value: string) => setText(value)}
         />
         <Choice
-          label="Result"
-          every="Every result"
+          label={t("Result")}
+          every={t("Every result")}
           options={outcomes}
           value={outcome()}
           onChange={setOutcome}
         />
         <Choice
-          label="List"
-          every="Every list"
+          label={t("List")}
+          every={t("Every list")}
           options={Object.fromEntries(props.lists.map((name) => [name, name]))}
           value={list()}
           onChange={setList}
         />
         <Show when={props.run}>
           <Button variant="outline" onClick={() => props.onRun(0)}>
-            Show every import
+            {t("Show every import")}
           </Button>
         </Show>
       </div>
-      <Loading fallback={<p class="text-muted-foreground">Loading…</p>}>
+      <Loading fallback={<p class="text-muted-foreground">{t("Loading…")}</p>}>
         <Table class="stack [&_td]:px-4 [&_th]:px-4">
           <TableHeader>
             <TableRow>
-              <TableHead>Title</TableHead>
-              <TableHead>Result</TableHead>
-              <TableHead>Reason</TableHead>
-              <TableHead>Ratings</TableHead>
-              <TableHead>List</TableHead>
-              <TableHead>Import</TableHead>
+              <TableHead>{t("Title")}</TableHead>
+              <TableHead>{t("Result")}</TableHead>
+              <TableHead>{t("Reason")}</TableHead>
+              <TableHead>{t("Ratings")}</TableHead>
+              <TableHead>{t("List")}</TableHead>
+              <TableHead>{t("Import")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -186,7 +194,7 @@ const Items = (props: {
               fallback={
                 <TableRow>
                   <TableCell colspan={6} class="text-muted-foreground">
-                    Nothing matches.
+                    {t("Nothing matches.")}
                   </TableCell>
                 </TableRow>
               }
@@ -202,7 +210,7 @@ const Items = (props: {
             disabled={page() === 0}
             onClick={() => setPage((n) => n - 1)}
           >
-            Previous
+            {t("Previous")}
           </Button>
           <Button
             variant="outline"
@@ -210,12 +218,14 @@ const Items = (props: {
             disabled={(page() + 1) * pageSize >= found().total}
             onClick={() => setPage((n) => n + 1)}
           >
-            Next
+            {t("Next")}
           </Button>
           <span>
-            Page {page() + 1} of{" "}
-            {Math.max(1, Math.ceil(found().total / pageSize))}, {found().total}{" "}
-            in total
+            {t("Page {page} of {pages}, {total} in total", {
+              page: page() + 1,
+              pages: Math.max(1, Math.ceil(found().total / pageSize)),
+              total: found().total
+            })}
           </span>
         </div>
       </Loading>
@@ -230,7 +240,7 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
       <button
         type="button"
         class="group flex items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`About ${props.item.title}`}
+        aria-label={t("About {title}", { title: props.item.title })}
         onClick={() => props.onOpen()}
       >
         <Poster item={props.item} size={154} class="w-9 rounded-sm" />
@@ -240,7 +250,7 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
           </span>
           <span class="text-muted-foreground">
             {props.item.year ? ` ${props.item.year}` : ""}
-            {props.item.type === "series" ? " series" : ""}
+            {props.item.type === "series" ? " " + t("series") : ""}
           </span>
         </span>
       </button>
@@ -251,7 +261,7 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
         <AddButton item={props.item} brief />
       </div>
     </TableCell>
-    <TableCell class="whitespace-normal">{props.item.reason}</TableCell>
+    <TableCell class="whitespace-normal">{server(props.item.reason)}</TableCell>
     <TableCell class="min-w-52 whitespace-normal max-sm:basis-full">
       {scores(props.item).length > 0 && <Scores item={props.item} brief />}
     </TableCell>

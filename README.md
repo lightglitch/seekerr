@@ -95,6 +95,9 @@ cd .. && go build -tags web .       # seekerr with the page
 To work on the page with fake services, run
 `SEEKERR_DEMO=127.0.0.1:8484 go test -tags web -run TestDemo -timeout 0 ./internal/cli`, and `npm run dev` in `web`.
 
+The page is in English, French and Portuguese. The texts are in [web/src/locales](web/src/locales), and the documentation in
+[docs/fr](docs/fr) and [docs/pt](docs/pt). Corrections and other languages are welcome.
+
 Configuration files in `config/` are ignored by git, except for the sample, because they have keys.
 
 ## Credits and license

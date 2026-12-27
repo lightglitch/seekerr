@@ -29,6 +29,7 @@ import { ago, date } from "~/format"
 import { HistoryPage } from "~/pages/history"
 import { sections, SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
+import { t } from "~/i18n"
 
 /** reloadOnce loads the page again, unless it did that a moment ago. */
 const reloadOnce = () => {
@@ -49,7 +50,9 @@ const DocsPage = lazy(async () => {
     // The files have other names after an update of Seekerr, and this page still has the old ones.
     reloadOnce()
     throw new Error(
-      "The documentation did not load. Seekerr was updated, or is not running."
+      t(
+        "The documentation did not load. Seekerr was updated, or is not running."
+      )
     )
   }
 })
@@ -112,7 +115,7 @@ export const App = () => {
     <Show
       when={status()}
       fallback={
-        <p class="p-6 text-muted-foreground">{offline() || "Loading…"}</p>
+        <p class="p-6 text-muted-foreground">{offline() || t("Loading…")}</p>
       }
     >
       {(now) => (
@@ -131,7 +134,7 @@ export const App = () => {
                       when={!now().setup}
                       fallback={
                         <p class="text-xs text-muted-foreground sm:text-sm">
-                          Not set up yet
+                          {t("Not set up yet")}
                         </p>
                       }
                     >
@@ -150,7 +153,7 @@ export const App = () => {
                       variant="outline"
                       onClick={() => void act(api.stop())}
                     >
-                      Stop
+                      {t("Stop")}
                     </Button>
                   </Show>
                 </header>
@@ -165,8 +168,9 @@ export const App = () => {
                   <Show when={!now().history}>
                     <Alert>
                       <AlertDescription>
-                        The history cannot be saved. The log of Seekerr says
-                        why.
+                        {t(
+                          "The history cannot be saved. The log of Seekerr says why."
+                        )}
                       </AlertDescription>
                     </Alert>
                   </Show>
@@ -180,13 +184,13 @@ export const App = () => {
                             size="sm"
                             onClick={() => location.reload()}
                           >
-                            Reload the page
+                            {t("Reload the page")}
                           </Button>
                         </AlertDescription>
                       </Alert>
                     )}
                   >
-                    <Loading fallback={<p>Loading…</p>}>
+                    <Loading fallback={<p>{t("Loading…")}</p>}>
                       <Switch>
                         <Match when={page() === "status"}>
                           <StatusPage
@@ -236,20 +240,24 @@ const Activity = (props: { import: Import }) => (
         class="text-xs text-muted-foreground sm:text-sm"
         title={date(props.import.next)}
       >
-        Next import {ago(props.import.next)}
+        {t("Next import {when}", { when: ago(props.import.next) })}
       </p>
     }
   >
     <p class="text-xs text-muted-foreground sm:text-sm" aria-live="polite">
-      {props.import.dryRun ? "Dry run" : "Importing"}
-      {props.import.list ? `: ${props.import.list}` : ": connecting"}
+      {props.import.dryRun ? t("Dry run") : t("Importing")}:{" "}
+      {props.import.list || t("connecting")}
       {props.import.total
-        ? `, ${props.import.done} of ${props.import.total}`
+        ? ", " +
+          t("{done} of {total}", {
+            done: props.import.done,
+            total: props.import.total
+          })
         : ""}
     </p>
     <Progress
       class="mt-2 max-w-md"
-      aria-label="Progress of the list"
+      aria-label={t("Progress of the list")}
       value={
         props.import.total
           ? (100 * props.import.done) / props.import.total

@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js"
 
 import { api, message, type Hidden, type Settings, type Value } from "~/api"
+import { t } from "~/i18n"
 
 type Changes = Record<string, Value | null>
 
@@ -26,7 +27,9 @@ export function prepare(path: string, value: Value | null): Value | null {
   if (!numeric.test(path)) return text
   const number = Number(text.replace(",", "."))
   if (Number.isNaN(number)) {
-    throw new Error(`${path} must be a number, but is "${text}"`)
+    throw new Error(
+      t('{path} must be a number, but is "{text}"', { path, text })
+    )
   }
   return number
 }

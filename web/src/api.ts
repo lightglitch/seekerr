@@ -1,3 +1,6 @@
+import { t } from "~/i18n"
+import { server } from "~/server"
+
 // The API of internal/web.
 
 export type Import = {
@@ -109,15 +112,19 @@ async function call<T>(method: string, path: string, body?: unknown) {
       body: body === undefined ? undefined : JSON.stringify(body)
     })
   } catch {
-    throw new Error("Seekerr does not answer. Is it still running?")
+    throw new Error(t("Seekerr does not answer. Is it still running?"))
   }
   const data = await answer.json().catch(() => null)
   // Seekerr never answers these. A proxy sends them to ask for a sign-in.
   if (answer.type === "opaqueredirect" || answer.status === 401) {
-    throw new Error("Your sign-in ended. Reload the page to sign in again.")
+    throw new Error(t("Your sign-in ended. Reload the page to sign in again."))
   }
   if (!answer.ok) {
-    throw new Error(data?.error ?? `Seekerr answered with ${answer.status}`)
+    throw new Error(
+      data?.error
+        ? server(data.error)
+        : t("Seekerr answered with {status}", { status: answer.status })
+    )
   }
   return data as T
 }

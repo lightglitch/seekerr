@@ -1,4 +1,19 @@
+import { readdirSync, readFileSync } from "node:fs"
 import { expect, test, type Page } from "@playwright/test"
+
+import { fr } from "../src/locales/fr"
+import { pt, type Text } from "../src/locales/pt"
+
+const translations = { fr, pt }
+const languages = ["en", "fr", "pt"] as const
+type Language = (typeof languages)[number]
+
+const translate = (language: Language, text: Text) =>
+  language === "en" ? text.split("|")[0]! : translations[language][text]
+
+/** speak chooses the language before the page opens. */
+const speak = (page: Page, language: Language) =>
+  page.addInitScript((name) => localStorage.setItem("language", name), language)
 
 const idle = (page: Page) =>
   expect(
@@ -483,43 +498,61 @@ test("the documentation is part of the page", async ({ page }) => {
 
   // A link to a heading of another page goes there.
   await menu.getByRole("link", { name: "Notifications" }).click()
-  await page.goto("/#docs/web-interface/themes-and-phones")
+  await page.goto("/#docs/web-interface/theme-language-and-phones")
   await expect(
-    text.getByRole("heading", { name: "Themes and phones" })
+    text.getByRole("heading", { name: "Theme, language and phones" })
   ).toBeInViewport()
   await page.waitForTimeout(1000)
   await expect(
-    text.getByRole("heading", { name: "Themes and phones" })
+    text.getByRole("heading", { name: "Theme, language and phones" })
   ).toBeInViewport()
-
-  // Every picture loads, and every link inside of the documentation has a target.
-  const links = new Set<string>()
-  const names = await menu.getByRole("link").all()
-  expect(names.length).toBeGreaterThan(7)
-  for (const name of names) {
-    await name.click()
-    await expect(name).toHaveAttribute("aria-current", "page")
-    for (const image of await text.locator("img").all()) {
-      await image.scrollIntoViewIfNeeded()
-      await expect
-        .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
-        .toBeGreaterThan(0)
-    }
-    for (const link of await text.locator('a[href^="#"]').all())
-      links.add((await link.getAttribute("href"))!)
-  }
-  for (const link of links) {
-    await page.goto("/" + link)
-    const [, name, heading] = link.split("/")
-    if (heading)
-      await expect(page.locator(`[id="${link.slice(1)}"]`)).toBeInViewport()
-    else if (name)
-      await expect(menu.locator(`[href="${link}"]`)).toHaveAttribute(
-        "aria-current",
-        "page"
-      )
-  }
 })
+
+for (const language of languages) {
+  test(`the links of the documentation work in ${language}`, async ({
+    page
+  }) => {
+    test.setTimeout(120_000)
+    await speak(page, language)
+    await page.goto("/#docs")
+    const text = page.getByRole("article")
+    const menu = page.getByRole("navigation", {
+      name: translate(language, "Documentation"),
+      exact: true
+    })
+    // Every picture loads, and every link inside of the documentation has a target.
+    const links = new Set<string>()
+    const names = await menu.getByRole("link").all()
+    expect(names.length).toBeGreaterThan(7)
+    for (const name of names) {
+      await name.click()
+      await expect(name).toHaveAttribute("aria-current", "page")
+      for (const image of await text.locator("img").all()) {
+        await image.scrollIntoViewIfNeeded()
+        await expect
+          .poll(() =>
+            image.evaluate((img: HTMLImageElement) => img.naturalWidth)
+          )
+          .toBeGreaterThan(0)
+      }
+      for (const link of await text.locator('a[href^="#"]').all())
+        links.add((await link.getAttribute("href"))!)
+    }
+    for (const link of links) {
+      await page.goto("/" + link)
+      const [, name, heading] = link.split("/")
+      if (heading)
+        await expect(
+          page.locator(`[id="${decodeURIComponent(link.slice(1))}"]`)
+        ).toBeInViewport()
+      else if (name)
+        await expect(menu.locator(`[href="${link}"]`)).toHaveAttribute(
+          "aria-current",
+          "page"
+        )
+    }
+  })
+}
 
 test("the documentation has a table of contents", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
@@ -598,7 +631,9 @@ test("the theme is remembered", async ({ page }) => {
   for (const name of ["Dark", "Violet"]) {
     const item = page.getByRole("menuitemradio", { name })
     if (!(await item.isVisible())) {
-      await page.getByRole("button", { name: "Profile and theme" }).click()
+      await page
+        .getByRole("button", { name: "Profile, theme and language" })
+        .click()
     }
     await item.click()
   }
@@ -685,29 +720,34 @@ const pages = [
   "docs/configuration"
 ]
 
-test("no page is wider than a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 })
-  await page.goto("/#lists/typo")
-  await page
-    .getByLabel("Address")
-    .fill("https://mdblist.com/lists/somebody/a-list-with-a-very-long-name")
-  for (const address of pages) {
-    await page.goto("/#" + address)
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
-    await page.waitForTimeout(300)
-    const wide = await page.evaluate(() =>
-      [...document.querySelectorAll("main *")]
-        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
-        // What a box cuts off or scrolls is fine.
-        .filter(
-          (e) =>
-            !e.closest(".sr-only, .truncate, .snap-x, .blur-2xl, .scroll, pre")
-        )
-        .map((e) => e.outerHTML.slice(0, 120))
-    )
-    expect(wide, address).toEqual([])
-  }
-})
+for (const language of languages) {
+  test(`no page is wider than a phone in ${language}`, async ({ page }) => {
+    await speak(page, language)
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.goto("/#lists/typo")
+    await page
+      .getByLabel(translate(language, "Address"))
+      .fill("https://mdblist.com/lists/somebody/a-list-with-a-very-long-name")
+    for (const address of pages) {
+      await page.goto("/#" + address)
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+      await page.waitForTimeout(300)
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll("main *")]
+          .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+          // What a box cuts off or scrolls is fine.
+          .filter(
+            (e) =>
+              !e.closest(
+                ".sr-only, .truncate, .snap-x, .blur-2xl, .scroll, pre"
+              )
+          )
+          .map((e) => e.outerHTML.slice(0, 120))
+      )
+      expect(wide, address).toEqual([])
+    }
+  })
+}
 
 test("a big screen is used completely", async ({ page }) => {
   await page.setViewportSize({ width: 2200, height: 1000 })
@@ -729,4 +769,99 @@ test("the menu opens on a phone", async ({ page }) => {
     () => document.documentElement.scrollWidth > innerWidth
   )
   expect(wide).toBe(false)
+})
+
+test("the language can be changed", async ({ page }) => {
+  await page.goto("/#history")
+  const root = page.locator("html")
+  await expect(root).toHaveAttribute("lang", "en")
+  await page
+    .getByRole("button", { name: "Profile, theme and language" })
+    .click()
+  await page.getByRole("menuitemradio", { name: "Português" }).click()
+  await expect(root).toHaveAttribute("lang", "pt-PT")
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Histórico" })
+  ).toBeVisible()
+  await page.reload()
+  await expect(root).toHaveAttribute("lang", "pt-PT")
+
+  // The documentation stays on the same page.
+  await page.goto("/#docs/filters")
+  const title = page.getByRole("article").getByRole("heading").first()
+  await expect(title).toHaveText("Filtros")
+  await page
+    .getByRole("button", { name: pt["Profile, theme and language"] })
+    .click()
+  await page.getByRole("menuitemradio", { name: "Français" }).click()
+  await expect(title).toHaveText("Filtres")
+})
+
+test("the messages of Seekerr are translated", async ({ page }) => {
+  await speak(page, "pt")
+  await page.goto("/")
+  const start = page.getByRole("button", { name: pt["Dry run of all lists"] })
+  await start.click()
+  await expect(
+    page.getByRole("button", { name: "Parar", exact: true })
+  ).toBeVisible()
+  await expect(start).toBeEnabled({ timeout: 30_000 })
+  await open(page, "Histórico")
+  await page
+    .getByRole("combobox", { name: "Resultado", exact: true })
+    .selectOption("rejected")
+  const table = page.getByRole("table").last()
+  await expect(table).toContainText(/IMDb: \d,\d, abaixo de \d,\d/)
+  await expect(table).not.toContainText(/is below|genre|clear match|rule/)
+})
+
+for (const [locale, title] of [
+  ["pt-BR", "Estado"],
+  ["fr-CA", "État"],
+  ["de-DE", "Status"]
+] as const) {
+  test.describe(() => {
+    test.use({ locale })
+    test(`a browser in ${locale} gets its language`, async ({ page }) => {
+      await page.goto("/")
+      await expect(
+        page.getByRole("heading", { level: 1, name: title, exact: true })
+      ).toBeVisible()
+    })
+  })
+}
+
+/** sources reads all files of a folder that have this ending. */
+const sources = (folder: string, ending: RegExp) =>
+  readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((name) => ending.test(name) && !name.includes("locales"))
+    .map((name) => readFileSync(`${folder}/${name}`, "utf8"))
+    .join("\n")
+
+test("the translations are complete", () => {
+  // The compiler finds texts without a translation. This finds the opposite.
+  const code = sources("src", /\.tsx?$/)
+  const unused = Object.keys(pt).filter(
+    (text) => !code.includes(`"${text}"`) && !code.includes(`'${text}'`)
+  )
+  expect(unused).toEqual([])
+
+  const names = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
+  for (const texts of Object.values(translations))
+    for (const [text, translation] of Object.entries(texts))
+      expect(names(translation), text).toEqual(names(text))
+})
+
+test("the server still has the messages that are translated", () => {
+  const list = /messages = \[([\s\S]+?)\n\] satisfies/.exec(
+    readFileSync("src/server.ts", "utf8")
+  )![1]!
+  const messages = [...list.matchAll(/^ {2}(["'])(.+)\1,?$/gm)]
+  expect(messages.length).toBeGreaterThan(50)
+  const code = sources("../internal", /(?<!_test)\.go$/).replaceAll('\\"', '"')
+  const missing = messages
+    .flatMap(([, , text]) => text!.split(/\{\w+\}|[:,] /))
+    .map((part) => part.replace(/^[\s.,:]+|[\s.,:]+$/g, ""))
+    .filter((part) => part && !code.includes(part))
+  expect(missing).toEqual([])
 })

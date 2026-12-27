@@ -24,6 +24,7 @@ import {
   type Color,
   type Mode
 } from "~/theme"
+import { language, languages, setLanguage, t, type Language } from "~/i18n"
 
 const initials = (name: string) =>
   name
@@ -38,7 +39,11 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
   <DropdownMenu>
     <DropdownMenuTrigger
       render={(part) => (
-        <SidebarMenuButton {...part} size="lg" aria-label="Profile and theme">
+        <SidebarMenuButton
+          {...part}
+          size="lg"
+          aria-label={t("Profile, theme and language")}
+        >
           <Avatar>
             <AvatarFallback class="bg-primary text-primary-foreground">
               <Show
@@ -51,10 +56,10 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
           </Avatar>
           <span class="grid flex-1 text-left leading-tight">
             <span class="truncate font-medium">
-              {props.user.name || "No sign-in"}
+              {props.user.name || t("No sign-in")}
             </span>
             <span class="truncate text-xs opacity-75">
-              {props.user.email || "Theme and version"}
+              {props.user.email || t("Theme, language and version")}
             </span>
           </span>
           <ChevronsUpDown class="ml-auto" />
@@ -63,7 +68,7 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
     />
     <DropdownMenuContent side="top" align="start" class="w-56">
       <DropdownMenuGroup>
-        <DropdownMenuLabel>Mode</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("Mode")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={mode()}
           onValueChange={(value: unknown) => setMode(value as Mode)}
@@ -79,7 +84,7 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuLabel>Colour</DropdownMenuLabel>
+        <DropdownMenuLabel>{t("Colour")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={color()}
           onValueChange={(value: unknown) => setColor(value as Color)}
@@ -91,6 +96,22 @@ export const Profile = (props: { user: Status["user"]; version: string }) => (
                   data-color={value}
                   class="size-3 rounded-full bg-[oklch(0.62_calc(0.11*var(--strength))_var(--hue))]"
                 />
+                {name}
+              </DropdownMenuRadioItem>
+            )}
+          </For>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>{t("Language")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={language}
+          onValueChange={(value: unknown) => setLanguage(value as Language)}
+        >
+          <For each={Object.entries(languages)}>
+            {([value, name]) => (
+              <DropdownMenuRadioItem value={value} lang={value}>
                 {name}
               </DropdownMenuRadioItem>
             )}

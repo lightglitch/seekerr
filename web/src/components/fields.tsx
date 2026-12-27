@@ -14,6 +14,7 @@ import { Input } from "~/components/ui/input"
 import { Switch } from "~/components/ui/switch"
 import { Textarea } from "~/components/ui/textarea"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
 
 type Common = {
   draft: Draft
@@ -30,7 +31,7 @@ const isHidden = (value: unknown): value is Hidden =>
 const Help = (props: Common) => (
   <Show when={lock(props) || props.help}>
     <FieldDescription>
-      {lock(props) ? `Set by ${lock(props)}.` : props.help}
+      {lock(props) ? t("Set by {name}.", { name: lock(props)! }) : props.help}
     </FieldDescription>
   </Show>
 )
@@ -83,7 +84,11 @@ export const SecretField = (
           autocomplete={props.address ? "off" : "new-password"}
           placeholder={
             saved()
-              ? `Saved${saved()!.hint ? `, on ${saved()!.hint}` : ""}. Type to replace it`
+              ? saved()!.hint
+                ? t("Saved, on {site}. Type to replace it", {
+                    site: saved()!.hint
+                  })
+                : t("Saved. Type to replace it")
               : props.placeholder
           }
           onValueChange={(value: string) => {
@@ -100,10 +105,10 @@ export const SecretField = (
         <Show when={saved() && !lock(props)}>
           <Button
             variant="outline"
-            aria-label={`Remove ${props.label}`}
+            aria-label={t("Remove {name}", { name: props.label })}
             onClick={() => props.draft.set(props.path, null)}
           >
-            Remove
+            {t("Remove")}
           </Button>
         </Show>
       </div>
@@ -158,7 +163,12 @@ export const PickField = (
     props.choices?.find((name) => same(name, value(), props.folder))
   const options = () => ({
     ...(value() && !known()
-      ? { [value()]: `${value()} (not in ${props.from})` }
+      ? {
+          [value()]: t("{name} (not in {service})", {
+            name: value(),
+            service: props.from
+          })
+        }
       : {}),
     ...Object.fromEntries((props.choices ?? []).map((name) => [name, name]))
   })
@@ -179,7 +189,9 @@ export const PickField = (
           path={props.path}
           label={props.label}
           placeholder={props.every}
-          help={`The choices appear when ${props.from} is connected.`}
+          help={t("The choices appear when {service} is connected.", {
+            service: props.from
+          })}
         />
       }
     >

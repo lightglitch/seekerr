@@ -36,6 +36,7 @@ import {
 } from "~/components/ui/sheet"
 import { Skeleton } from "~/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/components/ui/tooltip"
+import { t } from "~/i18n"
 
 type PolymorphicProps<T extends ValidComponent, P> = Omit<
   P,
@@ -218,7 +219,7 @@ const Sidebar: Component<SidebarProps> = (props) => {
             {...mobileContentProps}
           >
             <SheetHeader class="sr-only">
-              <SheetTitle>Sidebar</SheetTitle>
+              <SheetTitle>{t("Sidebar")}</SheetTitle>
               <SheetDescription>Displays the mobile sidebar.</SheetDescription>
             </SheetHeader>
             <div class="flex size-full flex-col">{local.children}</div>
@@ -308,7 +309,7 @@ const SidebarTrigger = (props: SidebarTriggerProps) => {
         <rect width="18" height="18" x="3" y="3" rx="2" />
         <path d="M9 3v18" />
       </svg>
-      <span class="sr-only">Toggle Sidebar</span>
+      <span class="sr-only">{t("Toggle Sidebar")}</span>
     </Button>
   )
 }
@@ -319,10 +320,10 @@ const SidebarRail = (props: ComponentProps<"button">) => {
     <button
       data-sidebar="rail"
       data-slot="sidebar-rail"
-      aria-label="Toggle Sidebar"
+      aria-label={t("Toggle Sidebar")}
       tabindex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title={t("Toggle Sidebar")}
       {...props}
       class={cn(
         "hover:after:bg-sidebar-border absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] sm:flex",

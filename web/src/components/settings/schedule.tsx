@@ -17,6 +17,7 @@ import { Field, FieldDescription, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import type { Draft } from "~/draft"
 import { serverTime, sameZone } from "~/format"
+import { t } from "~/i18n"
 
 type Plan =
   | { kind: "hours"; every: string; minute: string }
@@ -25,28 +26,28 @@ type Plan =
   | { kind: "custom" }
 
 const kinds = {
-  hours: "Every few hours",
-  days: "Every day",
-  week: "On some days",
-  custom: "Custom"
+  hours: t("Every few hours"),
+  days: t("Every day"),
+  week: t("On some days"),
+  custom: t("Custom")
 }
 
 const intervals = {
-  "1": "Every hour",
+  "1": t("Every hour"),
   ...Object.fromEntries(
-    [2, 3, 4, 6, 8, 12].map((n) => [String(n), `Every ${n} hours`])
+    [2, 3, 4, 6, 8, 12].map((n) => [String(n), t("Every {n} hours", { n })])
   )
 }
 
 /** The days of the week, with the numbers that cron uses. */
 const week: [number: number, name: string][] = [
-  [1, "Monday"],
-  [2, "Tuesday"],
-  [3, "Wednesday"],
-  [4, "Thursday"],
-  [5, "Friday"],
-  [6, "Saturday"],
-  [0, "Sunday"]
+  [1, t("Monday")],
+  [2, t("Tuesday")],
+  [3, t("Wednesday")],
+  [4, t("Thursday")],
+  [5, t("Friday")],
+  [6, t("Saturday")],
+  [0, t("Sunday")]
 ]
 
 /** readDays understands "1,3" and "1-5". */
@@ -135,7 +136,7 @@ export const Schedule = (props: { draft: Draft }) => {
     <div class="flex flex-col gap-4">
       <Grid>
         <Field>
-          <FieldLabel for={id + "often"}>How often</FieldLabel>
+          <FieldLabel for={id + "often"}>{t("How often")}</FieldLabel>
           <Choice
             id={id + "often"}
             options={kinds}
@@ -144,13 +145,17 @@ export const Schedule = (props: { draft: Draft }) => {
             onChange={choose}
           />
           <Show when={locked()}>
-            <FieldDescription>Set by {locked()}.</FieldDescription>
+            <FieldDescription>
+              {t("Set by {name}.", { name: locked()! })}
+            </FieldDescription>
           </Show>
         </Field>
         <Switch>
           <Match when={plan().kind === "hours"}>
             <Field>
-              <FieldLabel for={id + "every"}>Hours between imports</FieldLabel>
+              <FieldLabel for={id + "every"}>
+                {t("Hours between imports")}
+              </FieldLabel>
               <Choice
                 id={id + "every"}
                 options={intervals}
@@ -167,13 +172,15 @@ export const Schedule = (props: { draft: Draft }) => {
             <TextField
               draft={props.draft}
               path="cron"
-              label="Cron expression"
-              help="Minute, hour, day of the month, month and day of the week."
+              label={t("Cron expression")}
+              help={t(
+                "Minute, hour, day of the month, month and day of the week."
+              )}
             />
           </Match>
           <Match when={true}>
             <Field>
-              <FieldLabel for={id + "time"}>Time</FieldLabel>
+              <FieldLabel for={id + "time"}>{t("Time")}</FieldLabel>
               <Input
                 id={id + "time"}
                 type="time"
@@ -189,7 +196,7 @@ export const Schedule = (props: { draft: Draft }) => {
         </Switch>
       </Grid>
       <Show when={plan().kind === "week"}>
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Days">
+        <div class="flex flex-wrap gap-2" role="group" aria-label={t("Days")}>
           <For each={week}>
             {([day, name]) => (
               <Button
@@ -241,14 +248,15 @@ const Next = (props: { cron: string }) => {
         <p class="text-destructive">{answer().error}</p>
       </Show>
       <Show when={answer().next.length}>
-        <p class="font-medium">Next imports</p>
+        <p class="font-medium">{t("Next imports")}</p>
         <ul class="text-muted-foreground">
           <For each={answer().next}>{(at) => <li>{serverTime(at)}</li>}</For>
         </ul>
         <Show when={!answer().next.every(sameZone)}>
           <p class="mt-2 text-muted-foreground">
-            These are times of the server, which has another time zone than your
-            browser. In Docker, the TZ variable changes it.
+            {t(
+              "These are times of the server, which has another time zone than your browser. In Docker, the TZ variable changes it."
+            )}
           </p>
         </Show>
       </Show>

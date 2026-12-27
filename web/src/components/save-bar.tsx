@@ -3,6 +3,7 @@ import { onSettled, Show } from "solid-js"
 import { Alert, AlertDescription } from "~/components/ui/alert"
 import { Button } from "~/components/ui/button"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
 
 /** SaveBar is on every page while there are changes that are not saved. */
 export const SaveBar = (props: { draft: Draft }) => {
@@ -23,12 +24,12 @@ export const SaveBar = (props: { draft: Draft }) => {
             </AlertDescription>
           </Alert>
         </Show>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <Button
             disabled={props.draft.busy() || !props.draft.count()}
             onClick={() => void props.draft.save()}
           >
-            Save
+            {t("Save")}
           </Button>
           <Button
             variant="outline"
@@ -38,12 +39,12 @@ export const SaveBar = (props: { draft: Draft }) => {
               void props.draft.load()
             }}
           >
-            Discard
+            {t("Discard")}
           </Button>
           <span class="text-sm text-muted-foreground" aria-live="polite">
             {props.draft.count() === 1
-              ? "1 change"
-              : `${props.draft.count()} changes`}
+              ? t("1 change")
+              : t("{count} changes", { count: props.draft.count() })}
           </span>
         </div>
       </div>

@@ -15,33 +15,35 @@ import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import type { Draft } from "~/draft"
+import { rich, t } from "~/i18n"
+import { server } from "~/server"
 
-export const monitors = [
-  "all",
-  "future",
-  "missing",
-  "existing",
-  "firstSeason",
-  "lastSeason",
-  "pilot",
-  "recent",
-  "none"
-]
+export const monitors = {
+  all: t("All episodes"),
+  future: t("Future episodes"),
+  missing: t("Missing episodes"),
+  existing: t("Existing episodes"),
+  firstSeason: t("First season"),
+  lastSeason: t("Last season"),
+  pilot: t("Only the pilot"),
+  recent: t("Recent episodes"),
+  none: t("Nothing")
+}
 
 const types: Record<string, string> = {
   anilist: "AniList",
-  imdb: "IMDb file",
+  imdb: t("IMDb file"),
   letterboxd: "Letterboxd",
   mdblist: "MDBList",
-  rss: "RSS feed",
+  rss: t("RSS feed"),
   tmdb: "TMDB",
   trakt: "Trakt"
 }
 
 const contents: Record<string, string> = {
-  movie: "Movies",
-  series: "Series",
-  both: "Movies and series"
+  movie: t("Movies"),
+  series: t("Series|many"),
+  both: t("Movies and series")
 }
 
 const examples: Record<string, string> = {
@@ -118,21 +120,21 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
           {props.name}
         </span>
         <Show when={Object.keys(props.draft.changesOf(list.path())).length}>
-          <Badge variant="warning">Not saved</Badge>
+          <Badge variant="warning">{t("Not saved")}</Badge>
         </Show>
       </span>
       <span class="truncate text-muted-foreground">
-        {address() || "No address"}
+        {address() || t("No address")}
       </span>
       <span class="mt-auto flex flex-wrap gap-1.5">
-        <Badge variant="info">{types[list.type()] ?? "Unknown type"}</Badge>
+        <Badge variant="info">{types[list.type()] ?? t("Unknown type")}</Badge>
         <Badge variant="muted">{contents[list.media()] ?? list.media()}</Badge>
         <Show when={props.draft.hasAny(list.path() + ".filter")}>
-          <Badge variant="outline">Own filter</Badge>
+          <Badge variant="outline">{t("Own filter")}</Badge>
         </Show>
       </span>
       <Show when={props.error}>
-        <span class="break-words text-destructive">{props.error}</span>
+        <span class="break-words text-destructive">{server(props.error!)}</span>
       </Show>
     </a>
   )
@@ -159,20 +161,22 @@ const NewList = (props: { draft: Draft }) => {
         if (valid()) add()
       }}
     >
-      <span class="text-base font-medium">New list</span>
+      <span class="text-base font-medium">{t("New list")}</span>
       <div class="flex gap-2">
         <Input
-          aria-label="Name of the new list"
-          placeholder="Name, such as popular"
+          aria-label={t("Name of the new list")}
+          placeholder={t("Name, such as popular")}
           value={name()}
           onValueChange={(value: string) => setName(value)}
         />
         <Button type="submit" variant="outline" disabled={!valid()}>
           <Plus />
-          Add list
+          {t("Add list")}
         </Button>
       </div>
-      <span class="text-muted-foreground">Letters, numbers, - and _</span>
+      <span class="text-muted-foreground">
+        {t("Letters, numbers, - and _")}
+      </span>
     </form>
   )
 }
@@ -200,7 +204,7 @@ const ListForm = (props: {
             class="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground [&_svg]:size-4"
           >
             <ArrowLeft />
-            All lists
+            {t("All lists")}
           </a>
           <h2 class="text-xl font-semibold break-words">{props.name}</h2>
         </div>
@@ -212,26 +216,26 @@ const ListForm = (props: {
           }}
         >
           <Trash2 />
-          Remove this list
+          {t("Remove this list")}
         </Button>
       </div>
       <div class="grid gap-6 xl:grid-cols-2">
         <Section
-          title="Source"
+          title={t("Source")}
           icon={<Link />}
-          description="Where the titles come from."
+          description={t("Where the titles come from.")}
         >
           <Grid>
             <ChoiceField
               draft={props.draft}
               path={path() + ".type"}
-              label="Type"
+              label={t("Type")}
               options={types}
             />
             <ChoiceField
               draft={props.draft}
               path={path() + ".media"}
-              label="Content"
+              label={t("Content")}
               options={contents}
             />
           </Grid>
@@ -241,11 +245,11 @@ const ListForm = (props: {
               <TextField
                 draft={props.draft}
                 path={path() + ".url"}
-                label={list.type() === "imdb" ? "File" : "Address"}
+                label={list.type() === "imdb" ? t("File") : t("Address")}
                 placeholder={examples[list.type()]}
                 help={
                   list.type() === "imdb"
-                    ? "Exported from IMDb, next to the configuration file."
+                    ? t("Exported from IMDb, next to the configuration file.")
                     : undefined
                 }
               />
@@ -254,51 +258,54 @@ const ListForm = (props: {
             <SecretField
               draft={props.draft}
               path={path() + ".url"}
-              label="Address"
+              label={t("Address")}
               placeholder={examples[list.type()]}
               address
-              help="Hidden, because addresses of feeds can have keys."
+              help={t("Hidden, because addresses of feeds can have keys.")}
             />
           </Show>
           <Show when={list.type() === "rss"}>
             <SwitchField
               draft={props.draft}
               path={path() + ".anime"}
-              label="Japanese titles"
-              help="Find them in AniList."
+              label={t("Japanese titles")}
+              help={t("Find them in AniList.")}
             />
           </Show>
         </Section>
         <Section
-          title="Destination"
+          title={t("Destination")}
           icon={<FolderOutput />}
-          description="How Radarr or Sonarr adds the titles of this list. What is empty comes from their settings."
+          description={t(
+            "How Radarr or Sonarr adds the titles of this list. What is empty comes from their settings."
+          )}
         >
           <Grid>
             <Show
               when={list.media() !== "both"}
               fallback={
                 <p class="text-muted-foreground">
-                  A list with movies and series uses the profile and folder of
-                  Radarr and Sonarr.
+                  {t(
+                    "A list with movies and series uses the profile and folder of Radarr and Sonarr."
+                  )}
                 </p>
               }
             >
               <PickField
                 draft={props.draft}
                 path={path() + ".quality"}
-                label="Quality profile"
+                label={t("Quality profile")}
                 from={list.media() === "series" ? "Sonarr" : "Radarr"}
-                every="General"
+                every={t("General")}
                 choices={library()?.profiles}
               />
               <PickField
                 draft={props.draft}
                 path={path() + ".rootFolder"}
-                label="Root folder"
+                label={t("Root folder")}
                 folder
                 from={list.media() === "series" ? "Sonarr" : "Radarr"}
-                every="General"
+                every={t("General")}
                 choices={library()?.rootFolders}
               />
             </Show>
@@ -306,8 +313,8 @@ const ListForm = (props: {
               <ChoiceField
                 draft={props.draft}
                 path={path() + ".monitor"}
-                label="Monitor"
-                every="General"
+                label={t("Monitor")}
+                every={t("General")}
                 options={monitors}
               />
             </Show>
@@ -315,16 +322,20 @@ const ListForm = (props: {
         </Section>
       </div>
       <div class="mt-2">
-        <h2 class="font-medium">Filter of this list</h2>
+        <h2 class="font-medium">{t("Filter of this list")}</h2>
         <p class="text-sm text-muted-foreground">
-          Only fill in what should be different from the{" "}
-          <a
-            class="text-primary underline underline-offset-4"
-            href={list.media() === "series" ? "#filters/series" : "#filters"}
-          >
-            general filter
-          </a>
-          .
+          {rich("Only fill in what should be different from the {filter}.", {
+            filter: (
+              <a
+                class="text-primary underline underline-offset-4"
+                href={
+                  list.media() === "series" ? "#filters/series" : "#filters"
+                }
+              >
+                {t("general filter")}
+              </a>
+            )
+          })}
         </p>
       </div>
       <Filter

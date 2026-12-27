@@ -5,6 +5,7 @@ import { omit, Show, type Component } from "solid-js"
 
 import { cn } from "~/lib/utils"
 import { Button } from "~/components/ui/button"
+import { t } from "~/i18n"
 type DialogProps = ComponentProps<typeof DialogPrimitive.Dialog>
 const Dialog: Component<DialogProps> = (props) => (
   <DialogPrimitive.Dialog {...props} />
@@ -82,7 +83,7 @@ const DialogContent = (props: DialogContentProps) => {
               <path d="M18 6 6 18" />
               <path d="m6 6 12 12" />
             </svg>
-            <span class="sr-only">Close</span>
+            <span class="sr-only">{t("Close")}</span>
           </DialogPrimitive.DialogClose>
         </Show>
       </DialogPrimitive.DialogContent>

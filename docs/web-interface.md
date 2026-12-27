@@ -146,10 +146,13 @@ A bar at the bottom shows how many changes are not saved, also when you go to an
 - Settings that come from [environment variables](configuration.md#environment-variables) are locked.
 - The settings in `web` and `logger` can only be changed in the file, followed by a restart.
 
-## Themes and phones
+## Theme, language and phones
 
 The menu at the bottom of the side bar has the theme: light, dark or the one of your system, in six colours. It starts with blue.
 Each browser remembers its own.
+
+The same menu has the language: English, French or Portuguese. It starts with the one of your browser. This documentation has it
+too. The log, the notifications, the names of genres and some rare errors are always in English.
 
 On a phone, the button at the top left opens the menu.
 

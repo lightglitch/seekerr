@@ -64,6 +64,11 @@ table in `docs/lists.md` and the sample configuration.
 - `media.Item.About` (poster and synopsis) is only to show, and rules cannot use it. The page can only load pictures from the servers in `posters` in `internal/web`.
 - The headers `Remote-*` only give the name to show in the page. Anybody can send them, so they must never allow anything.
 - The colours of the page are in `web/src/app.css`. A new theme is a hue there and a name in `web/src/theme.ts`. The browser tests check the contrast.
+- The code of the page has the English texts, inside `t("…")` of `web/src/i18n.tsx`. The translations are in `web/src/locales`, and the
+  build fails when one is missing. For a new language, add a file there, its name in `i18n.tsx`, its import in
+  `web/src/pages/docs-pages.ts`, and a folder in `docs`.
+- The API, the log and the notifications are in English. `web/src/server.ts` translates the messages people see most. When you
+  change one of them in Go, change it there too. A browser test compares them.
 - `internal/config/edit.go` changes single settings in the YAML file. `web` and `logger` must stay out of it: they decide who can open the page and which files are written.
 - Try the page only with `TestDemo`, which has fake services. Its buttons start real imports otherwise.
 - When in doubt, do not add: an invalid rule, a missing rating because of an error, or a library that does not load
@@ -74,6 +79,6 @@ table in `docs/lists.md` and the sample configuration.
 
 ## Conventions
 
-- The documentation for users is in `docs`, in Markdown. `web/docs.ts` makes pages of it for the web page, with the menu from the table in `docs/README.md`. When a page or setting changes, change it there too. Its pictures come from sample data, never from a real configuration.
+- The documentation for users is in `docs`, in Markdown. `web/docs.ts` makes pages of it for the web page, with the menu from the table in `docs/README.md`. When a page or setting changes, change it there too, also in `docs/pt` (European Portuguese) and `docs/fr`. They use the names of buttons from `web/src/locales`. A page without a translation is shown in English. Its pictures come from sample data, never from a real configuration.
 - Conventional Commits: summary on the first line, details below. No co-author trailers.
-- Everything in English. New behaviour and fixes need a test. Add user-facing changes to `CHANGELOG.md`.
+- Everything in English, except the translations. New behaviour and fixes need a test. Add user-facing changes to `CHANGELOG.md`.

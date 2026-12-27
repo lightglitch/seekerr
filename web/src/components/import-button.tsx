@@ -12,6 +12,7 @@ import {
   AlertDialogTrigger
 } from "~/components/ui/alert-dialog"
 import { Button } from "~/components/ui/button"
+import { t } from "~/i18n"
 
 /** ImportButtons start a dry run or, after a question, an import. */
 export const ImportButtons = (props: {
@@ -19,17 +20,21 @@ export const ImportButtons = (props: {
   disabled: boolean
   onStart: (list: string, dryRun: boolean) => void
 }) => {
-  const what = () => (props.list ? `the list ${props.list}` : "all lists")
+  const of = () => ({ list: props.list ?? "" })
   return (
     <div class="flex shrink-0 gap-2">
       <Button
         variant="outline"
         size={props.list ? "sm" : "default"}
         disabled={props.disabled}
-        aria-label={`Dry run of ${what()}`}
+        aria-label={
+          props.list
+            ? t("Dry run of the list {list}", of())
+            : t("Dry run of all lists")
+        }
         onClick={() => props.onStart(props.list ?? "", true)}
       >
-        Dry run
+        {t("Dry run")}
       </Button>
       <AlertDialog>
         <AlertDialogTrigger
@@ -39,36 +44,45 @@ export const ImportButtons = (props: {
               variant={props.list ? "outline" : "default"}
               size={props.list ? "sm" : "default"}
               disabled={props.disabled}
-              aria-label={`Import ${what()} now`}
+              aria-label={
+                props.list
+                  ? t("Import the list {list} now", of())
+                  : t("Import all lists now")
+              }
             >
               <Show
                 when={props.list}
                 fallback={
                   <>
-                    <span class="sm:hidden">Import</span>
-                    <span class="max-sm:hidden">Import now</span>
+                    <span class="sm:hidden">{t("Import|do it")}</span>
+                    <span class="max-sm:hidden">{t("Import now")}</span>
                   </>
                 }
               >
-                Import
+                {t("Import|do it")}
               </Show>
             </Button>
           )}
         />
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Import {what()} now?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {props.list
+                ? t("Import the list {list} now?", of())
+                : t("Import all lists now?")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              What passes your filters is added to Radarr and Sonarr. A dry run
-              shows it first, without changing anything.
+              {t(
+                "What passes your filters is added to Radarr and Sonarr. A dry run shows it first, without changing anything."
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => props.onStart(props.list ?? "", false)}
             >
-              Import
+              {t("Import|do it")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

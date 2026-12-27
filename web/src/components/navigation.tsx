@@ -28,31 +28,32 @@ import {
   SidebarRail,
   useSidebar
 } from "~/components/ui/sidebar"
+import { t } from "~/i18n"
 
 type Entry = { page: string; name: string; icon: Component<{ class?: string }> }
 
 const groups: { name: string; entries: Entry[] }[] = [
   {
-    name: "Imports",
+    name: t("Imports"),
     entries: [
-      { page: "status", name: "Status", icon: LayoutDashboard },
-      { page: "history", name: "History", icon: History }
+      { page: "status", name: t("Status"), icon: LayoutDashboard },
+      { page: "history", name: t("History"), icon: History }
     ]
   },
   {
-    name: "Settings",
+    name: t("Settings"),
     entries: [
-      { page: "lists", name: "Lists", icon: ListVideo },
-      { page: "filters", name: "Filters", icon: Funnel },
-      { page: "libraries", name: "Radarr and Sonarr", icon: Library },
-      { page: "services", name: "Data services", icon: Database },
-      { page: "notifications", name: "Notifications", icon: Bell },
-      { page: "general", name: "Schedule", icon: Clock }
+      { page: "lists", name: t("Lists"), icon: ListVideo },
+      { page: "filters", name: t("Filters"), icon: Funnel },
+      { page: "libraries", name: t("Radarr and Sonarr"), icon: Library },
+      { page: "services", name: t("Data services"), icon: Database },
+      { page: "notifications", name: t("Notifications"), icon: Bell },
+      { page: "general", name: t("Schedule"), icon: Clock }
     ]
   }
 ]
 
-const help: Entry = { page: "docs", name: "Documentation", icon: BookOpen }
+const help: Entry = { page: "docs", name: t("Documentation"), icon: BookOpen }
 
 const entries = [...groups.flatMap((group) => group.entries), help]
 
@@ -87,7 +88,7 @@ export const Navigation = (props: { page: string; status: Status }) => {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <nav aria-label="Main">
+        <nav aria-label={t("Main")}>
           <For each={groups}>
             {(group) => (
               <SidebarGroup>
@@ -113,7 +114,7 @@ export const Navigation = (props: { page: string; status: Status }) => {
                           <Show when={entry.page === "lists" && broken()}>
                             <SidebarMenuBadge
                               class="text-destructive"
-                              title="Lists with mistakes"
+                              title={t("Lists with mistakes")}
                             >
                               {broken()}
                             </SidebarMenuBadge>

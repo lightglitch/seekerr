@@ -1,7 +1,7 @@
 import { For } from "solid-js"
 
 import { Badge } from "~/components/ui/badge"
-import { outcomes } from "~/format"
+import { manyOutcomes, outcomes } from "~/format"
 
 const variants: Record<
   string,
@@ -16,7 +16,9 @@ const variants: Record<
 
 export const Outcome = (props: { name: string; count?: number }) => (
   <Badge variant={variants[props.name] ?? "outline"}>
-    {props.count} {outcomes[props.name] ?? props.name}
+    {props.count}{" "}
+    {((props.count ?? 1) === 1 ? outcomes : manyOutcomes)[props.name] ??
+      props.name}
   </Badge>
 )
 

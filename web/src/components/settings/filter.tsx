@@ -6,20 +6,21 @@ import { Grid, Numbers, Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
 
 type Setting = [name: string, label: string, help?: string]
 
 const always: Setting[] = [
-  ["minImdb", "IMDb rating", "0 to 10"],
-  ["minVotes", "IMDb votes"]
+  ["minImdb", t("IMDb rating"), t("0 to 10")],
+  ["minVotes", t("IMDb votes")]
 ]
 
 const critics: Setting[] = [
-  ["minMetacritic", "Metacritic", "0 to 100"],
-  ["minRottenTomatoes", "Rotten Tomatoes", "0 to 100"],
-  ["minTrakt", "Trakt", "0 to 100, with MDBList"],
-  ["minLetterboxd", "Letterboxd", "0 to 5, with MDBList"],
-  ["minAnilist", "AniList", "0 to 100, for anime"]
+  ["minMetacritic", "Metacritic", t("0 to 100")],
+  ["minRottenTomatoes", "Rotten Tomatoes", t("0 to 100")],
+  ["minTrakt", "Trakt", t("0 to 100, with MDBList")],
+  ["minLetterboxd", "Letterboxd", t("0 to 5, with MDBList")],
+  ["minAnilist", "AniList", t("0 to 100, for anime")]
 ]
 
 /**
@@ -34,10 +35,12 @@ export const Filter = (props: {
 }) => {
   const general = (name: string) => {
     if (!props.base) return undefined
-    if (props.base === "both") return "General"
+    if (props.base === "both") return t("General")
     const value = props.draft.get(`${props.base}.${name}`)
     if (value === undefined || value === "") return undefined
-    return `${Array.isArray(value) ? value.join(", ") : String(value)} (general)`
+    return t("{value} (general)", {
+      value: Array.isArray(value) ? value.join(", ") : String(value)
+    })
   }
   const field = ([name, label, help]: Setting) => (
     <TextField
@@ -66,9 +69,11 @@ export const Filter = (props: {
     <div class="grid gap-6 xl:grid-cols-2">
       <Section
         class="xl:col-span-2"
-        title="Minimum ratings"
+        title={t("Minimum ratings")}
         icon={<Star />}
-        description="What a title needs. Every title must reach the first group. The others only count when a title has that score."
+        description={t(
+          "What a title needs. Every title must reach the first group. The others only count when a title has that score."
+        )}
         side={changed(
           ...[...always, ...critics].map(([name]) => name),
           "minScores",
@@ -77,9 +82,13 @@ export const Filter = (props: {
       >
         <Numbers>
           <For each={always}>{field}</For>
-          {field(["minScores", "Sites with a score", "How many, 0 to 5"])}
+          {field(["minScores", t("Sites with a score"), t("How many, 0 to 5")])}
           <Show when={props.base}>
-            {field(["minUserRating", "Rating of the user", "For Letterboxd"])}
+            {field([
+              "minUserRating",
+              t("Rating of the user"),
+              t("For Letterboxd")
+            ])}
           </Show>
         </Numbers>
         <div class="border-t pt-5">
@@ -89,26 +98,32 @@ export const Filter = (props: {
         </div>
       </Section>
       <Section
-        title="Genres, length and year"
+        title={t("Genres, length and year")}
         icon={<Clapperboard />}
         side={changed("genres", "excludeGenres", "minRuntime", "minYear")}
       >
         <Grid>
-          {field(["genres", "Genres", "Needs one of these: Drama, Comedy"])}
+          {field([
+            "genres",
+            t("Genres"),
+            t("Needs one of these: Drama, Comedy")
+          ])}
           {field([
             "excludeGenres",
-            "Excluded genres",
-            "Has none of these: Horror, Music"
+            t("Excluded genres"),
+            t("Has none of these: Horror, Music")
           ])}
-          {field(["minRuntime", "Minimum length", "In minutes"])}
-          {field(["minYear", "Oldest year"])}
+          {field(["minRuntime", t("Minimum length"), t("In minutes")])}
+          {field(["minYear", t("Oldest year")])}
         </Grid>
       </Section>
       <div class="flex flex-col gap-6">
         <Section
-          title="Rules"
+          title={t("Rules")}
           icon={<Ban />}
-          description="For everything else, such as Ratings.Imdb < 8 for one genre. An item is rejected when one of the rules is true."
+          description={t(
+            "For everything else, such as Ratings.Imdb < 8 for one genre. An item is rejected when one of the rules is true."
+          )}
           side={
             <Show when={props.base}>
               <Button
@@ -116,7 +131,7 @@ export const Filter = (props: {
                 size="sm"
                 onClick={() => props.draft.set(rules(), own() ? null : [])}
               >
-                {own() ? "Use the general rules" : "Use own rules"}
+                {own() ? t("Use the general rules") : t("Use own rules")}
               </Button>
             </Show>
           }
@@ -125,30 +140,32 @@ export const Filter = (props: {
             when={!props.base || own()}
             fallback={
               <p class="text-muted-foreground">
-                This list uses the general rules.
+                {t("This list uses the general rules.")}
               </p>
             }
           >
             <LinesField
               draft={props.draft}
               path={rules()}
-              label="Reject when"
+              label={t("Reject when")}
               placeholder={'"Horror" in Genre && Ratings.Imdb < 8'}
-              help="One in each line."
+              help={t("One in each line.")}
             />
           </Show>
         </Section>
         <Section
-          title="Size"
+          title={t("Size")}
           icon={<ListEnd />}
-          description="How many items to read from the start of a list. 100 when empty, and 0 for up to 1000."
+          description={t(
+            "How many items to read from the start of a list. 100 when empty, and 0 for up to 1000."
+          )}
           side={changed("limit")}
         >
           <Numbers>
             <TextField
               draft={props.draft}
               path={props.path + ".limit"}
-              label="Items"
+              label={t("Items")}
               placeholder={general("limit") ?? "100"}
             />
           </Numbers>
@@ -160,6 +177,6 @@ export const Filter = (props: {
 
 const Own = (props: { count: number }) => (
   <Badge variant={props.count ? "info" : "muted"}>
-    {props.count ? `${props.count} own` : "General"}
+    {props.count ? t("{count} own", { count: props.count }) : t("General")}
   </Badge>
 )

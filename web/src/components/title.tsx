@@ -27,6 +27,8 @@ import {
 } from "~/components/ui/dialog"
 import { cn } from "~/lib/utils"
 import { date, facts, links, picture, scores, type Score } from "~/format"
+import { rich, t } from "~/i18n"
+import { server } from "~/server"
 
 /** Poster shows a picture, or a drawing when there is none or it does not load. */
 export const Poster = (props: {
@@ -81,10 +83,12 @@ export const Scores = (props: { item: Item; brief?: boolean }) => {
     ]
   const about = (score: Score) =>
     !score.minimum
-      ? "no minimum"
-      : `${score.low ? "below" : "reaches"} the minimum of ${score.minimum}`
+      ? t("no minimum")
+      : score.low
+        ? t("below the minimum of {score}", { score: score.minimum })
+        : t("reaches the minimum of {score}", { score: score.minimum })
   return (
-    <ul class="flex flex-wrap gap-1.5" aria-label="Ratings">
+    <ul class="flex flex-wrap gap-1.5" aria-label={t("Ratings")}>
       <For each={scores(props.item, minimums())}>
         {(score) => (
           <li>
@@ -128,7 +132,9 @@ export const AddButton = (props: { item: Item; brief?: boolean }) => {
   const [answer, setAnswer] = createSignal({ id: 0, done: "", problem: "" })
   const now = () =>
     answer().id === props.item.id ? answer() : { done: "", problem: "" }
-  const done = () => now().done || (props.item.inLibrary && `In ${library()}`)
+  const done = () =>
+    now().done ||
+    (props.item.inLibrary && t("In {service}", { service: library() }))
 
   const add = async () => {
     const { id } = props.item
@@ -138,14 +144,25 @@ export const AddButton = (props: { item: Item; brief?: boolean }) => {
     try {
       const { outcome, reason } = await api.add(id)
       const problems: Record<string, string> = {
-        excluded: `It is in the exclusions of ${name}.`
+        excluded: t("It is in the exclusions of {service}.", {
+          service: name
+        })
       }
       if (outcome === "added") {
-        setAnswer({ id, done: `Added to ${name}`, problem: "" })
+        setAnswer({
+          id,
+          done: t("Added to {service}", { service: name }),
+          problem: ""
+        })
       } else if (outcome === "existing") {
-        setAnswer({ id, done: `Already in ${name}`, problem: "" })
+        setAnswer({
+          id,
+          done: t("Already in {service}", { service: name }),
+          problem: ""
+        })
       } else {
-        const problem = problems[outcome] ?? (reason || "It was not added.")
+        const problem =
+          problems[outcome] ?? (server(reason) || t("It was not added."))
         setAnswer({ id, done: "", problem })
       }
       refresh()
@@ -165,11 +182,18 @@ export const AddButton = (props: { item: Item; brief?: boolean }) => {
               size="sm"
               variant={props.brief ? "outline" : "default"}
               disabled={busy()}
-              aria-label={`Add ${props.item.title} to ${library()}`}
+              aria-label={t("Add {title} to {service}", {
+                title: props.item.title,
+                service: library()
+              })}
               onClick={() => void add()}
             >
               <Plus />
-              {busy() ? "Adding…" : props.brief ? "Add" : `Add to ${library()}`}
+              {busy()
+                ? t("Adding…")
+                : props.brief
+                  ? t("Add")
+                  : t("Add to {service}", { service: library() })}
             </Button>
           }
         >
@@ -209,7 +233,10 @@ export const ListName = (props: { name: string }) => {
 }
 
 export const Links = (props: { item: Item }) => (
-  <ul class="flex flex-wrap gap-x-4 gap-y-2" aria-label="More about this title">
+  <ul
+    class="flex flex-wrap gap-x-4 gap-y-2"
+    aria-label={t("More about this title")}
+  >
     <For each={links(props.item)}>
       {([site, address]) => (
         <li>
@@ -260,18 +287,21 @@ export const TitleDialog = (props: { item?: Item; onClose: () => void }) => {
                 </DialogHeader>
                 <Scores item={item()} />
                 <p class="leading-relaxed">
-                  {item().overview || "There is no synopsis."}
+                  {item().overview || t("There is no synopsis.")}
                 </p>
                 <Links item={item()} />
                 <div class="flex flex-col gap-1.5 border-t pt-4 text-muted-foreground">
                   <span class="flex flex-wrap items-center gap-2">
                     <Outcome name={item().outcome} />
-                    {item().reason}
+                    {server(item().reason)}
                   </span>
                   <AddButton item={item()} />
                   <span>
-                    From <ListName name={item().list} />, {date(item().started)}
-                    {item().dryRun ? " (dry run)" : ""}
+                    {rich("From {list}, {date}", {
+                      list: <ListName name={item().list} />,
+                      date: date(item().started)
+                    })}
+                    {item().dryRun ? ` (${t("dry run")})` : ""}
                   </span>
                 </div>
               </div>

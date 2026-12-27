@@ -5,6 +5,7 @@ import { merge, omit, Show, type Component } from "solid-js"
 
 import { cn } from "~/lib/utils"
 import { Button } from "~/components/ui/button"
+import { t } from "~/i18n"
 type SheetProps = ComponentProps<typeof SheetPrimitive.Dialog>
 const Sheet: Component<SheetProps> = (props) => (
   <SheetPrimitive.Dialog {...props} />
@@ -100,7 +101,7 @@ const SheetContent = (props: SheetContentProps) => {
               <path d="M18 6 6 18" />
               <path d="m6 6 12 12" />
             </svg>
-            <span class="sr-only">Close</span>
+            <span class="sr-only">{t("Close")}</span>
           </SheetPrimitive.DialogClose>
         </Show>
       </SheetPrimitive.DialogContent>

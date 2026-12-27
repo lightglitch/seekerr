@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { readdirSync, readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { posix, resolve } from "node:path"
 import highlighter from "highlight.js/lib/core"
 import bash from "highlight.js/lib/languages/bash"
 import yaml from "highlight.js/lib/languages/yaml"
@@ -24,20 +24,33 @@ const marked = new Marked({
   }
 })
 
-/** docs makes the module "virtual:docs" of the Markdown files in the docs folder. */
+/**
+ * docs makes the modules "virtual:docs/en", "virtual:docs/fr" and so on, of the Markdown files in the
+ * docs folder. Translations are in a folder with the name of the language. A page without one is in
+ * English.
+ */
 export const docs = (): Plugin => ({
   name: "seekerr-docs",
-  resolveId: (id) => (id === "virtual:docs" ? "\0docs" : undefined),
+  resolveId: (id) =>
+    id.startsWith("virtual:docs/") ? id.replace("virtual:", "\0") : undefined,
   load(id) {
-    if (id !== "\0docs") return
-    const files = readdirSync(folder).filter((name) => name.endsWith(".md"))
+    if (!id.startsWith("\0docs/")) return
+    const language = id.slice("\0docs/".length)
+    const page = (name: string) => {
+      const translated = `${language}/${name}`
+      return existsSync(resolve(folder, translated + ".md")) ? translated : name
+    }
+    const files = readdirSync(folder, {
+      recursive: true,
+      encoding: "utf8"
+    }).filter((name) => name.endsWith(".md"))
     for (const name of files) this.addWatchFile(resolve(folder, name))
 
     // The table of the README has the pages in their order.
-    const pages = [{ name: "", title: "Overview", ...content("README") }]
-    const links = read("README").matchAll(/^\| \[(.+?)\]\((.+?)\.md\)/gm)
+    const pages = [{ name: "", title: "", ...content(page("README")) }]
+    const links = read(page("README")).matchAll(/^\| \[(.+?)\]\((.+?)\.md\)/gm)
     for (const [, title, name] of links) {
-      pages.push({ name: name!, title: title!, ...content(name!) })
+      pages.push({ name: name!, title: title!, ...content(page(name!)) })
     }
 
     // Vite adds the pictures to the build, and gives them their final names.
@@ -60,11 +73,14 @@ export const docs = (): Plugin => ({
 const read = (name: string) =>
   readFileSync(resolve(folder, name + ".md"), "utf8").replaceAll("\r\n", "\n")
 
-/** address of a part of the page, such as "docs/web-interface/lists". */
-const address = (name: string, heading = "") =>
+/**
+ * address of a part of the page, such as "docs/web-interface/lists". It has no language, so that it
+ * stays when the user chooses another one.
+ */
+const address = (file: string, heading = "") =>
   [
     "docs",
-    ...(name === "README" ? [] : [name]),
+    ...(posix.basename(file) === "README" ? [] : [posix.basename(file)]),
     ...(heading ? [heading] : [])
   ].join("/")
 
@@ -98,7 +114,8 @@ function html(name: string) {
     )
     .replace(/href="([^"]+)"/g, (_, target: string) => link(name, target))
     .replace(/<img ([^>]*?)\/?>/g, (_, attributes: string) => {
-      const file = /src="([^"]+)"/.exec(attributes)![1]!
+      const source = /src="([^"]+)"/.exec(attributes)![1]!
+      const file = posix.join(posix.dirname(name), source)
       const data = readFileSync(resolve(folder, file))
       if (!file.endsWith(".png")) throw new Error(`${file} must be a PNG`)
       // With its size, the text does not move when the picture appears.

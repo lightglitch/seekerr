@@ -1,15 +1,16 @@
 import { createSignal } from "solid-js"
+import { t } from "~/i18n"
 
-export const modes = { system: "System", light: "Light", dark: "Dark" }
+export const modes = { system: t("System"), light: t("Light"), dark: t("Dark") }
 
 /** The colours of app.css. */
 export const colors = {
-  blue: "Blue",
-  teal: "Teal",
-  violet: "Violet",
-  rose: "Rose",
-  amber: "Amber",
-  graphite: "Graphite"
+  blue: t("Blue"),
+  teal: t("Teal"),
+  violet: t("Violet"),
+  rose: t("Rose"),
+  amber: t("Amber"),
+  graphite: t("Graphite")
 }
 
 export type Mode = keyof typeof modes

@@ -6,6 +6,7 @@ import { Links, Poster, Scores, TitleDialog } from "~/components/title"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { ago, facts, picture } from "~/format"
+import { t } from "~/i18n"
 
 /** best is the title with the highest IMDb rating, and the newest one of those. */
 const best = (items: Item[]) =>
@@ -34,11 +35,14 @@ export const Latest = (props: { runs: Run[] }) => {
   return (
     <Show when={top()}>
       {(item) => (
-        <section class="grid gap-6 xl:grid-cols-2" aria-label="Latest added">
+        <section
+          class="grid gap-6 xl:grid-cols-2"
+          aria-label={t("Latest added")}
+        >
           <Highlight item={item()} onOpen={() => setOpen(item())} />
           <Show when={items().length > 1}>
             <div class="flex min-w-0 flex-col gap-3">
-              <h2 class="text-base font-medium">Latest added</h2>
+              <h2 class="text-base font-medium">{t("Latest added")}</h2>
               <ul class="flex snap-x gap-3 overflow-x-auto p-1 pb-3 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] sm:overflow-visible sm:pb-1">
                 <For each={items().filter((other) => other !== item())}>
                   {(other) => (
@@ -46,7 +50,7 @@ export const Latest = (props: { runs: Run[] }) => {
                       <button
                         type="button"
                         class="group flex w-full flex-col gap-1.5 rounded-md text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={`About ${other.title}`}
+                        aria-label={t("About {title}", { title: other.title })}
                         onClick={() => setOpen(other)}
                       >
                         <Poster
@@ -93,7 +97,7 @@ const Highlight = (props: { item: Item; onOpen: () => void }) => (
     <div class="flex min-w-0 flex-1 flex-col items-start gap-3">
       <Badge>
         <Sparkles />
-        Best of the latest
+        {t("Best of the latest")}
       </Badge>
       <div>
         <h2 class="text-xl leading-tight font-semibold sm:text-2xl">
@@ -108,7 +112,7 @@ const Highlight = (props: { item: Item; onOpen: () => void }) => (
       <p class="line-clamp-4 leading-relaxed">{props.item.overview}</p>
       <Links item={props.item} />
       <Button variant="outline" onClick={() => props.onOpen()}>
-        Details
+        {t("Details")}
       </Button>
     </div>
   </article>

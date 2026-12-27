@@ -6,6 +6,7 @@ import { Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import { Checkbox } from "~/components/ui/checkbox"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
 
 type Service = {
   id: string
@@ -20,40 +21,40 @@ const services: Service[] = [
     id: "discord",
     name: "Discord",
     icon: MessagesSquare,
-    about: "In the settings of a channel, under Integrations.",
+    about: t("In the settings of a channel, under Integrations."),
     example: "https://discord.com/api/webhooks/..."
   },
   {
     id: "gotify",
     name: "Gotify",
     icon: Smartphone,
-    about: "Your server, with the token of an application.",
+    about: t("Your server, with the token of an application."),
     example: "http://192.168.1.100:8070/message?token=..."
   },
   {
     id: "slack",
     name: "Slack",
     icon: Hash,
-    about: "An incoming webhook of a Slack app.",
+    about: t("An incoming webhook of a Slack app."),
     example: "https://hooks.slack.com/services/..."
   },
   {
     id: "telegram",
     name: "Telegram",
     icon: Send,
-    about: "The address of your bot, with the ID of the chat.",
+    about: t("The address of your bot, with the ID of the chat."),
     example: "https://api.telegram.org/bot<token>/sendMessage?chat_id=<id>"
   }
 ]
 
 const events: Record<string, [name: string, about: string]> = {
-  ADDED_MOVIE: ["Movie added", "One message for each, with its poster"],
-  ADDED_SERIES: ["Series added", "One message for each, with its poster"],
-  NEAR_MISSES: ["Near misses", "Titles that were almost added"],
-  PROBLEMS: ["Problems", "A list or service stopped or works again"],
-  FINISH_ALL_FEEDS: ["Import finished", "Everything that it added"],
-  START_FEED: ["List started", "For each list, in every import"],
-  FINISH_FEED: ["List finished", "What was added from this list"]
+  ADDED_MOVIE: [t("Movie added"), t("One message for each, with its poster")],
+  ADDED_SERIES: [t("Series added"), t("One message for each, with its poster")],
+  NEAR_MISSES: [t("Near misses"), t("Titles that were almost added")],
+  PROBLEMS: [t("Problems"), t("A list or service stopped or works again")],
+  FINISH_ALL_FEEDS: [t("Import finished"), t("Everything that it added")],
+  START_FEED: [t("List started"), t("For each list, in every import")],
+  FINISH_FEED: [t("List finished"), t("What was added from this list")]
 }
 
 const all = Object.keys(events)
@@ -91,7 +92,7 @@ export const Notifications = (props: { draft: Draft }) => {
               description={service.about}
               side={
                 <Badge variant={on(service.id) ? "success" : "muted"}>
-                  {on(service.id) ? "On" : "Off"}
+                  {on(service.id) ? t("On") : t("Off")}
                 </Badge>
               }
             >
@@ -107,14 +108,16 @@ export const Notifications = (props: { draft: Draft }) => {
         </For>
       </div>
       <Section
-        title="What to send"
+        title={t("What to send")}
         icon={<Bell />}
-        description="Each service has its own selection. Enter a webhook to turn a service on."
+        description={t(
+          "Each service has its own selection. Enter a webhook to turn a service on."
+        )}
       >
         <table class="w-full table-fixed">
           <thead>
             <tr class="border-b">
-              <th class="pb-3 text-left font-medium">Event</th>
+              <th class="pb-3 text-left font-medium">{t("Event")}</th>
               <For each={services}>
                 {(service) => (
                   <th
@@ -146,7 +149,10 @@ export const Notifications = (props: { draft: Draft }) => {
                         <td>
                           <label class="flex justify-center py-4">
                             <Checkbox
-                              aria-label={`${name} to ${service.name}`}
+                              aria-label={t("{event} to {service}", {
+                                event: name,
+                                service: service.name
+                              })}
                               checked={on(service.id) && checked()}
                               disabled={
                                 !on(service.id) ||
@@ -171,14 +177,16 @@ export const Notifications = (props: { draft: Draft }) => {
           <SwitchField
             draft={props.draft}
             path="importer.nearMisses"
-            label="Look for near misses"
-            help="Titles with only one score that is a bit too low. When this is off, there are no messages about them."
+            label={t("Look for near misses")}
+            help={t(
+              "Titles with only one score that is a bit too low. When this is off, there are no messages about them."
+            )}
           />
         </div>
       </Section>
       <Show when={!services.some((service) => on(service.id))}>
         <p class="text-sm text-muted-foreground">
-          No service is on, so Seekerr sends nothing.
+          {t("No service is on, so Seekerr sends nothing.")}
         </p>
       </Show>
     </>

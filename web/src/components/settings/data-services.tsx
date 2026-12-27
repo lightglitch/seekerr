@@ -5,6 +5,7 @@ import { SecretField } from "~/components/fields"
 import { Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import type { Draft } from "~/draft"
+import { t } from "~/i18n"
 
 type Service = {
   name: string
@@ -21,46 +22,48 @@ type Service = {
 
 const groups: { name: string; about: string; services: Service[] }[] = [
   {
-    name: "Ratings",
-    about: "Where the scores for your filters come from.",
+    name: t("Ratings"),
+    about: t("Where the scores for your filters come from."),
     services: [
       {
         name: "MDBList",
-        about:
-          "The main one: IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd.",
+        about: t(
+          "The main one: IMDb, Rotten Tomatoes, Metacritic, Trakt and Letterboxd."
+        ),
         path: "services.mdblist.apiKey",
         link: "https://mdblist.com/preferences/#api",
         unless: "services.omdb.apiKey"
       },
       {
         name: "OMDb",
-        about:
-          "The backup, for titles that MDBList does not know or when its daily limit is reached. It has no Trakt and Letterboxd.",
+        about: t(
+          "The backup, for titles that MDBList does not know or when its daily limit is reached. It has no Trakt and Letterboxd."
+        ),
         path: "services.omdb.apiKey",
         link: "https://www.omdbapi.com/apikey.aspx"
       },
       {
         name: "AniList",
-        about: "Scores and lists of anime. It works without a key."
+        about: t("Scores and lists of anime. It works without a key.")
       }
     ]
   },
   {
-    name: "Lists",
-    about: "Only needed for lists from these sites.",
+    name: t("Lists"),
+    about: t("Only needed for lists from these sites."),
     services: [
       {
         name: "TMDB",
-        about: "Charts and lists of The Movie Database.",
+        about: t("Charts and lists of The Movie Database."),
         path: "services.tmdb.apiKey",
         link: "https://www.themoviedb.org/settings/api",
         list: "tmdb"
       },
       {
         name: "Trakt",
-        about: "Charts, watchlists and lists of users.",
+        about: t("Charts, watchlists and lists of users."),
         path: "services.trakt.apiKey",
-        key: "Client ID",
+        key: t("Client ID"),
         link: "https://trakt.tv/oauth/applications",
         list: "trakt"
       }
@@ -89,7 +92,7 @@ export const DataServices = (props: { draft: Draft }) => (
                     <SecretField
                       draft={props.draft}
                       path={service.path}
-                      label={service.key ?? "API key"}
+                      label={service.key ?? t("API key")}
                     />
                     <a
                       href={service.link}
@@ -97,7 +100,9 @@ export const DataServices = (props: { draft: Draft }) => (
                       rel="noreferrer"
                       class="inline-flex w-fit items-center gap-1.5 text-primary underline-offset-4 hover:underline [&_svg]:size-3.5"
                     >
-                      Get a free {service.key ?? "key"}
+                      {service.key
+                        ? t("Get a free client ID")
+                        : t("Get a free key")}
                       <ExternalLink />
                     </a>
                   </>
@@ -127,10 +132,10 @@ const State = (props: { draft: Draft; service: Service }) => {
   return (
     <Show
       when={props.service.path}
-      fallback={<Badge variant="success">Ready</Badge>}
+      fallback={<Badge variant="success">{t("Ready")}</Badge>}
     >
       <Badge variant={set() ? "success" : needed() ? "warning" : "muted"}>
-        {set() ? "Key set" : needed() ? "Key missing" : "Not used"}
+        {set() ? t("Key set") : needed() ? t("Key missing") : t("Not used")}
       </Badge>
     </Show>
   )

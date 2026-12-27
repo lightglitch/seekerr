@@ -1,5 +1,7 @@
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js"
-import pages from "virtual:docs"
+
+import { t } from "~/i18n"
+import { pages } from "~/pages/docs-pages"
 
 type Page = (typeof pages)[number]
 
@@ -61,7 +63,7 @@ const DocsPage = (props: { address: { part: string } }) => {
   return (
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] min-[88rem]:grid-cols-[13rem_minmax(0,1fr)_13rem]">
       <nav
-        aria-label="Documentation"
+        aria-label={t("Documentation")}
         class="flex flex-wrap gap-1 text-sm lg:sticky lg:top-24 lg:flex-col"
       >
         <For each={pages}>
@@ -71,7 +73,7 @@ const DocsPage = (props: { address: { part: string } }) => {
               aria-current={entry === page() ? "page" : undefined}
               class="rounded-md px-3 py-1.5 text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground pointer-coarse:py-2.5"
             >
-              {entry.title}
+              {entry.name ? entry.title : t("Overview")}
             </a>
           )}
         </For>
@@ -80,9 +82,9 @@ const DocsPage = (props: { address: { part: string } }) => {
         <Show when={page().headings.length > 1}>
           <details class="rounded-xl border bg-card px-4 py-3 min-[88rem]:hidden">
             <summary class="cursor-pointer text-sm font-medium">
-              On this page
+              {t("On this page")}
             </summary>
-            <nav aria-label="On this page" class="mt-3">
+            <nav aria-label={t("On this page")} class="mt-3">
               <Contents page={page()} current={current()} />
             </nav>
           </details>
@@ -94,10 +96,10 @@ const DocsPage = (props: { address: { part: string } }) => {
       </div>
       <Show when={page().headings.length > 1}>
         <nav
-          aria-label="On this page"
+          aria-label={t("On this page")}
           class="sticky top-24 hidden max-h-[calc(100vh-8rem)] overflow-y-auto min-[88rem]:block"
         >
-          <p class="mb-2 text-sm font-medium">On this page</p>
+          <p class="mb-2 text-sm font-medium">{t("On this page")}</p>
           <Contents page={page()} current={current()} />
         </nav>
       </Show>

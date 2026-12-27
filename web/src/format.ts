@@ -1,10 +1,11 @@
 import type { Item, Run } from "~/api"
+import { decimal, locale, t } from "~/i18n"
 
-const dates = new Intl.DateTimeFormat(undefined, {
+const dates = new Intl.DateTimeFormat(locale, {
   dateStyle: "medium",
   timeStyle: "short"
 })
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
 
 export const date = (text: string) => dates.format(new Date(text))
 
@@ -34,13 +35,24 @@ export function duration(run: Pick<Run, "started" | "finished">) {
 
 /** The results in the order that matters to the user, with their names on the page. */
 export const outcomes: Record<string, string> = {
-  added: "Added",
-  "would add": "Would add",
-  failed: "Failed",
-  "near miss": "Near miss",
-  rejected: "Rejected",
-  existing: "Already there",
-  excluded: "Excluded"
+  added: t("Added"),
+  "would add": t("Would add"),
+  failed: t("Failed"),
+  "near miss": t("Near miss"),
+  rejected: t("Rejected"),
+  existing: t("Already there"),
+  excluded: t("Excluded")
+}
+
+/** The same for more than one title. */
+export const manyOutcomes: Record<string, string> = {
+  added: t("Added|many"),
+  "would add": t("Would add|many"),
+  failed: t("Failed|many"),
+  "near miss": t("Near miss|many"),
+  rejected: t("Rejected|many"),
+  existing: t("Already there|many"),
+  excluded: t("Excluded|many")
 }
 
 /** counts adds up the results of all lists of an import. */
@@ -95,11 +107,11 @@ export function scores(
   minimums: Record<string, number> = {}
 ): Score[] {
   const write: [string, string, (score: number) => string][] = [
-    ["Imdb", "IMDb", (n) => n.toFixed(1)],
+    ["Imdb", "IMDb", decimal],
     ["RottenTomatoes", "Rotten Tomatoes", (n) => `${n}%`],
     ["Metacritic", "Metacritic", String],
     ["Trakt", "Trakt", (n) => `${n}%`],
-    ["Letterboxd", "Letterboxd", (n) => n.toFixed(1)],
+    ["Letterboxd", "Letterboxd", decimal],
     ["Anilist", "AniList", (n) => `${n}%`]
   ]
   return write.flatMap(([name, site, text]) => {
@@ -122,7 +134,7 @@ export function facts(item: Item) {
   const hours = Math.floor(item.runtime / 60)
   const length = `${hours ? `${hours} h ` : ""}${item.runtime % 60} min`
   return [
-    item.type === "movie" ? "Movie" : "Series",
+    item.type === "movie" ? t("Movie") : t("Series"),
     ...(item.runtime ? [length] : []),
     ...item.genres
   ].join(", ")
@@ -137,7 +149,7 @@ export const picture = (address: string, width: number) =>
 
 /** serverTime shows a time as a clock in the time zone of the server would. */
 export const serverTime = (time: string) =>
-  new Date(time.slice(0, 19) + "Z").toLocaleString(undefined, {
+  new Date(time.slice(0, 19) + "Z").toLocaleString(locale, {
     timeZone: "UTC",
     weekday: "long",
     day: "numeric",

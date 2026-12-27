@@ -20,33 +20,38 @@ import {
   TableRow
 } from "~/components/ui/table"
 import { ago, counts, date } from "~/format"
+import { t } from "~/i18n"
+import { server } from "~/server"
 
 const steps: [address: string, name: string, about: string][] = [
   [
     "libraries",
-    "Radarr and Sonarr",
-    "Enter the address and API key of one or both. Test the connection, then choose the quality profile."
+    t("Radarr and Sonarr"),
+    t(
+      "Enter the address and API key of one or both. Test the connection, then choose the quality profile."
+    )
   ],
   [
     "services",
-    "Data services",
-    "Enter your MDBList key, which is free. The other keys are optional."
+    t("Data services"),
+    t("Enter your MDBList key, which is free. The other keys are optional.")
   ],
-  ["lists", "Lists", "There is one list of movies to start with."],
-  ["filters", "Filters", "Choose how good a title must be."]
+  ["lists", t("Lists"), t("There is one list of movies to start with.")],
+  ["filters", t("Filters"), t("Choose how good a title must be.")]
 ]
 
 /** Setup is for the first start, or when the configuration file has mistakes. */
 const Setup = (props: { problem: string }) => (
   <section
     class="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm sm:p-6"
-    aria-label="Finish the setup"
+    aria-label={t("Finish the setup")}
   >
     <div>
-      <h2 class="text-lg font-semibold">Finish the setup</h2>
+      <h2 class="text-lg font-semibold">{t("Finish the setup")}</h2>
       <p class="text-muted-foreground">
-        Nothing is imported until then. Your changes stay while you go from page
-        to page, so save them at the end.
+        {t(
+          "Nothing is imported until then. Your changes stay while you go from page to page, so save them at the end."
+        )}
       </p>
     </div>
     <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -68,9 +73,9 @@ const Setup = (props: { problem: string }) => (
     </ol>
     <details>
       <summary class="cursor-pointer text-muted-foreground">
-        What is missing
+        {t("What is missing")}
       </summary>
-      <p class="mt-2 whitespace-pre-wrap">{props.problem}</p>
+      <p class="mt-2 whitespace-pre-wrap">{server(props.problem)}</p>
     </details>
   </section>
 )
@@ -95,15 +100,15 @@ export const StatusPage = (props: {
       </Loading>
     </Show>
     <section class="flex flex-col gap-2">
-      <h2 class="text-base font-medium">Lists</h2>
+      <h2 class="text-base font-medium">{t("Lists")}</h2>
       <Table class="stack [&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Last import</TableHead>
-            <TableHead>Results</TableHead>
+            <TableHead>{t("Name")}</TableHead>
+            <TableHead>{t("Last import")}</TableHead>
+            <TableHead>{t("Results")}</TableHead>
             <TableHead>
-              <span class="sr-only">Actions</span>
+              <span class="sr-only">{t("Actions")}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -128,26 +133,34 @@ const Problems = (props: { warnings: string[]; last?: Run }) => (
   <>
     <Show when={props.last?.problems?.length}>
       <Alert variant="destructive">
-        <AlertTitle>The last import had problems</AlertTitle>
+        <AlertTitle>{t("The last import had problems")}</AlertTitle>
         <AlertDescription>
           <ul class="list-disc pl-4">
-            <For each={props.last?.problems}>{(text) => <li>{text}</li>}</For>
+            <For each={props.last?.problems}>
+              {(text) => <li>{server(text)}</li>}
+            </For>
           </ul>
         </AlertDescription>
       </Alert>
     </Show>
     <Show when={props.warnings.length}>
       <Alert>
-        <AlertTitle>Check the configuration</AlertTitle>
+        <AlertTitle>{t("Check the configuration")}</AlertTitle>
         <AlertDescription>
           <ul class="list-disc pl-4">
-            <For each={props.warnings}>{(text) => <li>{text}</li>}</For>
+            <For each={props.warnings}>{(text) => <li>{server(text)}</li>}</For>
           </ul>
         </AlertDescription>
       </Alert>
     </Show>
   </>
 )
+
+const contents: Record<string, string> = {
+  movie: t("movie"),
+  series: t("series"),
+  both: t("movies and series")
+}
 
 const week = 7 * 24 * 60 * 60 * 1000
 
@@ -186,23 +199,23 @@ const Tiles = (props: { ratings: string[]; runs: Run[] }) => {
   const period = () => {
     const oldest = props.runs.at(-1)
     return oldest && Date.now() - new Date(oldest.started).getTime() < week
-      ? `Since ${date(oldest.started)}`
-      : "In the last 7 days"
+      ? t("Since {date}", { date: date(oldest.started) })
+      : t("In the last 7 days")
   }
   return (
     <section
-      aria-label="Services"
+      aria-label={t("Services")}
       class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
     >
-      <Tile title="Added" icon={<Plus />}>
+      <Tile title={t("Added|many")} icon={<Plus />}>
         <p class="text-3xl font-semibold tabular-nums">{added()}</p>
         <p class="mt-1 text-muted-foreground">{period()}</p>
       </Tile>
       <Loading
         on={asked()}
         fallback={
-          <Tile title="Services" icon={<Plug />}>
-            Connecting…
+          <Tile title={t("Services")} icon={<Plug />}>
+            {t("Connecting…")}
           </Tile>
         }
       >
@@ -214,25 +227,28 @@ const Tiles = (props: { ratings: string[]; runs: Run[] }) => {
             >
               <div class="flex items-center justify-between gap-2">
                 <Badge variant={service.error ? "destructive" : "success"}>
-                  {service.error ? "Not working" : "Connected"}
+                  {service.error ? t("Not working") : t("Connected")}
                 </Badge>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Check ${service.name} again`}
+                  aria-label={t("Check {service} again", {
+                    service: service.name
+                  })}
                   onClick={() => ask((n) => n + 1)}
                 >
                   <RefreshCw />
                 </Button>
               </div>
               <p class="mt-2 text-muted-foreground">
-                {service.error || `Version ${service.version}`}
+                {server(service.error) ||
+                  t("Version {version}", { version: service.version })}
               </p>
             </Tile>
           )}
         </For>
       </Loading>
-      <Tile title="Ratings" icon={<Star />}>
+      <Tile title={t("Ratings")} icon={<Star />}>
         {props.ratings.join(", ")}
       </Tile>
     </section>
@@ -251,7 +267,7 @@ const ListRow = (props: {
       if (list) return { run, list }
     }
   })
-  const error = () => props.list.error || last()?.list.error
+  const error = () => server(props.list.error || last()?.list.error || "")
   return (
     <TableRow>
       <TableCell>
@@ -259,19 +275,18 @@ const ListRow = (props: {
           <ListName name={props.list.name} />
         </div>
         <div class="text-xs text-muted-foreground">
-          {props.list.type},{" "}
-          {props.list.media === "both" ? "movies and series" : props.list.media}
+          {props.list.type}, {contents[props.list.media] ?? props.list.media}
         </div>
       </TableCell>
       <TableCell>
         <Show
           when={last()}
-          fallback={<span class="text-muted-foreground">Never</span>}
+          fallback={<span class="text-muted-foreground">{t("Never")}</span>}
         >
           {(found) => (
             <span title={date(found().run.started)}>
               {ago(found().run.started)}
-              {found().run.dryRun ? " (dry run)" : ""}
+              {found().run.dryRun ? ` (${t("dry run")})` : ""}
             </span>
           )}
         </Show>

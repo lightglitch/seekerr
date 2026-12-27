@@ -8,6 +8,8 @@ import { Grid, Group, Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import { ready, type Draft } from "~/draft"
+import { t } from "~/i18n"
+import { server } from "~/server"
 
 /** Library edits and tests Radarr or Sonarr. */
 export const Library = (props: {
@@ -35,7 +37,7 @@ export const Library = (props: {
   const result = () => (test()?.of === now() ? test() : undefined)
   const state = () =>
     result()?.connection ?? (now() === "{}" ? saved() : undefined)
-  const error = () => result()?.error || state()?.error
+  const error = () => result()?.error || server(state()?.error ?? "")
   const address = () => String(props.draft.get(path() + ".url") ?? "")
   /** The choices of this address, also when the other settings are not right. */
   const choices = () => {
@@ -70,33 +72,35 @@ export const Library = (props: {
           fallback={
             <Badge variant="muted">
               {now() !== "{}"
-                ? "Not tested"
+                ? t("Not tested")
                 : props.connections
-                  ? "Not set up"
-                  : "Checking…"}
+                  ? t("Not set up")
+                  : t("Checking…")}
             </Badge>
           }
         >
           <Badge variant={error() ? "destructive" : "success"}>
-            {error() ? "Not working" : "Connected"}
+            {error() ? t("Not working") : t("Connected")}
           </Badge>
         </Show>
       }
     >
-      <Group title="Connection">
+      <Group title={t("Connection")}>
         <Grid>
           <TextField
             draft={props.draft}
             path={path() + ".url"}
-            label="Address"
+            label={t("Address")}
             placeholder={`http://192.168.1.100:${props.port}`}
-            help="After changing it, enter the API key again."
+            help={t("After changing it, enter the API key again.")}
           />
           <SecretField
             draft={props.draft}
             path={path() + ".apiKey"}
-            label="API key"
-            help={`In ${props.name}, under Settings, General.`}
+            label={t("API key")}
+            help={t("In {service}, under Settings, General.", {
+              service: props.name
+            })}
           />
         </Grid>
         <div class="mt-5 flex flex-wrap items-center gap-3">
@@ -106,7 +110,7 @@ export const Library = (props: {
             onClick={() => void run()}
           >
             <PlugZap />
-            {testing() ? "Testing…" : "Test connection"}
+            {testing() ? t("Testing…") : t("Test connection")}
           </Button>
           <p
             role="status"
@@ -115,36 +119,49 @@ export const Library = (props: {
               error() ? "text-destructive" : "text-muted-foreground"
             ]}
           >
-            <Show when={!testing()} fallback="This can take up to 10 seconds.">
+            <Show
+              when={!testing()}
+              fallback={t("This can take up to 10 seconds.")}
+            >
               {error() ||
                 (result()?.connection
-                  ? `It works: version ${result()!.connection!.version}, with ${result()!.connection!.profiles.length} quality profiles.`
-                  : "Tests what is in this card, also before saving.")}
+                  ? t(
+                      "It works: version {version}, with {count} quality profiles.",
+                      {
+                        version: result()!.connection!.version,
+                        count: result()!.connection!.profiles.length
+                      }
+                    )
+                  : t("Tests what is in this card, also before saving."))}
             </Show>
           </p>
         </div>
       </Group>
-      <Group title={props.name === "Radarr" ? "New movies" : "New series"}>
+      <Group
+        title={props.name === "Radarr" ? t("New movies") : t("New series")}
+      >
         <Grid>
           <PickField
             draft={props.draft}
             path={path() + ".quality"}
-            label="Quality profile"
+            label={t("Quality profile")}
             from={props.name}
             choices={choices()?.profiles}
-            every="Choose one"
+            every={t("Choose one")}
           />
           <PickField
             draft={props.draft}
             path={path() + ".rootFolder"}
-            label="Root folder"
+            label={t("Root folder")}
             folder
             from={props.name}
             choices={choices()?.rootFolders}
             every={
               choices()?.rootFolders.length === 1
-                ? `The only one: ${choices()!.rootFolders[0]}`
-                : "Choose one"
+                ? t("The only one: {name}", {
+                    name: choices()!.rootFolders[0]!
+                  })
+                : t("Choose one")
             }
           />
           {props.children}
