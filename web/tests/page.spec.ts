@@ -1126,3 +1126,13 @@ test("old settings are updated with a button", async ({ page }) => {
   await alert.getByRole("button", { name: "Update the file" }).click()
   await expect(alert).toBeHidden()
 })
+
+test("the logo and the icon are there", async ({ page, request }) => {
+  await page.goto("/")
+  for (const file of ["/logo.svg", "/icon.svg"]) {
+    const answer = await request.get(file)
+    expect(answer.headers()["content-type"]).toContain("image/svg+xml")
+  }
+  const mask = page.locator('[class*="mask:url(/logo.svg)"]')
+  await expect(mask).toHaveCSS("mask-image", /logo\.svg/)
+})

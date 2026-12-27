@@ -109,4 +109,3 @@ Seekerr is [MIT licensed](LICENSE), except for the [guessit](guessit) folder.
   package, which reads release names, is an adaptation of it. That folder has the same license, the
   [LGPL v3 or later](guessit/LICENSE).
 - [traktarr](https://github.com/l3uddz/traktarr/), the inspiration for Seekerr.
-- The logo uses icons by **phatplus** and **freepik** from [www.flaticon.com](https://www.flaticon.com/).

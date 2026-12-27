@@ -90,7 +90,7 @@ export const Navigation = (props: {
       <SidebarHeader>
         <div class="flex h-12 items-center gap-2 overflow-hidden group-data-[collapsible=icon]:justify-center">
           <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
-            <span class="size-6 bg-primary-foreground [mask:url(/logo.png)_center/contain_no-repeat]" />
+            <span class="size-6 bg-primary-foreground [mask:url(/logo.svg)_center/contain_no-repeat]" />
           </span>
           <span class="text-lg font-semibold group-data-[collapsible=icon]:hidden">
             Seekerr
