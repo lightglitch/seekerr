@@ -1,5 +1,4 @@
 import {
-  acceptCompletion,
   autocompletion,
   completionKeymap,
   startCompletion
@@ -156,11 +155,6 @@ const look = EditorView.theme({
   ".cm-placeholder": { color: "var(--muted-foreground)" }
 })
 
-/** help shows what a rule can start with. */
-const help = (view: EditorView) => {
-  if (!view.state.doc.length) startCompletion(view)
-}
-
 /** Rule is an editor for one rule, with colours and suggestions. */
 const Rule = (props: {
   label: string
@@ -178,12 +172,7 @@ const Rule = (props: {
       doc: props.value,
       extensions: [
         history(),
-        keymap.of([
-          { key: "Tab", run: acceptCompletion },
-          ...completionKeymap,
-          ...historyKeymap,
-          ...standardKeymap
-        ]),
+        keymap.of([...completionKeymap, ...historyKeymap, ...standardKeymap]),
         autocompletion({
           override: [suggest],
           icons: false,
@@ -214,8 +203,10 @@ const Rule = (props: {
           "aria-describedby": id
         }),
         EditorView.domEventHandlers({
-          focus: (_, view) => help(view),
-          click: (_, view) => help(view) // it closes them
+          // Not on focus: who goes through the page with the keyboard did not ask for it.
+          click: (_, view) => {
+            if (!view.state.doc.length) startCompletion(view)
+          }
         }),
         EditorView.updateListener.of((update) => {
           const text = update.state.doc.toString()

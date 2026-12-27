@@ -57,7 +57,10 @@ func (r *Reader) Test(ctx context.Context, site string) error {
 	if site == "anilist" {
 		return r.sources[site].(*aniList).client.Test(ctx) // reading a list also downloads the big table of IDs
 	}
-	_, err := r.Read(ctx, List{Name: "test", Type: site, URL: site + "://trending", Media: []media.Type{media.Movie}, Limit: 1})
+	items, err := r.Read(ctx, List{Name: "test", Type: site, URL: site + "://trending", Media: []media.Type{media.Movie}, Limit: 1})
+	if err == nil && len(items) == 0 {
+		err = errors.New("the list of popular titles is empty")
+	}
 	return err
 }
 

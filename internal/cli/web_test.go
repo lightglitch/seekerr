@@ -479,6 +479,11 @@ func TestWebTestsConnections(t *testing.T) {
 		{"Trakt", `{"services.trakt.apiKey":"key"}`, http.StatusOK, `"error":""`},
 		{"Trakt", `{"services.trakt.apiKey":"wrong"}`, http.StatusOK, "Trakt rejected the API key"},
 		{"AniList", `{}`, http.StatusOK, `"error":""`},
+		// An answer without data is not good.
+		{"MDBList", `{"services.mdblist.apiKey":"strange"}`, http.StatusOK, "missing"},
+		{"OMDb", `{"services.omdb.apiKey":"strange"}`, http.StatusOK, "missing"},
+		{"TMDB", `{"services.tmdb.apiKey":"strange"}`, http.StatusOK, "is empty"},
+		{"Trakt", `{"services.trakt.apiKey":"strange"}`, http.StatusOK, "is empty"},
 	} {
 		status, body := s.call("POST", "/api/connections/test", fmt.Sprintf(`{"name":%q,"changes":%s}`, test.name, test.changes))
 		if status != test.status || !strings.Contains(body, test.want) {
@@ -493,6 +498,17 @@ func TestWebTestsConnections(t *testing.T) {
 	}
 	if status, _ := s.call("POST", "/api/connections/test", `{"name":"Radarr"}`, "Origin", "https://evil.example"); status != http.StatusForbidden {
 		t.Errorf("another website got %d", status)
+	}
+}
+
+func TestWebHidesKeysOfTests(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList))
+	for _, name := range []string{"MDBList", "OMDb", "TMDB", "Trakt"} {
+		_, body := s.call("POST", "/api/connections/test", fmt.Sprintf(`{"name":%q,"changes":{"services.%s.apiKey":"TYPEDSECRET"}}`, name, strings.ToLower(name)))
+		if !strings.Contains(body, "502") || strings.Contains(body, "TYPEDSECRET") {
+			t.Errorf("%s: got %s", name, body)
+		}
 	}
 }
 

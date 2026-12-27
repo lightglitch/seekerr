@@ -131,6 +131,16 @@ func serveKeys(rw http.ResponseWriter, r *http.Request) bool {
 		rw.WriteHeader(http.StatusUnauthorized)
 		answer = `{"Response":"False","Error":"Invalid API key!"}`
 	}
+	switch q.Get("apikey") + q.Get("api_key") + r.Header.Get("trakt-api-key") {
+	case "TYPEDSECRET":
+		rw.WriteHeader(http.StatusBadGateway)
+		answer = "error"
+	case "strange": // accepted, but without anything
+		answer = "{}"
+		if strings.HasPrefix(path, "trakt") {
+			answer = "[]"
+		}
+	}
 	if answer == "" {
 		return false
 	}

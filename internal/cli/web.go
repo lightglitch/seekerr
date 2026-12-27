@@ -224,7 +224,12 @@ func testRatings(ctx context.Context, app *importer.Importer, name string) error
 			found = "OMDb"
 		}
 		if found == name {
-			return ratings.Enrich(ctx, &media.Item{Type: media.Movie, Imdb: "tt0111161"})
+			movie := media.Item{Type: media.Movie, Imdb: "tt0111161"}
+			err := ratings.Enrich(ctx, &movie)
+			if err == nil && movie.Ratings.Imdb == 0 {
+				err = errors.New("the rating of a famous movie is missing")
+			}
+			return err
 		}
 	}
 	return fmt.Errorf("%s has no key", name)

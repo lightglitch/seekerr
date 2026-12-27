@@ -209,6 +209,16 @@ test("rules have suggestions, examples and a check", async ({ page }) => {
   await page.goto("/#filters")
   const rule = (n: number) => page.getByLabel(`Rule ${n}`, { exact: true })
   const options = page.getByRole("option")
+
+  // The Tab key goes through the page, and changes nothing.
+  await page.getByLabel("Oldest year").focus()
+  await page.keyboard.press("Tab")
+  await expect(rule(1)).toBeFocused()
+  await page.waitForTimeout(300)
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("button", { name: "Add rule" })).toBeFocused()
+  await expect(save(page)).toBeHidden()
+
   await rule(1).click()
   await expect(options.first()).toContainText("Ratings.Imdb")
   // The keyboard is enough: a field, an operator, a value and one more condition.
@@ -222,7 +232,7 @@ test("rules have suggestions, examples and a check", async ({ page }) => {
   await page.keyboard.type("&& hor")
   await expect(options.first()).toContainText('"Horror"')
   await page.waitForTimeout(150)
-  await page.keyboard.press("Tab")
+  await page.keyboard.press("Enter")
   await expect(rule(1)).toHaveText('Runtime < 40 && "Horror" in Genre ')
   await page.keyboard.press("Escape")
   await page.keyboard.press("Enter")
