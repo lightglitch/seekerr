@@ -186,6 +186,14 @@ export const fr: Record<Text, string> = {
     "Après l’avoir modifiée, saisissez à nouveau la clé d’API.",
   "In {service}, under Settings, General.":
     "Dans {service}, sous Settings, General.",
+  Test: "Tester",
+  Works: "Fonctionne",
+  "It works, and accepts the key.": "Il fonctionne, et accepte la clé.",
+  "It works.": "Il fonctionne.",
+  "Makes one call, also before saving.":
+    "Fait un appel, même avant d’enregistrer.",
+  "Enter the key first.": "Saisissez d’abord la clé.",
+  "enter the key first": "saisissez d’abord la clé",
   "Testing…": "Test…",
   "Test connection": "Tester la connexion",
   "This can take up to 10 seconds.": "Cela peut prendre jusqu’à 10 secondes.",

@@ -112,7 +112,8 @@ O que um título precisa, para todas as listas. Os filmes e as séries têm os s
 ## Serviços de dados
 
 As chaves dos serviços com classificações e listas, e se falta uma de que precisa. Veja
-[onde obter as chaves](configuration.md#chaves).
+[onde obter as chaves](configuration.md#chaves). **Testar** experimenta o que está no cartão, mesmo antes de o guardar. Faz um pedido,
+que conta para o limite diário.
 
 ![Os serviços de dados](../images/services.png)
 

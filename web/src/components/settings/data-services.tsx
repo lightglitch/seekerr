@@ -3,9 +3,11 @@ import { For, Show } from "solid-js"
 
 import { SecretField } from "~/components/fields"
 import { Section } from "~/components/settings/section"
+import { createTest, TestButton } from "~/components/settings/tester"
 import { Badge } from "~/components/ui/badge"
 import type { Draft } from "~/draft"
 import { t } from "~/i18n"
+import { server } from "~/server"
 
 type Service = {
   name: string
@@ -81,40 +83,77 @@ export const DataServices = (props: { draft: Draft }) => (
         </div>
         <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           <For each={group.services}>
-            {(service) => (
-              <Section
-                title={service.name}
-                description={service.about}
-                side={<State draft={props.draft} service={service} />}
-              >
-                {service.path && (
-                  <>
-                    <SecretField
-                      draft={props.draft}
-                      path={service.path}
-                      label={service.key ?? t("API key")}
-                    />
-                    <a
-                      href={service.link}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="inline-flex w-fit items-center gap-1.5 text-primary underline-offset-4 hover:underline [&_svg]:size-3.5"
-                    >
-                      {service.key
-                        ? t("Get a free client ID")
-                        : t("Get a free key")}
-                      <ExternalLink />
-                    </a>
-                  </>
-                )}
-              </Section>
-            )}
+            {(service) => <Card draft={props.draft} service={service} />}
           </For>
         </div>
       </section>
     )}
   </For>
 )
+
+/** Card has the key of a service, and tests it. */
+const Card = (props: { draft: Draft; service: Service }) => {
+  const { name, path, key, link } = props.service
+  const test = createTest({
+    draft: props.draft,
+    name,
+    path: "services." + name.toLowerCase()
+  })
+  const done = () => test.result()
+  const error = () => done()?.error || server(done()?.connection?.error ?? "")
+  const set = () => !path || !!props.draft.get(path)
+  return (
+    <Section
+      title={name}
+      description={props.service.about}
+      side={
+        <Show
+          when={done()}
+          fallback={<State draft={props.draft} service={props.service} />}
+        >
+          <Badge variant={error() ? "destructive" : "success"}>
+            {error() ? t("Not working") : t("Works")}
+          </Badge>
+        </Show>
+      }
+    >
+      {path && (
+        <>
+          <SecretField
+            draft={props.draft}
+            path={path}
+            label={key ?? t("API key")}
+          />
+          <a
+            href={link}
+            target="_blank"
+            rel="noreferrer"
+            class="inline-flex w-fit items-center gap-1.5 text-primary underline-offset-4 hover:underline [&_svg]:size-3.5"
+          >
+            {key ? t("Get a free client ID") : t("Get a free key")}
+            <ExternalLink />
+          </a>
+        </>
+      )}
+      <TestButton
+        test={test}
+        label={t("Test")}
+        of={name}
+        disabled={!set()}
+        error={error()}
+        text={
+          done()
+            ? path
+              ? t("It works, and accepts the key.")
+              : t("It works.")
+            : set()
+              ? t("Makes one call, also before saving.")
+              : t("Enter the key first.")
+        }
+      />
+    </Section>
+  )
+}
 
 const State = (props: { draft: Draft; service: Service }) => {
   const set = () => !!props.draft.get(props.service.path ?? "")

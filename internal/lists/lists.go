@@ -52,6 +52,22 @@ func NewReader(keys Keys, client *httpx.Client, anime *anilist.Client) *Reader {
 	}}
 }
 
+// Test makes one small call to a site, to see if it works and accepts the key.
+func (r *Reader) Test(ctx context.Context, site string) error {
+	if site == "anilist" {
+		return r.sources[site].(*aniList).client.Test(ctx) // reading a list also downloads the big table of IDs
+	}
+	_, err := r.Read(ctx, List{Name: "test", Type: site, URL: site + "://trending", Media: []media.Type{media.Movie}, Limit: 1})
+	return err
+}
+
+// UseServer replaces the servers of the sites that Test knows, for tests.
+func (r *Reader) UseServer(url string) {
+	r.sources["anilist"].(*aniList).client.URL = url + "/anilist"
+	r.sources["tmdb"].(*tmdb).url = url + "/tmdb/"
+	r.sources["trakt"].(*trakt).url = url + "/trakt/"
+}
+
 // Check finds mistakes in the settings of a list.
 func (r *Reader) Check(list List) error {
 	s, ok := r.sources[strings.ToLower(list.Type)]

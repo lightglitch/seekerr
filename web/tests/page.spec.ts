@@ -329,6 +329,28 @@ test("data services show which keys are missing", async ({ page }) => {
   await expect(card("Trakt")).toContainText("Key missing")
 })
 
+test("data services can be tested before saving", async ({ page }) => {
+  await page.goto("/#services")
+  const card = (name: string) => page.getByRole("region", { name, exact: true })
+  const test = (name: string) =>
+    page.getByRole("button", { name: "Test: " + name })
+  await expect(test("MDBList")).toBeDisabled()
+  await test("OMDb").click()
+  await expect(card("OMDb")).toContainText("It works, and accepts the key.")
+  await test("AniList").click()
+  await expect(card("AniList")).toContainText("Works")
+
+  await card("Trakt").getByLabel("Client ID").fill("wrong")
+  await test("Trakt").click()
+  await expect(card("Trakt")).toContainText("Trakt rejected the API key")
+  await expect(card("Trakt")).toContainText("Not working")
+  // The result is only for the key that was tested.
+  await card("Trakt").getByLabel("Client ID").fill("key")
+  await expect(card("Trakt")).not.toContainText("rejected")
+  await test("Trakt").click()
+  await expect(card("Trakt")).toContainText("It works, and accepts the key.")
+})
+
 test("each service has its own events", async ({ page }) => {
   await page.goto("/#notifications")
   const box = (name: string) => page.getByRole("checkbox", { name })

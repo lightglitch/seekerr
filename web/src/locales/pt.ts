@@ -183,6 +183,14 @@ export const pt = {
     "Depois de o alterar, introduza novamente a chave da API.",
   "In {service}, under Settings, General.":
     "No {service}, em Settings, General.",
+  Test: "Testar",
+  Works: "Funciona",
+  "It works, and accepts the key.": "Funciona, e aceita a chave.",
+  "It works.": "Funciona.",
+  "Makes one call, also before saving.":
+    "Faz um pedido, mesmo antes de guardar.",
+  "Enter the key first.": "Introduza primeiro a chave.",
+  "enter the key first": "introduza primeiro a chave",
   "Testing…": "A testar…",
   "Test connection": "Testar ligação",
   "This can take up to 10 seconds.": "Pode demorar até 10 segundos.",

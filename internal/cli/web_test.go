@@ -466,7 +466,19 @@ func TestWebTestsConnections(t *testing.T) {
 		{"Radarr", `{"services.radarr.url":"` + other.URL + `"}`, http.StatusUnprocessableEntity, "apiKey again"},
 		{"Radarr", `{"services.radarr.url":"` + other.URL + `","services.radarr.apiKey":null}`, http.StatusUnprocessableEntity, "apiKey again"},
 		{"Radarr", `{"services.sonarr.url":"` + other.URL + `"}`, http.StatusUnprocessableEntity, "does not belong"},
-		{"OMDb", `{}`, http.StatusUnprocessableEntity, "only Radarr and Sonarr"},
+		{"Slack", `{}`, http.StatusUnprocessableEntity, "no test"},
+		{"OMDb", `{}`, http.StatusOK, `"error":""`},
+		{"OMDb", `{"services.omdb.apiKey":"wrong"}`, http.StatusOK, "OMDb rejected the API key"},
+		{"OMDb", `{"services.omdb.apiKey":null}`, http.StatusUnprocessableEntity, "enter the key first"},
+		{"MDBList", `{}`, http.StatusUnprocessableEntity, "enter the key first"},
+		{"MDBList", `{"services.mdblist.apiKey":"key"}`, http.StatusOK, `"error":""`},
+		{"MDBList", `{"services.mdblist.apiKey":"wrong"}`, http.StatusOK, "MDBList rejected the API key"},
+		{"MDBList", `{"services.omdb.apiKey":"key"}`, http.StatusUnprocessableEntity, "does not belong"},
+		{"TMDB", `{"services.tmdb.apiKey":"key"}`, http.StatusOK, `"error":""`},
+		{"TMDB", `{"services.tmdb.apiKey":"wrong"}`, http.StatusOK, "TMDB rejected the API key"},
+		{"Trakt", `{"services.trakt.apiKey":"key"}`, http.StatusOK, `"error":""`},
+		{"Trakt", `{"services.trakt.apiKey":"wrong"}`, http.StatusOK, "Trakt rejected the API key"},
+		{"AniList", `{}`, http.StatusOK, `"error":""`},
 	} {
 		status, body := s.call("POST", "/api/connections/test", fmt.Sprintf(`{"name":%q,"changes":%s}`, test.name, test.changes))
 		if status != test.status || !strings.Contains(body, test.want) {

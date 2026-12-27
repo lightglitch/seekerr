@@ -22,8 +22,12 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/arr"
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
+	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/lists"
+	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/media"
+	"github.com/lightglitch/seekerr/v2/internal/omdb"
 	"github.com/lightglitch/seekerr/v2/internal/web"
 )
 
@@ -115,14 +119,21 @@ func (a *webApp) Connections(ctx context.Context) []web.Connection {
 
 const testTimeout = 10 * time.Second
 
+// testable has the services that Test knows, with the part of the settings that it can change.
+var testable = map[string]string{
+	"Radarr": "services.radarr.", "Sonarr": "services.sonarr.", "MDBList": "services.mdblist.", "OMDb": "services.omdb.",
+	"AniList": "services.anilist.", "TMDB": "services.tmdb.", "Trakt": "services.trakt.",
+}
+
 // Test makes the same checks as Save. So a new address needs the key again, and nobody can use this
 // to send the saved key to another server.
 func (a *webApp) Test(ctx context.Context, name string, changes map[string]any) (web.Connection, error) {
-	if name != "Radarr" && name != "Sonarr" {
-		return web.Connection{}, errors.New("only Radarr and Sonarr can be tested")
+	part, ok := testable[name]
+	if !ok {
+		return web.Connection{}, errors.New("there is no test for this service")
 	}
 	for path := range changes {
-		if !strings.HasPrefix(path, "services."+strings.ToLower(name)+".") {
+		if !strings.HasPrefix(path, part) {
 			return web.Connection{}, fmt.Errorf("%s does not belong to %s", path, name)
 		}
 	}
@@ -137,23 +148,86 @@ func (a *webApp) Test(ctx context.Context, name string, changes map[string]any) 
 		return web.Connection{}, err
 	}
 	// Mistakes in other settings do not matter here, such as during the first setup.
-	url, key := cfg.Services.Radarr.URL, cfg.Services.Radarr.APIKey
-	if name == "Sonarr" {
-		url, key = cfg.Services.Sonarr.URL, cfg.Services.Sonarr.APIKey
-	}
-	if url == "" || key == "" {
-		return web.Connection{}, errors.New("enter the address and the API key first")
+	if err := complete(cfg, name); err != nil {
+		return web.Connection{}, err
 	}
 	// The user is waiting, so a wrong address must fail soon.
 	cfg.Services.HTTP.Retry = 0
 	ctx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
+	if name != "Radarr" && name != "Sonarr" {
+		return a.testData(ctx, cfg, name)
+	}
 	for _, connection := range connections(ctx, cfg) {
 		if connection.Name == name {
 			return connection, nil
 		}
 	}
 	return web.Connection{}, fmt.Errorf("%s has no address", name)
+}
+
+// complete tells what a service needs before it can be tested.
+func complete(cfg *config.Config, name string) error {
+	s := cfg.Services
+	switch name {
+	case "Radarr":
+		if s.Radarr.URL == "" || s.Radarr.APIKey == "" {
+			return errors.New("enter the address and the API key first")
+		}
+	case "Sonarr":
+		if s.Sonarr.URL == "" || s.Sonarr.APIKey == "" {
+			return errors.New("enter the address and the API key first")
+		}
+	case "AniList": // it has no key
+	default:
+		if map[string]string{"MDBList": s.Mdblist.APIKey, "OMDb": s.Omdb.APIKey, "TMDB": s.Tmdb.APIKey, "Trakt": s.Trakt.APIKey}[name] == "" {
+			return errors.New("enter the key first")
+		}
+	}
+	return nil
+}
+
+// testData makes one small call to a data service. It has its own clients, so it always asks the
+// service, also when an import remembers the answer or was refused.
+func (a *webApp) testData(ctx context.Context, cfg *config.Config, name string) (web.Connection, error) {
+	app, err := newApp(cfg, zerolog.Nop())
+	if err != nil {
+		return web.Connection{}, err
+	}
+	if a.program.adjust != nil {
+		a.program.adjust(app)
+	}
+	switch name {
+	case "MDBList", "OMDb":
+		err = testRatings(ctx, app, name)
+	default:
+		err = app.Reader.(*lists.Reader).Test(ctx, strings.ToLower(name))
+	}
+	c := web.Connection{Name: name, Profiles: []string{}, RootFolders: []string{}}
+	switch {
+	case err == nil:
+	case httpx.IsStatus(err, 401, 403), strings.Contains(strings.ToLower(err.Error()), "invalid api key"):
+		c.Error = name + " rejected the API key"
+	default:
+		c.Error = err.Error()
+	}
+	return c, nil
+}
+
+func testRatings(ctx context.Context, app *importer.Importer, name string) error {
+	for _, ratings := range append(slices.Clone(app.Ratings), app.Backup) {
+		found := ""
+		switch ratings.(type) {
+		case *mdblist.Client:
+			found = "MDBList"
+		case *omdb.Client:
+			found = "OMDb"
+		}
+		if found == name {
+			return ratings.Enrich(ctx, &media.Item{Type: media.Movie, Imdb: "tt0111161"})
+		}
+	}
+	return fmt.Errorf("%s has no key", name)
 }
 
 func connections(ctx context.Context, cfg *config.Config) []web.Connection {

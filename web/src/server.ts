@@ -55,6 +55,7 @@ export const messages = [
   "this host name is not allowed, add it to web.hosts in the configuration",
   "the configuration file changed in the meantime, reload the page",
   "enter the address and the API key first",
+  "enter the key first",
   "enter {service}apiKey again to change the address",
   "{setting} is set by the environment variable {name}",
   "{setting} cannot be changed here",

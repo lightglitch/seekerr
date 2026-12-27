@@ -115,7 +115,8 @@ Ce qu’il faut à un titre, pour toutes les listes. Les films et les séries on
 ## Services de données
 
 Les clés des services de notes et de listes, et s’il en manque une dont vous avez besoin. Voir
-[où obtenir les clés](configuration.md#clés).
+[où obtenir les clés](configuration.md#clés). **Tester** essaie ce qui est dans la carte, même avant de l’enregistrer. Il fait un
+appel, qui compte pour la limite quotidienne.
 
 ![Les services de données](../images/services.png)
 

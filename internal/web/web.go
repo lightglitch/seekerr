@@ -33,7 +33,7 @@ type Server struct {
 type App interface {
 	Overview() Overview
 	Connections(ctx context.Context) []Connection
-	// Test connects to Radarr or Sonarr with changes that are not saved.
+	// Test connects to Radarr, Sonarr or a data service with changes that are not saved.
 	Test(ctx context.Context, name string, changes map[string]any) (Connection, error)
 	Settings() (*Settings, error)
 	// Save changes settings by their path, and uses them from the next import on.
@@ -70,7 +70,7 @@ type List struct {
 	Minimums map[media.Type]media.Ratings `json:"minimums"`
 }
 
-// Connection is the state of Radarr or Sonarr.
+// Connection is the state of Radarr, Sonarr or a data service. Only the first two have more than an error.
 type Connection struct {
 	Name        string   `json:"name"`
 	Error       string   `json:"error"`

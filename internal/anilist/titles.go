@@ -2,6 +2,7 @@ package anilist
 
 import (
 	"context"
+	"errors"
 	"regexp"
 
 	"github.com/lightglitch/seekerr/v2/internal/media"
@@ -83,6 +84,15 @@ func (c *Client) search(ctx context.Context, ids *mapping, title string, item me
 	}
 	c.Titles.Put(key, id)
 	return id, nil
+}
+
+// Test makes one small call, to see if AniList works.
+func (c *Client) Test(ctx context.Context) error {
+	entries, err := c.find(ctx, "Cowboy Bebop")
+	if err == nil && len(entries) == 0 {
+		err = errors.New("AniList does not know a famous anime")
+	}
+	return err
 }
 
 func (c *Client) find(ctx context.Context, title string) ([]entry, error) {

@@ -20,6 +20,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/config"
 	"github.com/lightglitch/seekerr/v2/internal/httpx"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
+	"github.com/lightglitch/seekerr/v2/internal/lists"
 	"github.com/lightglitch/seekerr/v2/internal/mdblist"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
@@ -46,7 +47,11 @@ type world struct {
 
 func newWorld(t *testing.T) *world {
 	w := &world{library: "[]", excluded: "[]", broken: map[string]int{}, refused: map[string]int{}, ratings: map[string]string{}, omdbRuntime: "100 min", runtime: "0"}
-	w.Server = httptest.NewServer(w)
+	w.Server = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if !serveKeys(rw, r) {
+			w.ServeHTTP(rw, r)
+		}
+	}))
 	t.Cleanup(w.Close)
 	return w
 }
@@ -111,6 +116,26 @@ func (w *world) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	default:
 		w.serveLibrary(rw, r, path)
 	}
+}
+
+// serveKeys refuses the key "wrong", and answers the calls that only test a key.
+func serveKeys(rw http.ResponseWriter, r *http.Request) bool {
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	q := r.URL.Query()
+	answer := map[string]string{
+		"tmdb/trending/movie/week":     `{"results":[{"id":1,"title":"x"}],"total_pages":1}`,
+		"trakt/movies/trending":        `[{"movie":{"title":"x"}}]`,
+		"mdblist/imdb/movie/tt0111161": mdblistTitle(path),
+	}[path]
+	if q.Get("apikey")+q.Get("api_key")+r.Header.Get("trakt-api-key") == "wrong" {
+		rw.WriteHeader(http.StatusUnauthorized)
+		answer = `{"Response":"False","Error":"Invalid API key!"}`
+	}
+	if answer == "" {
+		return false
+	}
+	_, _ = io.WriteString(rw, answer)
+	return true
 }
 
 // mdblistTitle is what MDBList knows about a title.
@@ -212,6 +237,7 @@ func (w *world) connect(app *importer.Importer) {
 			r.URL = w.URL + "/mdblist/"
 		}
 	}
+	app.Reader.(*lists.Reader).UseServer(w.URL)
 }
 
 const feedList = `
