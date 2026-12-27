@@ -1,12 +1,16 @@
 import { Ban, Clapperboard, ListEnd, Star } from "@lucide/solid"
-import { For, Show } from "solid-js"
+import { For, Loading, Show } from "solid-js"
 
-import { LinesField, TextField } from "~/components/fields"
+import { TextField } from "~/components/fields"
 import { Grid, Numbers, Section } from "~/components/settings/section"
 import { Badge } from "~/components/ui/badge"
 import { Button } from "~/components/ui/button"
 import type { Draft } from "~/draft"
 import { t } from "~/i18n"
+import { part } from "~/part"
+
+// The editor is big, and only used here.
+const Rules = part(() => import("~/components/settings/rules"))
 
 type Setting = [name: string, label: string, help?: string]
 
@@ -144,13 +148,9 @@ export const Filter = (props: {
               </p>
             }
           >
-            <LinesField
-              draft={props.draft}
-              path={rules()}
-              label={t("Reject when")}
-              placeholder={'"Horror" in Genre && Ratings.Imdb < 8'}
-              help={t("One in each line.")}
-            />
+            <Loading fallback={<p>{t("Loading…")}</p>}>
+              <Rules draft={props.draft} path={rules()} />
+            </Loading>
           </Show>
         </Section>
         <Section

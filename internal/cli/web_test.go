@@ -496,6 +496,15 @@ func TestWebTestsConnections(t *testing.T) {
 	}
 }
 
+func TestWebChecksRules(t *testing.T) {
+	w := newWorld(t)
+	s := w.site(t, w.configure(t, feedList))
+	status, body := s.call("POST", "/api/rules/check", `{"rules":["Year < 1950","Yeer < 1950"]}`)
+	if status != http.StatusOK || strings.TrimSpace(body) != `["","unknown name Yeer"]` {
+		t.Errorf("got %d %s", status, body)
+	}
+}
+
 func TestStopKeepsWhatWasDone(t *testing.T) {
 	w := newWorld(t)
 	w.feed = []string{"Movie A", "Movie B", "Movie C"}

@@ -95,8 +95,8 @@ O que um título precisa, para todas as listas. Os filmes e as séries têm os s
 - **Classificações mínimas**: todos os títulos têm de atingir o primeiro grupo. Os outros só contam quando o título tem essa
   classificação.
 - **Géneros, duração e ano**
-- **Regras**: para tudo o resto, uma em cada linha. Um título é rejeitado quando uma delas é verdadeira. Veja
-  [regras](filters.md#regras).
+- **Regras**: para tudo o resto. Um título é rejeitado quando uma delas é verdadeira. Veja [regras](filters.md#regras). O editor
+  sugere o que pode vir a seguir, e mostra os erros enquanto escreve. **Exemplos** tem algumas para começar.
 - **Tamanho**: quantos títulos ler do início de cada lista.
 
 ## Radarr e Sonarr

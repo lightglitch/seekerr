@@ -64,6 +64,7 @@ table in `docs/lists.md` and the sample configuration.
 - `media.Item.About` (poster and synopsis) is only to show, and rules cannot use it. The page can only load pictures from the servers in `posters` in `internal/web`.
 - The headers `Remote-*` only give the name to show in the page. Anybody can send them, so they must never allow anything.
 - The colours of the page are in `web/src/app.css`. A new theme is a hue there and a name in `web/src/theme.ts`. The browser tests check the contrast.
+- `web/src/rules.ts` has the names that the rules editor suggests. A new field of `media.Item` goes there too, and a Go test checks it.
 - The code of the page has the English texts, inside `t("…")` of `web/src/i18n.tsx`. The translations are in `web/src/locales`, and the
   build fails when one is missing. For a new language, add a file there, its name in `i18n.tsx`, its import in
   `web/src/pages/docs-pages.ts`, and a folder in `docs`.

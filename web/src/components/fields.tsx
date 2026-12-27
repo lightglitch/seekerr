@@ -12,7 +12,6 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Switch } from "~/components/ui/switch"
-import { Textarea } from "~/components/ui/textarea"
 import type { Draft } from "~/draft"
 import { t } from "~/i18n"
 
@@ -225,34 +224,6 @@ export const SwitchField = (props: Common) => {
         <FieldLabel for={id}>{props.label}</FieldLabel>
         <Help {...props} />
       </FieldContent>
-    </Field>
-  )
-}
-
-/** LinesField has one value in each line. */
-export const LinesField = (props: Common & { placeholder?: string }) => {
-  const id = createUniqueId()
-  const text = () => {
-    const value = props.draft.get(props.path)
-    return Array.isArray(value)
-      ? value.map((line) => line.replaceAll("\n", " ")).join("\n")
-      : ""
-  }
-  return (
-    <Field>
-      <FieldLabel for={id}>{props.label}</FieldLabel>
-      <Textarea
-        id={id}
-        class="font-mono"
-        spellcheck={false}
-        value={text()}
-        placeholder={props.placeholder}
-        onInput={(e: InputEvent & { currentTarget: HTMLTextAreaElement }) => {
-          const text = e.currentTarget.value
-          props.draft.set(props.path, text === "" ? [] : text.split("\n"))
-        }}
-      />
-      <Help {...props} />
     </Field>
   )
 }

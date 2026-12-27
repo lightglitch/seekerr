@@ -97,8 +97,8 @@ Ce qu’il faut à un titre, pour toutes les listes. Les films et les séries on
 
 - **Notes minimales** : tous les titres doivent atteindre le premier groupe. Les autres ne comptent que si le titre a cette note.
 - **Genres, durée et année**
-- **Règles** : pour tout le reste, une par ligne. Un titre est rejeté quand l’une d’elles est vraie. Voir
-  [règles](filters.md#règles).
+- **Règles** : pour tout le reste. Un titre est rejeté quand l’une d’elles est vraie. Voir [règles](filters.md#règles).
+  L’éditeur propose ce qui peut suivre, et montre les erreurs pendant que vous écrivez. **Exemples** en a quelques-unes pour commencer.
 - **Taille** : combien de titres lire au début de chaque liste.
 
 ## Radarr et Sonarr

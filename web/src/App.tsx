@@ -3,7 +3,6 @@ import {
   createMemo,
   createSignal,
   Errored,
-  lazy,
   Loading,
   Match,
   onSettled,
@@ -30,32 +29,9 @@ import { HistoryPage } from "~/pages/history"
 import { sections, SettingsPage } from "~/pages/settings"
 import { StatusPage } from "~/pages/status"
 import { t } from "~/i18n"
+import { part } from "~/part"
 
-/** reloadOnce loads the page again, unless it did that a moment ago. */
-const reloadOnce = () => {
-  try {
-    const last = Number(sessionStorage.getItem("reloaded"))
-    if (Date.now() - last < 60_000) return
-    sessionStorage.setItem("reloaded", String(Date.now()))
-  } catch {
-    return // without a note it could reload forever
-  }
-  location.reload() // the browser asks first when there are changes that are not saved
-}
-
-const DocsPage = lazy(async () => {
-  try {
-    return await import("~/pages/docs")
-  } catch {
-    // The files have other names after an update of Seekerr, and this page still has the old ones.
-    reloadOnce()
-    throw new Error(
-      t(
-        "The documentation did not load. Seekerr was updated, or is not running."
-      )
-    )
-  }
-})
+const DocsPage = part(() => import("~/pages/docs"))
 
 export const App = () => {
   const [status, setStatus] = createSignal<Status>()

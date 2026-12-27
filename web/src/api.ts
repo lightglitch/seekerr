@@ -132,6 +132,9 @@ async function call<T>(method: string, path: string, body?: unknown) {
 export const api = {
   status: () => call<Status>("GET", "status"),
   connections: () => call<Connection[]>("GET", "connections"),
+  /** checkRules has the mistake of each rule, which is empty for the good ones. */
+  checkRules: (rules: string[]) =>
+    call<string[]>("POST", "rules/check", { rules }),
   /** test connects to Radarr, Sonarr or a data service with changes that are not saved. */
   test: (name: string, changes: Record<string, Value | null>) =>
     call<Connection>("POST", "connections/test", { name, changes }),

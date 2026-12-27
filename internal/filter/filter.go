@@ -2,6 +2,7 @@
 package filter
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/expr-lang/expr"
+	"github.com/expr-lang/expr/file"
 	"github.com/expr-lang/expr/vm"
 
 	"github.com/lightglitch/seekerr/v2/internal/media"
@@ -86,13 +88,30 @@ type Filter struct {
 func New(cfg Config) (*Filter, error) {
 	f := &Filter{cfg: cfg}
 	for _, source := range cfg.Exclude {
-		program, err := expr.Compile(source, expr.Env(Env{}), expr.AsBool())
+		program, err := compile(source)
 		if err != nil {
 			return nil, fmt.Errorf("invalid filter rule %q: %w", source, err)
 		}
 		f.exclude = append(f.exclude, rule{source, program})
 	}
 	return f, nil
+}
+
+func compile(source string) (*vm.Program, error) {
+	return expr.Compile(source, expr.Env(Env{}), expr.AsBool())
+}
+
+// Mistake explains in one line why a rule is not valid. It is empty when the rule is fine.
+func Mistake(source string) string {
+	_, err := compile(source)
+	if err == nil {
+		return ""
+	}
+	if where := (*file.Error)(nil); errors.As(err, &where) {
+		return where.Message
+	}
+	message, _, _ := strings.Cut(err.Error(), "\n")
+	return message
 }
 
 // Limit is the number of items to take from a list.

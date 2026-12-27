@@ -92,8 +92,8 @@ What a title needs, for all lists. Movies and series have their own.
 
 - **Minimum ratings**: every title must reach the first group. The others only count when a title has that score.
 - **Genres, length and year**
-- **Rules**: for everything else, one in each line. A title is rejected when one of them is true. See
-  [rules](filters.md#rules).
+- **Rules**: for everything else. A title is rejected when one of them is true. See [rules](filters.md#rules). The editor suggests
+  what can come next, and shows mistakes while you type. **Examples** has some to start with.
 - **Size**: how many titles to read from the start of each list.
 
 ## Radarr and Sonarr

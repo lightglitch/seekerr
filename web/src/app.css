@@ -259,3 +259,45 @@
     min-width: 2.5rem;
   }
 }
+
+/* The suggestions of the rules editor, see src/components/settings/rules.tsx. */
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul {
+  max-width: min(32rem, 90vw);
+  max-height: 16rem;
+  padding: 0.25rem;
+  font-family: var(--font-mono);
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.375rem;
+}
+.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.cm-editor .cm-completionMatchedText {
+  font-weight: 600;
+  text-decoration: none;
+}
+.cm-editor .cm-completionDetail {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-style: normal;
+  text-overflow: ellipsis;
+  color: var(--muted-foreground);
+}
+.cm-editor li[aria-selected] .cm-completionDetail {
+  color: inherit;
+}

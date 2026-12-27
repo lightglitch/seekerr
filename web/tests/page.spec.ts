@@ -186,7 +186,9 @@ test("settings", async ({ page }) => {
   await rating.fill("9.9")
   await page.getByLabel("Excluded genres").fill("Horror, Music")
   await page.getByRole("button", { name: "Use own rules" }).click()
-  await page.getByLabel("Reject when").fill("Year < 1950\nYear < 1960")
+  await page.getByLabel("Rule 1", { exact: true }).fill("Year < 1950")
+  await page.getByRole("button", { name: "Add rule" }).click()
+  await page.getByLabel("Rule 2", { exact: true }).fill("Year < 1960")
   await expect(page.getByText("3 changes")).toBeVisible()
 
   // Changes stay when looking at another page.
@@ -201,6 +203,60 @@ test("settings", async ({ page }) => {
     "importer.lists.popular.filter.excludeGenres": ["Horror", "Music"],
     "importer.lists.popular.filter.exclude": ["Year < 1950", "Year < 1960"]
   })
+})
+
+test("rules have suggestions, examples and a check", async ({ page }) => {
+  await page.goto("/#filters")
+  const rule = (n: number) => page.getByLabel(`Rule ${n}`, { exact: true })
+  const options = page.getByRole("option")
+  await rule(1).click()
+  await expect(options.first()).toContainText("Ratings.Imdb")
+  // The keyboard is enough: a field, an operator, a value and one more condition.
+  await page.keyboard.type("Runt")
+  await expect(options).toHaveCount(1)
+  await page.waitForTimeout(150)
+  await page.keyboard.press("Enter")
+  await expect(options.first()).toContainText("less than")
+  await page.keyboard.type("< 40 ")
+  await expect(options.first()).toContainText("&&")
+  await page.keyboard.type("&& hor")
+  await expect(options.first()).toContainText('"Horror"')
+  await page.waitForTimeout(150)
+  await page.keyboard.press("Tab")
+  await expect(rule(1)).toHaveText('Runtime < 40 && "Horror" in Genre ')
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Enter")
+  await expect(rule(1)).toHaveText('Runtime < 40 && "Horror" in Genre ')
+
+  // Texts have the values that make sense.
+  await page.getByRole("button", { name: "Add rule" }).click()
+  await expect(rule(2)).toBeFocused()
+  await page.keyboard.type('Status == "')
+  await expect(options).toHaveText(['"continuing"', '"ended"', '"upcoming"'])
+  await page.keyboard.type("en")
+  await page.waitForTimeout(150)
+  await page.keyboard.press("Enter")
+  await expect(rule(2)).toHaveText('Status == "ended" ')
+  await page.keyboard.press("Escape")
+
+  // Seekerr finds mistakes.
+  await rule(2).fill("Yeer < 1950")
+  await expect(page.getByText("unknown name Yeer")).toBeVisible()
+  await rule(2).fill("Year < 1950")
+  await expect(page.getByText("unknown name Yeer")).toBeHidden()
+  await rule(2).fill('Title == "Movie A\nMovie B"')
+  await expect(rule(2)).toHaveText('Title == "Movie A Movie B"')
+  await rule(2).fill("Year < 1950")
+
+  await page.getByRole("button", { name: "Examples" }).click()
+  await page.getByRole("menuitem", { name: /Not in English/ }).click()
+  await expect(rule(3)).toHaveText('!("English" in Language)')
+  await page.getByRole("button", { name: "Remove rule 1" }).click()
+  await expect(rule(1)).toHaveText("Year < 1950")
+  await expect(rule(3)).toHaveCount(0)
+  await page.getByRole("button", { name: "Discard" }).click()
+  await expect(rule(1)).toContainText("Horror") // only the example for an empty rule
+  await expect(rule(2)).toHaveCount(0)
 })
 
 test("lists can be added and removed", async ({ page }) => {
@@ -637,7 +693,9 @@ test("a page that is older than Seekerr loads again", async ({ page }) => {
   // It does not do that forever.
   missing = 100
   await page.reload()
-  await expect(page.getByText("The documentation did not load")).toBeVisible()
+  await expect(
+    page.getByText("This part of the page did not load")
+  ).toBeVisible()
   await page.waitForTimeout(1000)
   expect(asked).toBe(3)
   missing = 0

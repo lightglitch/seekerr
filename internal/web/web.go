@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/lightglitch/seekerr/v2/internal/daemon"
+	"github.com/lightglitch/seekerr/v2/internal/filter"
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/store"
@@ -98,6 +99,7 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /api/settings", s.settings)
 	mux.HandleFunc("GET /api/schedule", schedule)
+	mux.HandleFunc("POST /api/rules/check", checkRules)
 	mux.HandleFunc("PATCH /api/settings", s.save)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) { fail(w, http.StatusNotFound, "not found") })
 	mux.Handle("/", page(files))
@@ -291,6 +293,19 @@ func schedule(w http.ResponseWriter, r *http.Request) {
 		next = append(next, at)
 	}
 	reply(w, next)
+}
+
+// checkRules answers with the mistake of each rule, which is empty for the good ones.
+func checkRules(w http.ResponseWriter, r *http.Request) {
+	var request struct{ Rules []string }
+	if !read(w, r, &request) {
+		return
+	}
+	mistakes := make([]string, len(request.Rules))
+	for i, rule := range request.Rules {
+		mistakes[i] = filter.Mistake(rule)
+	}
+	reply(w, mistakes)
 }
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {

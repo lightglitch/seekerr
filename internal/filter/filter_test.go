@@ -184,6 +184,9 @@ func TestInvalidRules(t *testing.T) {
 		if _, err := New(Config{Exclude: []string{source}}); err == nil {
 			t.Errorf("exclude accepted %q", source)
 		}
+		if got := Mistake(source); got == "" || strings.Contains(got, "\n") {
+			t.Errorf("%q has the mistake %q", source, got)
+		}
 	}
 	// This one only fails with an item that has no genres.
 	if got := reject(t, Config{Exclude: []string{`Genre[0] == "Horror"`}}, media.Item{}); !strings.Contains(got, "rule failed") {
@@ -249,6 +252,28 @@ func TestMerge(t *testing.T) {
 	}
 	if *base.MinTrakt != 70 || len(base.Exclude) != 1 {
 		t.Errorf("the base changed: %+v", base)
+	}
+}
+
+// The editor of the web interface suggests the same names.
+func TestEditorFields(t *testing.T) {
+	code, err := os.ReadFile("../../web/src/rules.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range append(fieldNames(reflect.TypeFor[media.Item](), ""), "Ratings.Sites()") {
+		if !strings.Contains(string(code), `name: "`+name+`"`) {
+			t.Errorf("the rule field %s is not in web/src/rules.ts", name)
+		}
+	}
+	examples := regexp.MustCompile(`(?m)rule: ['"](.+)['"]`).FindAllStringSubmatch(string(code), -1)
+	if len(examples) < 4 {
+		t.Fatalf("found only %d examples", len(examples))
+	}
+	for _, example := range examples {
+		if got := Mistake(example[1]); got != "" {
+			t.Errorf("the example %s is wrong: %s", example[1], got)
+		}
 	}
 }
 
