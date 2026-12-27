@@ -610,6 +610,7 @@ for (const language of languages) {
     })
     // Every picture loads, and every link inside of the documentation has a target.
     const links = new Set<string>()
+    await expect(menu).toBeVisible() // it loads on its own
     const names = await menu.getByRole("link").all()
     expect(names.length).toBeGreaterThan(7)
     for (const name of names) {
