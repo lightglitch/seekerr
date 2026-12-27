@@ -9,6 +9,9 @@ services:
     restart: unless-stopped
     environment:
       TZ: Europe/Lisbon
+      # Runs as this user, who then owns the files:
+      # PUID: 1000
+      # PGID: 1000
       # Keys can be here instead of in the file:
       # SEEKERR_SERVICES_RADARR_APIKEY: ""
       # The web page has no sign-in, so read docs/web-page.md before you turn it on:

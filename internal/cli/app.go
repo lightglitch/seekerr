@@ -2,10 +2,13 @@ package cli
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/rs/zerolog"
 	"github.com/utahta/go-cronowriter"
@@ -125,6 +128,7 @@ type program struct {
 	log zerolog.Logger
 	db  *store.DB // nil when it does not open
 
+	problem  string                   // mistakes in the configuration, which only the web page can fix
 	schedule string                   // replaces the configured one
 	adjust   func(*importer.Importer) // for tests, to use fake services
 }
@@ -138,6 +142,35 @@ func start(path string, console io.Writer) (*program, error) {
 	if err != nil {
 		return nil, err
 	}
+	return startWith(cfg, console)
+}
+
+// startSetup also accepts a configuration that is missing or has mistakes when the web page is on,
+// because the user can finish it there. Until then, nothing is imported.
+func startSetup(path string, console io.Writer) (*program, error) {
+	cfg, err := config.Load(path)
+	if on, _ := strconv.ParseBool(os.Getenv("SEEKERR_WEB_ENABLED")); on && errors.Is(err, config.ErrMissing) {
+		path = cmp.Or(path, config.DefaultPath())
+		if err := createConfig(path, starterData{}); err != nil {
+			return nil, err
+		}
+		cfg, err = config.Load(path)
+	}
+	if err != nil && (cfg == nil || !cfg.Web.Enabled) {
+		return nil, err
+	}
+	p, failed := startWith(cfg, console)
+	if failed != nil {
+		return nil, errors.Join(err, failed)
+	}
+	if err != nil {
+		p.problem = err.Error()
+		p.log.Warn().Msg("Open the web page to finish the configuration. Nothing is imported until then.")
+	}
+	return p, nil
+}
+
+func startWith(cfg *config.Config, console io.Writer) (*program, error) {
 	log, err := newLogger(cfg.Logger, console)
 	if err != nil {
 		return nil, err

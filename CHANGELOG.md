@@ -29,6 +29,8 @@ Version 2. Configuration files of version 1 still work, see [how to upgrade](doc
   buttons to start imports. It has six colour themes, light and dark, and works on phones.
   Titles have a poster, a synopsis, ratings (green or red, when the filter has a minimum) and links
   to other sites, and the status highlights the best new one.
+- The first setup can be done on the web page, when it is on and there is no configuration yet.
+- An Unraid template. `PUID`, `PGID` and `UMASK` set the owner of the files in Docker.
 - Documentation of every page and setting, in the `docs` folder and on the web page.
 - An example with a sign-in for the web page, with Tinyauth and Caddy.
 - A database next to the configuration, with the ratings of the last day, sent messages and the last 100 imports.

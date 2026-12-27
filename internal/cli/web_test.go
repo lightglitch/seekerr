@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -36,14 +37,16 @@ type site struct {
 
 func (w *world) site(t *testing.T, path string) *site {
 	t.Helper()
-	p, err := start(path, io.Discard)
+	p, err := startSetup(path, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p.adjust = func(app *importer.Importer) { app.Ratings[0].(*omdb.Client).URL = w.URL + "/omdb" }
 	p.adjust(p.app)
 	p.schedule = "0 0 1 1 *"
-	d, err := daemon.New(p.app, zerolog.Nop(), p.settings(p.cfg))
+	settings := p.settings(p.cfg)
+	settings.Paused = p.problem
+	d, err := daemon.New(p.app, zerolog.Nop(), settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,6 +107,57 @@ func (s *site) wait() {
 		time.Sleep(10 * time.Millisecond)
 	}
 	s.t.Fatal("the import does not end")
+}
+
+// The web page can finish a configuration that does not exist yet.
+func TestWebSetup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "new", "seekerr.yaml")
+	if _, err := startSetup(path, io.Discard); !errors.Is(err, config.ErrMissing) {
+		t.Fatalf("got %v without the web page", err)
+	}
+	t.Setenv("SEEKERR_WEB_ENABLED", "true")
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	s := w.site(t, path)
+	setup := func() string {
+		var status struct {
+			web.Overview
+			Import daemon.Status
+		}
+		s.get("/api/status", &status)
+		if (status.Setup == "") == status.Import.Next.IsZero() {
+			t.Errorf("setup %q, next import %s", status.Setup, status.Import.Next)
+		}
+		return status.Setup
+	}
+	if got := setup(); !strings.Contains(got, "services.omdb.apiKey") || !strings.Contains(got, "services.radarr") {
+		t.Errorf("got %q", got)
+	}
+	if status, body := s.call("POST", "/api/import", `{"dryRun":true}`); status < 400 {
+		t.Errorf("an import started: %d %s", status, body)
+	}
+
+	// Radarr can be tested before the other settings are there.
+	radarr := `"services.radarr.url":"` + w.URL + `/Radarr","services.radarr.apiKey":"key","services.radarr.quality":"HD","services.radarr.rootFolder":"/media"`
+	if status, body := s.call("POST", "/api/connections/test", `{"name":"Radarr","changes":{`+radarr+`}}`); status != http.StatusOK || !strings.Contains(body, `"error":""`) {
+		t.Errorf("got %d %s", status, body)
+	}
+	if status, body := s.call("POST", "/api/connections/test", `{"name":"Sonarr","changes":{}}`); status < 400 || !strings.Contains(body, "enter the address") {
+		t.Errorf("got %d %s", status, body)
+	}
+	if status, body := s.change(`{` + radarr + `}`); status < 400 || !strings.Contains(body, "omdb") {
+		t.Errorf("saved without everything: %d %s", status, body)
+	}
+	if status, body := s.change(`{` + radarr + `,"services.omdb.apiKey":"OMDBSECRET","importer.lists.popularMovies":null,"importer.lists.feed.type":"rss","importer.lists.feed.url":"` + w.URL + `/feed"}`); status != http.StatusOK {
+		t.Fatalf("got %d %s", status, body)
+	}
+	if got := setup(); got != "" {
+		t.Errorf("still in the setup: %s", got)
+	}
+	s.start(`{"dryRun":false}`)
+	if len(w.added) != 1 {
+		t.Errorf("added %d", len(w.added))
+	}
 }
 
 func TestWebStatus(t *testing.T) {

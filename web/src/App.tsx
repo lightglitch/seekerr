@@ -104,11 +104,24 @@ export const App = () => {
                   <h1 class="text-lg leading-tight font-semibold">
                     {titleOf(page())}
                   </h1>
-                  <Activity import={now().import} />
+                  <Show
+                    when={!now().setup}
+                    fallback={
+                      <p class="text-xs text-muted-foreground sm:text-sm">
+                        Not set up yet
+                      </p>
+                    }
+                  >
+                    <Activity import={now().import} />
+                  </Show>
                 </div>
                 <Show
                   when={now().import.running}
-                  fallback={<ImportButtons disabled={false} onStart={start} />}
+                  fallback={
+                    <Show when={!now().setup}>
+                      <ImportButtons disabled={false} onStart={start} />
+                    </Show>
+                  }
                 >
                   <Button
                     variant="outline"

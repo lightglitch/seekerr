@@ -15,6 +15,7 @@ filters and adds the rest. It can tell you about it on Discord, Gotify, Slack or
 ## Documentation
 
 - [Getting started](docs/getting-started.md), with all commands
+- [Unraid](docs/unraid.md)
 - [Web page](docs/web-page.md), and how to [add a sign-in](docs/sign-in.md)
 - [Configuration](docs/configuration.md): keys, schedule and environment variables
 - [Lists](docs/lists.md), [filters](docs/filters.md) and [notifications](docs/notifications.md)

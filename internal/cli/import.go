@@ -59,13 +59,17 @@ func cronCommand(path *string) *cobra.Command {
 		Short: "Keep running and import the lists on a schedule. It also has the web page.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			p, err := start(*path, cmd.ErrOrStderr())
+			p, err := startSetup(*path, cmd.ErrOrStderr())
 			if err != nil {
 				return err
 			}
 			defer p.close()
 			p.schedule = schedule
-			d, err := daemon.New(p.app, p.log, p.settings(p.cfg))
+			settings := p.settings(p.cfg)
+			if p.problem != "" {
+				settings.Paused = "finish the configuration first"
+			}
+			d, err := daemon.New(p.app, p.log, settings)
 			if err != nil {
 				return err
 			}

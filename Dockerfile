@@ -23,10 +23,11 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
 FROM alpine:3.25.1
 
 # tzdata makes the TZ variable work for the schedule.
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk add --no-cache ca-certificates su-exec tzdata
 ENV SEEKERR_CONFIG_PATH=/config/ \
     SEEKERR_LOGGER_FILE=/config/log/seekerr.%Y%m%d.log
-COPY --from=build /seekerr /usr/bin/seekerr
+COPY --from=build /seekerr /usr/lib/seekerr/seekerr
+COPY --chmod=755 docker-entrypoint.sh /usr/bin/seekerr
 COPY LICENSE /usr/share/licenses/seekerr/LICENSE
 COPY guessit/LICENSE guessit/COPYING guessit/README.md /usr/share/licenses/seekerr/guessit/
 COPY config/seekerr.sample.yaml /config/seekerr.sample.yaml

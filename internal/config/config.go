@@ -144,7 +144,10 @@ func DefaultPath() string {
 	return filepath.Join(dir, "seekerr.yaml")
 }
 
-// Load reads the configuration. Without a path it looks in the usual folders.
+// ErrMissing means that there is no configuration file yet.
+var ErrMissing = errors.New("there is no configuration file, create one with \"seekerr init\"")
+
+// Load reads the configuration. One with mistakes comes with the error. Without a path it looks in the usual folders.
 func Load(path string) (*Config, error) {
 	v := viper.New()
 	if path != "" {
@@ -159,7 +162,7 @@ func Load(path string) (*Config, error) {
 	if err := v.ReadInConfig(); err != nil {
 		var notFound viper.ConfigFileNotFoundError
 		if errors.As(err, &notFound) || errors.Is(err, os.ErrNotExist) {
-			return nil, errors.New("there is no configuration file, create one with \"seekerr init\"")
+			return nil, ErrMissing
 		}
 		return nil, fmt.Errorf("reading the configuration: %w", err)
 	}

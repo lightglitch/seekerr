@@ -31,6 +31,9 @@ web:
 Then open port 8484 of that computer, such as `http://192.168.1.100:8484`. With Docker, remove the `#` before `ports`
 and `SEEKERR_WEB_ENABLED` in [docker-compose.yml](../docker-compose.yml).
 
+When the configuration does not exist yet, or has mistakes, the page shows what is missing. Nothing is imported until you
+save a complete one.
+
 > **The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a
 > network that you trust, and never open the port to the internet. To use it from outside, [add a sign-in](sign-in.md).
 

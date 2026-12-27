@@ -21,12 +21,69 @@ import {
 } from "~/components/ui/table"
 import { ago, counts, date } from "~/format"
 
+const steps: [address: string, name: string, about: string][] = [
+  [
+    "libraries",
+    "Radarr and Sonarr",
+    "Enter the address and API key of one or both. Test the connection, then choose the quality profile."
+  ],
+  [
+    "services",
+    "Data services",
+    "Enter your OMDb key, which is free. The other keys are optional."
+  ],
+  ["lists", "Lists", "There is one list of movies to start with."],
+  ["filters", "Filters", "Choose how good a title must be."]
+]
+
+/** Setup is for the first start, or when the configuration file has mistakes. */
+const Setup = (props: { problem: string }) => (
+  <section
+    class="flex flex-col gap-4 rounded-xl border bg-card p-4 text-sm sm:p-6"
+    aria-label="Finish the setup"
+  >
+    <div>
+      <h2 class="text-lg font-semibold">Finish the setup</h2>
+      <p class="text-muted-foreground">
+        Nothing is imported until then. Your changes stay while you go from page
+        to page, so save them at the end.
+      </p>
+    </div>
+    <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <For each={steps}>
+        {([address, name, about], i) => (
+          <li>
+            <a
+              href={"#" + address}
+              class="flex h-full flex-col gap-1 rounded-lg border p-4 outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span class="font-medium">
+                {i() + 1}. {name}
+              </span>
+              <span class="text-muted-foreground">{about}</span>
+            </a>
+          </li>
+        )}
+      </For>
+    </ol>
+    <details>
+      <summary class="cursor-pointer text-muted-foreground">
+        What is missing
+      </summary>
+      <p class="mt-2 whitespace-pre-wrap">{props.problem}</p>
+    </details>
+  </section>
+)
+
 export const StatusPage = (props: {
   status: Status
   runs: Run[]
   onStart: (list: string, dryRun: boolean) => void
 }) => (
   <div class="flex flex-col gap-6">
+    <Show when={props.status.setup}>
+      <Setup problem={props.status.setup} />
+    </Show>
     <Problems warnings={props.status.warnings} last={props.runs[0]} />
     <Tiles ratings={props.status.ratings} runs={props.runs} />
     <Show when={props.runs.length}>
@@ -53,7 +110,7 @@ export const StatusPage = (props: {
               <ListRow
                 list={list()}
                 runs={props.runs}
-                busy={props.status.import.running}
+                busy={props.status.import.running || props.status.setup !== ""}
                 onStart={props.onStart}
               />
             )}

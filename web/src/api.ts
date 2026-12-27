@@ -22,6 +22,8 @@ export type List = {
 export type Status = {
   version: string
   warnings: string[]
+  /** What is missing before anything can be imported, or empty. */
+  setup: string
   ratings: string[]
   lists: List[]
   import: Import

@@ -48,6 +48,7 @@ go run . check | init | import --dry-run | cron | version
 | `web` | The page: SolidJS 2, with the forms of the settings in `src/components/settings`, and solid-ui components in `src/components/ui`. Solid 2 differs a lot from 1, read `web/node_modules/solid-js/CHEATSHEET.md` first |
 | `internal/httpx` | The only place that makes HTTP calls |
 | `internal/media` | Shared types |
+| `unraid` | The template and icon for Unraid. `docker-entrypoint.sh` is the `seekerr` command in Docker, for `PUID` and `PGID` |
 | `guessit` | Reads release names. **LGPL**, see below |
 
 To add a list site, write a `source` in `internal/lists`, register it in `NewReader`, and add it to `TestSources`, the

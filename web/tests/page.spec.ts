@@ -338,6 +338,29 @@ test("each service has its own events", async ({ page }) => {
   await expect(box("Series added to Slack")).toBeChecked()
 })
 
+test("the first start explains the setup", async ({ page }) => {
+  await page.route("**/api/status", async (route) => {
+    const answer = await route.fetch()
+    const status = await answer.json()
+    status.setup = "problems:\n  - services.omdb.apiKey is missing"
+    status.import.next = "0001-01-01T00:00:00Z"
+    await route.fulfill({ response: answer, json: status })
+  })
+  await page.goto("/")
+  const setup = page.getByRole("region", { name: "Finish the setup" })
+  await setup.getByText("What is missing").click()
+  await expect(setup).toContainText("services.omdb.apiKey is missing")
+  await expect(page.getByText("Not set up yet")).toBeVisible()
+  await expect(
+    page.getByRole("button", { name: "Import all lists now" })
+  ).toBeHidden()
+  await expect(
+    page.getByRole("button", { name: "Dry run of the list feed" })
+  ).toBeDisabled()
+  await setup.getByRole("link", { name: "Data services" }).click()
+  await expect(page.getByLabel("API key").first()).toBeVisible()
+})
+
 test("the documentation is part of the page", async ({ page }) => {
   // Pictures that come later must not move the text.
   await page.route("**/assets/*.png", async (route) => {

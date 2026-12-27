@@ -22,11 +22,12 @@ var ErrBusy = errors.New("an import is already running")
 type Settings struct {
 	Schedule   string
 	NearMisses bool
+	Paused     string // why nothing can be imported, or empty
 }
 
 // Status is what the daemon is doing.
 type Status struct {
-	Next    time.Time `json:"next"` // of the schedule
+	Next    time.Time `json:"next"` // of the schedule, or zero when it is paused
 	Running bool      `json:"running"`
 	DryRun  bool      `json:"dryRun"`
 	Started time.Time `json:"started"`
@@ -96,6 +97,9 @@ func (d *Daemon) Status() Status {
 func (d *Daemon) Start(options importer.Options) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.settings.Paused != "" {
+		return errors.New(d.settings.Paused)
+	}
 	if d.busy {
 		return ErrBusy
 	}
@@ -141,6 +145,10 @@ func (d *Daemon) Run(ctx context.Context) error {
 func (d *Daemon) schedule() time.Time {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.settings.Paused != "" {
+		d.status.Next = time.Time{}
+		return time.Now().Add(24 * time.Hour) // Start then refuses it
+	}
 	next := d.times.Next(time.Now())
 	if !next.Equal(d.status.Next) {
 		d.status.Next = next

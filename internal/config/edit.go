@@ -129,7 +129,7 @@ func Locked() map[string]string {
 }
 
 // Edit returns the file with some settings changed, by their path. Nil removes a setting, or a
-// whole list. Comments and the other settings stay.
+// whole list. Comments and the other settings stay. A result with mistakes comes with the error.
 func (c *Config) Edit(file []byte, changes map[string]any) ([]byte, *Config, error) {
 	locked := Locked()
 	paths := slices.Sorted(maps.Keys(changes))
@@ -192,10 +192,10 @@ func (c *Config) edit(file []byte, paths []string, changes map[string]any) ([]by
 	}
 	edited := markLine.ReplaceAll(out.Bytes(), nil)
 	now, err := Parse(c.Path, edited)
-	if err != nil {
+	if now == nil {
 		return nil, nil, err
 	}
-	return edited, now, c.verify(now, changes)
+	return edited, now, errors.Join(c.verify(now, changes), err)
 }
 
 // verify makes sure that only the wanted settings changed.

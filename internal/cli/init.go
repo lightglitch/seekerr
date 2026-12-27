@@ -77,12 +77,7 @@ profiles and root folders from Radarr and Sonarr.`,
 			data.Radarr.choose(cmd, "Radarr", arr.NewRadarr(config.Radarr{URL: data.Radarr.URL, APIKey: data.Radarr.Key}, client).Options)
 			data.Sonarr.choose(cmd, "Sonarr", arr.NewSonarr(config.Sonarr{URL: data.Sonarr.URL, APIKey: data.Sonarr.Key}, client).Options)
 
-			text, err := render(data)
-			if err != nil {
-				return err
-			}
-			// The file has API keys, so only the user can read it.
-			if err := errors.Join(os.MkdirAll(filepath.Dir(target), 0o755), os.WriteFile(target, []byte(text), 0o600)); err != nil {
+			if err := createConfig(target, data); err != nil {
 				return err
 			}
 			say(out, "Created %s. Review it, then run \"seekerr check\" and \"seekerr import --dry-run\".", target)
@@ -116,6 +111,15 @@ func (a *starterApp) choose(cmd *cobra.Command, name string, read func(context.C
 	if len(options.RootFolders) > 0 {
 		a.RootFolder = options.RootFolders[0]
 	}
+}
+
+func createConfig(path string, data starterData) error {
+	text, err := render(data)
+	if err != nil {
+		return err
+	}
+	// The file has API keys, so only the user can read it.
+	return errors.Join(os.MkdirAll(filepath.Dir(path), 0o755), os.WriteFile(path, []byte(text), 0o600))
 }
 
 func render(data starterData) (string, error) {

@@ -53,6 +53,7 @@ type Settings struct {
 type Overview struct {
 	Version  string   `json:"version"`
 	Warnings []string `json:"warnings"`
+	Setup    string   `json:"setup"`   // what is missing in the configuration before it can import
 	Ratings  []string `json:"ratings"` // names of the services
 	Lists    []List   `json:"lists"`
 }
@@ -253,8 +254,8 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "there is no list with that name")
 		return
 	}
-	err := s.Daemon.Start(importer.Options{List: request.List, DryRun: *request.DryRun})
-	if errors.Is(err, daemon.ErrBusy) {
+	// It is busy, or the configuration is not complete.
+	if err := s.Daemon.Start(importer.Options{List: request.List, DryRun: *request.DryRun}); err != nil {
 		fail(w, http.StatusConflict, err.Error())
 		return
 	}

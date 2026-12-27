@@ -65,7 +65,9 @@ type webApp struct {
 }
 
 func newWebApp(p *program, d *daemon.Daemon) *webApp {
-	return &webApp{program: p, daemon: d, salt: []byte(rand.Text()), cfg: p.cfg, overview: overview(p.cfg)}
+	a := &webApp{program: p, daemon: d, salt: []byte(rand.Text()), cfg: p.cfg, overview: overview(p.cfg)}
+	a.overview.Setup = p.problem
+	return a
 }
 
 func (a *webApp) Overview() web.Overview {
@@ -128,8 +130,16 @@ func (a *webApp) Test(ctx context.Context, name string, changes map[string]any) 
 	if len(changes) > 0 {
 		_, cfg, err = cfg.Edit(file, changes)
 	}
-	if err != nil {
+	if cfg == nil {
 		return web.Connection{}, err
+	}
+	// Mistakes in other settings do not matter here, such as during the first setup.
+	url, key := cfg.Services.Radarr.URL, cfg.Services.Radarr.APIKey
+	if name == "Sonarr" {
+		url, key = cfg.Services.Sonarr.URL, cfg.Services.Sonarr.APIKey
+	}
+	if url == "" || key == "" {
+		return web.Connection{}, errors.New("enter the address and the API key first")
 	}
 	// The user is waiting, so a wrong address must fail soon.
 	cfg.Services.HTTP.Retry = 0
