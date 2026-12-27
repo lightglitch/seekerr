@@ -76,7 +76,8 @@ test("titles have a poster, a synopsis and links", async ({ page }) => {
 
   // The content security policy lets the pictures load, and they are not the big ones.
   const poster = latest.getByRole("listitem").locator("img").last()
-  await poster.scrollIntoViewIfNeeded()
+  // The page can draw the posters again at the end of the import.
+  await expect(() => poster.scrollIntoViewIfNeeded()).toPass()
   await expect(poster).toHaveAttribute("src", /\/t\/p\/w342\//)
   await expect
     .poll(() => poster.evaluate((img: HTMLImageElement) => img.naturalWidth))
