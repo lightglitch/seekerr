@@ -23,7 +23,8 @@ Quando a configuração ainda não existe, ou tem erros, a página mostra o que 
 > **A página não tem início de sessão.** Quem a conseguir abrir pode iniciar importações e alterar as definições. Use-a só numa
 > rede em que confia, e nunca abra a porta à internet. Para a usar de fora, [adicione um início de sessão](sign-in.md).
 
-O menu também tem esta documentação, para a versão que usa.
+O menu também tem esta documentação, para a versão que usa. A versão está no fim do menu ao fundo da barra
+lateral, com uma ligação para o Seekerr no GitHub.
 
 ## Estado
 

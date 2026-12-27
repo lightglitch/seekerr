@@ -24,7 +24,8 @@ save a complete one.
 > **The page has no sign-in.** Everybody who can open it can start imports and change the settings. Use it only in a
 > network that you trust, and never open the port to the internet. To use it from outside, [add a sign-in](sign-in.md).
 
-The menu has this documentation too, for the version that you use.
+The menu has this documentation too, for the version that you use. The version is at the end of the
+menu at the bottom of the sidebar, with a link to Seekerr on GitHub.
 
 ## Status
 

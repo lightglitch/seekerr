@@ -25,7 +25,8 @@ vous en enregistriez une complète.
 > l’utilisez que sur un réseau de confiance, et n’ouvrez jamais le port à Internet. Pour l’utiliser de l’extérieur,
 > [ajoutez une connexion](sign-in.md).
 
-Le menu contient aussi cette documentation, pour la version que vous utilisez.
+Le menu contient aussi cette documentation, pour la version que vous utilisez. La version est à la fin du
+menu en bas de la barre latérale, avec un lien vers Seekerr sur GitHub.
 
 ## État
 
