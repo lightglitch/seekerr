@@ -376,6 +376,11 @@ export const pt = {
   "Every result": "Todos os resultados",
   List: "Lista",
   "Every list": "Todas as listas",
+  "Clear history": "Limpar histórico",
+  "Clear the history?": "Limpar o histórico?",
+  "This removes all imports and their results from Seekerr. What was added stays in Radarr and Sonarr, and the next import starts a new history.":
+    "Isto remove todas as importações e os seus resultados do Seekerr. O que foi adicionado fica no Radarr e no Sonarr, e a próxima importação começa um novo histórico.",
+  "{count} times since {date}": "{count} vezes desde {date}",
   "Show every import": "Mostrar todas as importações",
   Reason: "Motivo",
   Import: "Importação",

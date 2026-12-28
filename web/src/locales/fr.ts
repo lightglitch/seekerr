@@ -382,6 +382,11 @@ export const fr: Record<Text, string> = {
   "Every result": "Tous les résultats",
   List: "Liste",
   "Every list": "Toutes les listes",
+  "Clear history": "Effacer l’historique",
+  "Clear the history?": "Effacer l’historique ?",
+  "This removes all imports and their results from Seekerr. What was added stays in Radarr and Sonarr, and the next import starts a new history.":
+    "Cela supprime toutes les importations et leurs résultats de Seekerr. Ce qui a été ajouté reste dans Radarr et Sonarr, et la prochaine importation commence un nouvel historique.",
+  "{count} times since {date}": "{count} fois depuis le {date}",
   "Show every import": "Afficher toutes les importations",
   Reason: "Raison",
   Import: "Importation",

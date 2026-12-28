@@ -51,8 +51,14 @@ Les 100 dernières importations, et ce qui est arrivé à chaque titre.
 
 ![L’historique, avec un tableau de titres](../images/history.png)
 
+Chaque importation vérifie de nouveau les mêmes titres. Un titre avec le même résultat dans la même liste a une seule ligne, avec
+l’importation la plus récente et le nombre de fois. Quand le résultat change, il y a une nouvelle ligne.
+
 Choisissez la date d’une importation pour ne voir que ses titres. Vous pouvez aussi chercher un titre, et filtrer par type (films ou
 séries), par résultat ou par liste.
+
+**Effacer l’historique** supprime toutes les importations et leurs résultats, aussi de la page d’état. Radarr et Sonarr ne
+changent pas.
 
 | Résultat | Signification |
 | --- | --- |

@@ -1,7 +1,9 @@
+import { Trash2 } from "@lucide/solid"
 import { createDeferred, createSignal, For, Loading, Show } from "solid-js"
 
 import { api, type Item, type Run } from "~/api"
 import { Choice } from "~/components/choice"
+import { Confirm } from "~/components/confirm"
 import { Counts, Outcome } from "~/components/outcome"
 import {
   AddButton,
@@ -20,13 +22,18 @@ import {
   TableHeader,
   TableRow
 } from "~/components/ui/table"
-import { scores, counts, date, duration, genres, outcomes } from "~/format"
+import { scores, counts, date, day, duration, genres, outcomes } from "~/format"
 import { t } from "~/i18n"
 import { server } from "~/server"
 
 const pageSize = 50
 
-export const HistoryPage = (props: { runs: Run[]; lists: string[] }) => {
+export const HistoryPage = (props: {
+  runs: Run[]
+  lists: string[]
+  /** The result is what went wrong, or empty. */
+  onClear: () => Promise<string>
+}) => {
   const [run, setRun] = createSignal(0)
   return (
     <Show
@@ -38,7 +45,12 @@ export const HistoryPage = (props: { runs: Run[]; lists: string[] }) => {
       }
     >
       <div class="flex flex-col gap-8">
-        <Runs runs={props.runs} selected={run()} onSelect={setRun} />
+        <Runs
+          runs={props.runs}
+          selected={run()}
+          onSelect={setRun}
+          onClear={props.onClear}
+        />
         <Items
           runs={props.runs}
           lists={props.lists}
@@ -54,11 +66,29 @@ const Runs = (props: {
   runs: Run[]
   selected: number
   onSelect: (id: number) => void
+  onClear: () => Promise<string>
 }) => {
   const [all, setAll] = createSignal(false)
   return (
     <section class="flex flex-col gap-2">
-      <h2 class="text-base font-medium">{t("Imports")}</h2>
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-medium">{t("Imports")}</h2>
+        <Confirm
+          trigger={(part) => (
+            <Button {...part} variant="ghost" size="sm">
+              <Trash2 />
+              {t("Clear history")}
+            </Button>
+          )}
+          title={t("Clear the history?")}
+          action={t("Clear history")}
+          onConfirm={props.onClear}
+        >
+          {t(
+            "This removes all imports and their results from Seekerr. What was added stays in Radarr and Sonarr, and the next import starts a new history."
+          )}
+        </Confirm>
+      </div>
       <Table class="stack [&_td]:px-4 [&_th]:px-4">
         <TableHeader>
           <TableRow>
@@ -283,8 +313,19 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
     <TableCell>
       <ListName name={props.item.list} />
     </TableCell>
-    <TableCell class="whitespace-normal sm:min-w-34">
+    <TableCell class="whitespace-normal sm:min-w-40">
       {date(props.item.started)}
+      <Show when={props.item.times > 1}>
+        <span
+          class="block text-xs text-muted-foreground"
+          title={t("Since {date}", { date: date(props.item.since) })}
+        >
+          {t("{count} times since {date}", {
+            count: props.item.times,
+            date: day(props.item.since)
+          })}
+        </span>
+      </Show>
     </TableCell>
   </TableRow>
 )

@@ -71,33 +71,48 @@ type Query struct {
 }
 
 // Items returns the items of the history, from the newest import to the oldest, and how many there are.
+// Every import judges the same titles again, so a title is there once for each list and outcome.
 func (s *DB) Items(q Query) (items []Item, total int, err error) {
-	const where = ` FROM items JOIN runs ON runs.id = items.run LEFT JOIN titles ON titles.key = items.key
+	const found = `WITH found AS (
+		SELECT MAX(id) AS newest, COUNT(DISTINCT run) AS times, MIN(run) AS first FROM items
 		WHERE (?1 = 0 OR run = ?1) AND (?2 = '' OR list = ?2) AND (?3 = '' OR outcome = ?3)
-		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0) AND (?5 = 0 OR items.id = ?5)
-		AND (?6 = '' OR type = ?6)`
-	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type).Scan(&total); err != nil {
+			AND (?4 = '' OR instr(lower(title), lower(?4)) > 0) AND (?5 = 0 OR id = ?5) AND (?6 = '' OR type = ?6)
+		GROUP BY list, outcome, CASE key WHEN '' THEN type || ':' || year || ':' || title ELSE key END) `
+	if err := s.db.QueryRow(found+"SELECT COUNT(*) FROM found", q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	items, err = collect(s.db, func(scan func(...any) error) (i Item, err error) {
-		var started int64
+		var started, since int64
 		var ratings []byte
 		var genres string
 		if err := scan(&i.ID, &i.Run, &started, &i.DryRun, &i.List, &i.Type, &i.Title, &i.Year, &i.Imdb, &i.Tmdb, &i.Tvdb, &i.Outcome, &i.Reason, &ratings,
-			&i.Poster, &i.Overview, &genres, &i.Runtime, &i.InLibrary); err != nil {
+			&i.Poster, &i.Overview, &genres, &i.Runtime, &i.Times, &since, &i.InLibrary); err != nil {
 			return i, err
 		}
-		i.Started, i.Genres = time.UnixMilli(started), []string{}
+		i.Started, i.Since, i.Genres = time.UnixMilli(started), time.UnixMilli(since), []string{}
 		if genres != "" {
 			i.Genres = strings.Split(genres, genreSeparator)
 		}
 		return i, json.Unmarshal(ratings, &i.Ratings)
-	}, `SELECT items.id, run, started, dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings,
-		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0),
+	}, found+`SELECT items.id, run, runs.started, runs.dry_run, list, type, title, year, imdb, tmdb, tvdb, outcome, reason, ratings,
+		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0), times, oldest.started,
 		EXISTS (SELECT 1 FROM items other WHERE other.key = items.key AND other.key <> '' AND other.run >= items.run
-			AND other.outcome IN ('added', 'existing'))`+where+
-		" ORDER BY run DESC, items.id LIMIT ?7 OFFSET ?8", q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type, q.Limit, q.Offset)
+			AND other.outcome IN ('added', 'existing'))
+		FROM found JOIN items ON items.id = newest JOIN runs ON runs.id = items.run JOIN runs oldest ON oldest.id = first
+		LEFT JOIN titles ON titles.key = items.key
+		ORDER BY run DESC, items.id LIMIT ?7 OFFSET ?8`, q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type, q.Limit, q.Offset)
 	return items, total, err
+}
+
+// Clear removes every import. New ones still get higher IDs, and the saved answers and messages stay.
+func (s *DB) Clear() error {
+	return s.write(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM runs"); err != nil { // with their lists and items
+			return err
+		}
+		_, err := tx.Exec("DELETE FROM titles")
+		return err
+	})
 }
 
 // collect reads all rows.

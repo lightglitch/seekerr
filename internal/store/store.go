@@ -185,6 +185,10 @@ type Item struct {
 	Ratings media.Ratings `json:"ratings"`
 	// InLibrary tells if this or a later import added the title or found it in the library.
 	InLibrary bool `json:"inLibrary"`
+	// Times is how many imports had this result for the title, in the same list. Since is the first one.
+	// The other fields are of the newest one.
+	Times int       `json:"times"`
+	Since time.Time `json:"since"`
 
 	// These are saved once for each title, and can be unknown.
 	Poster   string   `json:"poster"`

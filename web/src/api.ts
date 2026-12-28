@@ -78,6 +78,9 @@ export type Item = {
   reason: string
   /** This or a later import added it, or found it in the library. */
   inLibrary: boolean
+  /** How many imports had this result for the title in this list, and the first one. */
+  times: number
+  since: string
   ratings: Record<string, number>
   poster: string
   overview: string
@@ -142,6 +145,8 @@ export const api = {
   test: (name: string, changes: Record<string, Value | null>) =>
     call<Connection>("POST", "connections/test", { name, changes }),
   runs: () => call<Run[]>("GET", "runs"),
+  /** clear removes every import from the history. */
+  clear: () => call<null>("DELETE", "runs"),
   items: (query: Query) =>
     call<{ total: number; items: Item[] }>(
       "GET",

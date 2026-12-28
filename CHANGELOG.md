@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A button to clear the history, which asks first.
+
+### Changed
+
+- The history shows a title once for each list and result, with the newest import and how many times it happened. Before,
+  every import repeated it. Choose the date of an import to see all of its titles.
+
 ## [2.2.0] - 2026-12-28
 
 ### Added
