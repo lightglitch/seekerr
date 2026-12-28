@@ -301,7 +301,7 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
         <AddButton item={props.item} brief />
       </div>
     </TableCell>
-    <TableCell class="whitespace-normal sm:min-w-44">
+    <TableCell class="whitespace-normal sm:min-w-36">
       {server(props.item.reason)}
     </TableCell>
     <TableCell class="min-w-32 whitespace-normal">
