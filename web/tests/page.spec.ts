@@ -568,7 +568,7 @@ test("the schedule needs no cron", async ({ page }) => {
 
   await often.selectOption("Every few hours")
   await card.getByLabel("Hours between imports").selectOption("6")
-  await wanted("0 */6 * * *")
+  await wanted("25 */6 * * *")
   await often.selectOption("Every day")
   await card.getByLabel("Time").fill("06:30")
   await wanted("30 6 * * *")

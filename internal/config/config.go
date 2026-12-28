@@ -90,7 +90,7 @@ type List struct {
 
 // Every setting that can come from an environment variable needs a default, even an empty one.
 var defaults = map[string]any{
-	"cron":              "0 */2 * * *",
+	"cron":              "25 */2 * * *", // not on the hour, when the search of Sonarr is often too busy
 	"logger.level":      "info",
 	"logger.timeFormat": "",
 	"logger.file":       "",
