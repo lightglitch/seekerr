@@ -87,6 +87,7 @@ export type Item = {
 
 export type Query = {
   run: number
+  type: string
   list: string
   outcome: string
   text: string

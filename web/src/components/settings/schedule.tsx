@@ -120,7 +120,8 @@ export const Schedule = (props: { draft: Draft }) => {
   const choose = (kind: string) => {
     const at = time()
     setCustom(kind === "custom")
-    if (kind === "hours") set({ kind, every: "2", minute: "0" })
+    // Not on the hour, when the search of Sonarr is often too busy.
+    if (kind === "hours") set({ kind, every: "2", minute: "25" })
     if (kind === "days") set({ kind, time: at })
     if (kind === "week") set({ kind, time: at, days: [1, 2, 3, 4, 5] })
   }

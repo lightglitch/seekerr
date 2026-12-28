@@ -35,9 +35,12 @@ Le fichier contient vos clés, ne le partagez donc pas.
 
 | `cron` | Quand |
 | --- | --- |
-| `0 */2 * * *` | Toutes les deux heures, la valeur par défaut |
+| `25 */2 * * *` | Toutes les deux heures, à la minute 25, la valeur par défaut |
 | `30 6 * * *` | Tous les jours à 6:30 |
 | `0 20 * * 5` | Tous les vendredis à 20:00 |
+
+Choisissez une autre minute que 0. Beaucoup de programmes utilisent la recherche de Sonarr à l’heure pile, et elle échoue
+souvent à ce moment-là.
 
 Avec Docker, la variable `TZ` définit le fuseau horaire.
 

@@ -34,9 +34,11 @@ The file has your keys, so do not share it.
 
 | `cron` | When |
 | --- | --- |
-| `0 */2 * * *` | Every two hours, the default |
+| `25 */2 * * *` | Every two hours, at 25 minutes past, the default |
 | `30 6 * * *` | Every day at 6:30 |
 | `0 20 * * 5` | Every Friday at 20:00 |
+
+Choose a minute that is not 0. Many programs use the search of Sonarr exactly on the hour, and it often fails then.
 
 With Docker, the `TZ` variable sets the time zone.
 

@@ -51,8 +51,8 @@ Les 100 dernières importations, et ce qui est arrivé à chaque titre.
 
 ![L’historique, avec un tableau de titres](../images/history.png)
 
-Choisissez la date d’une importation pour ne voir que ses titres. Vous pouvez aussi chercher un titre, et filtrer par résultat ou
-par liste.
+Choisissez la date d’une importation pour ne voir que ses titres. Vous pouvez aussi chercher un titre, et filtrer par type (films ou
+séries), par résultat ou par liste.
 
 | Résultat | Signification |
 | --- | --- |

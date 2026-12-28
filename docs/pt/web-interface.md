@@ -49,7 +49,8 @@ As últimas 100 importações, e o que aconteceu a cada título.
 
 ![O histórico, com uma tabela de títulos](../images/history.png)
 
-Escolha a data de uma importação para ver só os seus títulos. Também pode procurar por título, e filtrar por resultado ou lista.
+Escolha a data de uma importação para ver só os seus títulos. Também pode procurar por título, e filtrar por tipo (filmes ou
+séries), resultado ou lista.
 
 | Resultado | Significado |
 | --- | --- |

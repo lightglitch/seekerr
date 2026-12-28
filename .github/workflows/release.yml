@@ -17,6 +17,9 @@ jobs:
     - uses: actions/checkout@v7
     - name: Set env
       run: echo "RELEASE_VERSION=${GITHUB_REF#refs/*/}" >> $GITHUB_ENV
+    # Before anything is published, because it fails when the changelog does not have the version.
+    - name: Release notes
+      run: sh scripts/release-notes.sh "$RELEASE_VERSION" > "$RUNNER_TEMP/notes.md"
     - name: Unshallow Fetch
       run: git fetch --prune --unshallow
 
@@ -32,7 +35,7 @@ jobs:
       uses: goreleaser/goreleaser-action@v7
       with:
         version: "~> v2"
-        args: release
+        args: release --release-notes=${{ runner.temp }}/notes.md
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

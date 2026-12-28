@@ -35,9 +35,12 @@ O `cron` tem o minuto, a hora, o dia do mês, o mês e o dia da semana:
 
 | `cron` | Quando |
 | --- | --- |
-| `0 */2 * * *` | A cada duas horas, o valor predefinido |
+| `25 */2 * * *` | A cada duas horas, aos 25 minutos, o valor predefinido |
 | `30 6 * * *` | Todos os dias às 6:30 |
 | `0 20 * * 5` | Todas as sextas-feiras às 20:00 |
+
+Escolha um minuto diferente de 0. Muitos programas usam a pesquisa do Sonarr exatamente à hora certa, e nessa altura ela
+falha muitas vezes.
 
 Com o Docker, a variável `TZ` define o fuso horário.
 

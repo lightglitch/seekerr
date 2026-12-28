@@ -4,7 +4,7 @@
 # file: services.radarr.apiKey is SEEKERR_SERVICES_RADARR_APIKEY.
 
 # When "seekerr cron" imports: minute, hour, day of the month, month and day of the week.
-cron: "0 */2 * * *"
+cron: "25 */2 * * *"
 
 # A page to follow the imports and change the settings, served by "seekerr cron". It has no sign-in: everybody who can open it
 # can start imports and change settings, so use it only in a network that you trust.

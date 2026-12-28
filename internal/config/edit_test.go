@@ -149,7 +149,7 @@ func TestExampleFilesCanBeEdited(t *testing.T) {
 		words := func(text string) []string {
 			return strings.Fields(strings.NewReplacer(`"`, "", ",", " ", "[", "[ ").Replace(text))
 		}
-		old := words(strings.Replace(string(before), "0 */2 * * *", "1 2 3 4 *", 1))
+		old := words(strings.NewReplacer("25 */2 * * *", "1 2 3 4 *", "0 */2 * * *", "1 2 3 4 *").Replace(string(before)))
 		if got := words(after); !slices.Equal(got, old) {
 			t.Errorf("%s changed:\n%s", path, after)
 		}

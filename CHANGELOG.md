@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-28
+
+### Added
+
+- The history can show only movies or only series, and has a column with the genres.
+
+### Changed
+
+- Imports start at 25 minutes past the hour by default, because the search of Sonarr often fails exactly on the hour.
+  A schedule in the configuration file stays the same.
+
 ## [2.1.0] - 2026-12-27
 
 ### Added
@@ -101,6 +112,7 @@ Configuration files of version 1 still work, but some defaults changed: read [ho
 - API keys and webhooks no longer appear in the log when a call fails.
 - OMDb is called over HTTPS.
 
-[Unreleased]: https://github.com/lightglitch/seekerr/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/lightglitch/seekerr/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/lightglitch/seekerr/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/lightglitch/seekerr/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/lightglitch/seekerr/compare/v1.0.8...v2.0.0

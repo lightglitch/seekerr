@@ -36,5 +36,5 @@ archives:
       - config/seekerr.sample.yaml
 checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
-changelog:
-  disable: true
+# The text of the release comes from CHANGELOG.md, with --release-notes. Do not set "changelog.disable",
+# because it ignores that text too.

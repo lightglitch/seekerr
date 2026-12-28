@@ -137,6 +137,21 @@ export function scores(
   })
 }
 
+/** MDBList and OMDb have other names for these genres, and Seekerr keeps both for the rules. */
+const sameGenre: Record<string, string[]> = {
+  "Sci-Fi": ["Science Fiction"],
+  "Film-Noir": ["Film Noir"],
+  "Game-Show": ["Game Show"],
+  "Reality-TV": ["Reality", "Reality TV"],
+  "Talk-Show": ["Talk", "Talk Show"]
+}
+
+/** genres is a line such as "Crime, Drama, Music", with every genre once. */
+export const genres = (item: Item) =>
+  item.genres
+    .filter((name) => !sameGenre[name]?.some((n) => item.genres.includes(n)))
+    .join(", ")
+
 /** facts is a line such as "Movie, 1 h 45 min, Drama, Crime". */
 export function facts(item: Item) {
   const hours = Math.floor(item.runtime / 60)
@@ -144,7 +159,7 @@ export function facts(item: Item) {
   return [
     item.type === "movie" ? t("Movie") : t("Series"),
     ...(item.runtime ? [length] : []),
-    ...item.genres
+    ...(item.genres.length ? [genres(item)] : [])
   ].join(", ")
 }
 
