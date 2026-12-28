@@ -82,5 +82,7 @@ table in `docs/lists.md` and the sample configuration.
 ## Conventions
 
 - The documentation for users is in `docs`, in Markdown. `web/docs.ts` makes pages of it for the web page, with the menu from the table in `docs/README.md`. When a page or setting changes, change it there too, also in `docs/pt` (European Portuguese) and `docs/fr`. They use the names of buttons from `web/src/locales`. A page without a translation is shown in English. Its pictures come from sample data, never from a real configuration.
+- Before a tag, `CHANGELOG.md` needs a part with that version and its link at the end. `scripts/release-notes.sh` puts it on
+  the page of the release, and the release stops without it.
 - Conventional Commits: summary on the first line, details below. No co-author trailers.
 - Everything in English, except the translations. New behaviour and fixes need a test. Add user-facing changes to `CHANGELOG.md`.
