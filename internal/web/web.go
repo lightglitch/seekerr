@@ -239,6 +239,7 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request) {
 	}
 	query := store.Query{
 		Run: int64(number("run")), List: form.Get("list"), Outcome: form.Get("outcome"), Text: form.Get("text"),
+		Type:  media.Type(form.Get("type")),
 		Limit: min(max(number("limit"), 1), 200), Offset: number("offset"),
 	}
 	answer := struct {

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"github.com/lightglitch/seekerr/v2/internal/media"
 )
 
 // LastRun returns the ID of the newest import, or 0.
@@ -64,6 +66,7 @@ func (s *DB) Runs() ([]Run, error) {
 type Query struct {
 	ID, Run             int64
 	List, Outcome, Text string
+	Type                media.Type
 	Limit, Offset       int
 }
 
@@ -71,8 +74,9 @@ type Query struct {
 func (s *DB) Items(q Query) (items []Item, total int, err error) {
 	const where = ` FROM items JOIN runs ON runs.id = items.run LEFT JOIN titles ON titles.key = items.key
 		WHERE (?1 = 0 OR run = ?1) AND (?2 = '' OR list = ?2) AND (?3 = '' OR outcome = ?3)
-		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0) AND (?5 = 0 OR items.id = ?5)`
-	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text, q.ID).Scan(&total); err != nil {
+		AND (?4 = '' OR instr(lower(title), lower(?4)) > 0) AND (?5 = 0 OR items.id = ?5)
+		AND (?6 = '' OR type = ?6)`
+	if err := s.db.QueryRow("SELECT COUNT(*)"+where, q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	items, err = collect(s.db, func(scan func(...any) error) (i Item, err error) {
@@ -92,7 +96,7 @@ func (s *DB) Items(q Query) (items []Item, total int, err error) {
 		COALESCE(poster, ''), COALESCE(overview, ''), COALESCE(genres, ''), COALESCE(runtime, 0),
 		EXISTS (SELECT 1 FROM items other WHERE other.key = items.key AND other.key <> '' AND other.run >= items.run
 			AND other.outcome IN ('added', 'existing'))`+where+
-		" ORDER BY run DESC, items.id LIMIT ?6 OFFSET ?7", q.Run, q.List, q.Outcome, q.Text, q.ID, q.Limit, q.Offset)
+		" ORDER BY run DESC, items.id LIMIT ?7 OFFSET ?8", q.Run, q.List, q.Outcome, q.Text, q.ID, q.Type, q.Limit, q.Offset)
 	return items, total, err
 }
 

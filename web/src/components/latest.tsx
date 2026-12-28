@@ -22,6 +22,7 @@ export const Latest = (props: { runs: Run[] }) => {
   const items = createDeferred(async () => {
     void props.runs // a new import can have new titles
     const found = await api.items({
+      type: "",
       run: 0,
       list: "",
       outcome: "added",

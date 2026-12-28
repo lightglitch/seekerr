@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow
 } from "~/components/ui/table"
-import { scores, counts, date, duration, outcomes } from "~/format"
+import { scores, counts, date, duration, genres, outcomes } from "~/format"
 import { t } from "~/i18n"
 import { server } from "~/server"
 
@@ -124,19 +124,21 @@ const Items = (props: {
   run: number
   onRun: (id: number) => void
 }) => {
+  const [type, setType] = createSignal("")
   const [list, setList] = createSignal("")
   const [outcome, setOutcome] = createSignal("")
   const [text, setText] = createSignal("")
   const [open, setOpen] = createSignal<Item>()
   // Every other filter starts again on the first page.
   const [page, setPage] = createSignal(() => {
-    void [props.run, list(), outcome(), text()]
+    void [props.run, type(), list(), outcome(), text()]
     return 0
   })
   const found = createDeferred(() => {
     void props.runs // a new import has new items
     return api.items({
       run: props.run,
+      type: type(),
       list: list(),
       outcome: outcome(),
       text: text(),
@@ -155,6 +157,13 @@ const Items = (props: {
           aria-label={t("Title")}
           value={text()}
           onValueChange={(value: string) => setText(value)}
+        />
+        <Choice
+          label={t("Type")}
+          every={t("Movies and series")}
+          options={{ movie: t("Movies"), series: t("Series|many") }}
+          value={type()}
+          onChange={setType}
         />
         <Choice
           label={t("Result")}
@@ -183,6 +192,7 @@ const Items = (props: {
               <TableHead>{t("Title")}</TableHead>
               <TableHead>{t("Result")}</TableHead>
               <TableHead>{t("Reason")}</TableHead>
+              <TableHead>{t("Genres")}</TableHead>
               <TableHead>{t("Ratings")}</TableHead>
               <TableHead>{t("List")}</TableHead>
               <TableHead>{t("Import")}</TableHead>
@@ -193,7 +203,7 @@ const Items = (props: {
               each={found().items}
               fallback={
                 <TableRow>
-                  <TableCell colspan={6} class="text-muted-foreground">
+                  <TableCell colspan={7} class="text-muted-foreground">
                     {t("Nothing matches.")}
                   </TableCell>
                 </TableRow>
@@ -261,13 +271,20 @@ const ItemRow = (props: { item: Item; onOpen: () => void }) => (
         <AddButton item={props.item} brief />
       </div>
     </TableCell>
-    <TableCell class="whitespace-normal">{server(props.item.reason)}</TableCell>
+    <TableCell class="whitespace-normal sm:min-w-44">
+      {server(props.item.reason)}
+    </TableCell>
+    <TableCell class="min-w-32 whitespace-normal">
+      {genres(props.item)}
+    </TableCell>
     <TableCell class="min-w-52 whitespace-normal max-sm:basis-full">
       {scores(props.item).length > 0 && <Scores item={props.item} brief />}
     </TableCell>
     <TableCell>
       <ListName name={props.item.list} />
     </TableCell>
-    <TableCell>{date(props.item.started)}</TableCell>
+    <TableCell class="whitespace-normal sm:min-w-34">
+      {date(props.item.started)}
+    </TableCell>
   </TableRow>
 )

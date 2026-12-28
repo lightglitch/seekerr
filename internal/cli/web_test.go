@@ -236,6 +236,19 @@ func TestWebImports(t *testing.T) {
 	}
 }
 
+func TestWebItemsOfOneType(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A", "Movie B"}
+	s := w.site(t, w.configure(t, feedList))
+	s.start(`{"dryRun":true}`)
+	for kind, want := range map[string]int{"": 2, "movie": 2, "series": 0} {
+		var items struct{ Total int }
+		if s.get("/api/items?list=feed&text=movie&limit=1&type="+kind, &items); items.Total != want {
+			t.Errorf("%q: got %d, want %d", kind, items.Total, want)
+		}
+	}
+}
+
 func TestWebDescribesTitles(t *testing.T) {
 	w := newWorld(t)
 	w.feed = []string{"Movie A", "Movie B", "Movie C"}

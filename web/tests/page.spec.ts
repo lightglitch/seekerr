@@ -1162,3 +1162,27 @@ test("the documentation starts with the goal of Seekerr", async ({ page }) => {
   ).toBeVisible()
   await expect(article.getByRole("link", { name: "Lists" })).toBeVisible()
 })
+
+test("the history has genres, and a filter for movies or series", async ({
+  page
+}) => {
+  await page.goto("/#history")
+  await expect(page.getByRole("columnheader", { name: "Genres" })).toBeVisible()
+  await expect(row(page, "About Movie A").first()).toContainText("Drama, Crime")
+  const type = page.getByRole("combobox", { name: "Type" })
+  const total = page.getByText(/in total$/)
+  const count = async () =>
+    Number((await total.textContent())!.match(/(\d+) in/)![1])
+  const every = await count()
+  await type.selectOption("Series")
+  await expect(page.getByRole("button", { name: "About Movie A" })).toHaveCount(
+    0
+  )
+  await expect.poll(count).toBeLessThan(every)
+  const series = await count()
+  await type.selectOption("Movies")
+  await expect(
+    page.getByRole("button", { name: "About Movie A" }).first()
+  ).toBeVisible()
+  await expect.poll(async () => (await count()) + series).toBe(every)
+})

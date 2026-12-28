@@ -48,7 +48,8 @@ The last 100 imports, and what happened to each title.
 
 ![The history, with a table of titles](images/history.png)
 
-Choose the date of an import to only see its titles. You can also search by title, and filter by result or list.
+Choose the date of an import to only see its titles. You can also search by title, and filter by type (movies or series),
+result or list.
 
 | Result | Meaning |
 | --- | --- |

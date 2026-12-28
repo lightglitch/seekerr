@@ -104,6 +104,8 @@ func TestItems(t *testing.T) {
 		{Query{Run: newest, Limit: 10, Offset: 2}, 1, 3},
 		{Query{Run: newest, Outcome: "rejected", Limit: 1}, 1, 2},
 		{Query{List: "b", Limit: 10}, 0, 0},
+		{Query{Run: newest, Type: media.Movie, Limit: 10}, 3, 3},
+		{Query{Type: media.Series, Limit: 10}, 0, 0},
 		{Query{Run: newest, Text: "0% o", Limit: 10}, 1, 1},
 		{Query{Text: "%", List: "a", Limit: 1000}, maxRuns, maxRuns},
 	} {
@@ -121,6 +123,18 @@ func TestItems(t *testing.T) {
 func TestPath(t *testing.T) {
 	if got := Path("config/seekerr.bk.yaml"); got != "config/seekerr.bk.db" {
 		t.Errorf("got %s", got)
+	}
+}
+
+func TestItemsOfOneType(t *testing.T) {
+	db := open(t, filepath.Join(t.TempDir(), "x.db"))
+	items := []Item{{Type: media.Movie, Title: "x"}, {Type: media.Series, Title: "y"}, {Type: media.Movie, Title: "z"}}
+	if err := db.AddRun(Run{Lists: []ListRun{{Name: "a", Items: items}}}); err != nil {
+		t.Fatal(err)
+	}
+	found, total, err := db.Items(Query{Type: media.Series, Limit: 10})
+	if err != nil || total != 1 || len(found) != 1 || found[0].Title != "y" {
+		t.Errorf("got %+v of %d, %v", found, total, err)
 	}
 }
 
