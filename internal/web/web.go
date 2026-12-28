@@ -94,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) { reply(w, s.App.Connections(r.Context())) })
 	mux.HandleFunc("POST /api/connections/test", s.test)
 	mux.HandleFunc("GET /api/runs", s.runs)
+	mux.HandleFunc("DELETE /api/runs", s.clear)
 	mux.HandleFunc("GET /api/items", s.items)
 	mux.HandleFunc("POST /api/items/add", s.add)
 	mux.HandleFunc("POST /api/import", s.start)
@@ -229,6 +230,17 @@ func (s *Server) runs(w http.ResponseWriter, _ *http.Request) {
 		runs = append(runs, found...)
 	}
 	reply(w, runs)
+}
+
+// clear removes the history.
+func (s *Server) clear(w http.ResponseWriter, _ *http.Request) {
+	if s.Store != nil {
+		if err := s.Store.Clear(); err != nil {
+			fail(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	reply(w, nil)
 }
 
 func (s *Server) items(w http.ResponseWriter, r *http.Request) {

@@ -48,8 +48,13 @@ The last 100 imports, and what happened to each title.
 
 ![The history, with a table of titles](images/history.png)
 
+Every import checks the same titles again. A title with the same result in the same list has one row, with the newest import,
+and how many times it happened. When the result changes, there is a new row.
+
 Choose the date of an import to only see its titles. You can also search by title, and filter by type (movies or series),
 result or list.
+
+**Clear history** removes all imports and their results, also from the status page. It does not change Radarr or Sonarr.
 
 | Result | Meaning |
 | --- | --- |

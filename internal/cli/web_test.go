@@ -227,12 +227,32 @@ func TestWebImports(t *testing.T) {
 		Items []store.Item
 	}
 	s.get("/api/items?list=feed&text=movie&limit=1", &items)
-	if items.Total != 4 || len(items.Items) != 1 {
+	if items.Total != 3 || len(items.Items) != 1 { // Movie B was rejected twice
 		t.Errorf("got %+v", items)
 	}
 	s.get("/api/items?outcome=added&limit=10", &items)
 	if items.Total != 1 || items.Items[0].Title != "Movie A" || items.Items[0].Ratings.Imdb != 8 {
 		t.Errorf("got %+v", items)
+	}
+}
+
+func TestWebClearsTheHistory(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	s := w.site(t, w.configure(t, feedList))
+	s.start(`{"dryRun":true}`)
+	if status, _ := s.call("DELETE", "/api/runs", "", "Origin", "https://evil.example"); status != http.StatusForbidden {
+		t.Errorf("another website got %d", status)
+	}
+	var runs []store.Run
+	if s.get("/api/runs", &runs); len(runs) != 1 {
+		t.Fatalf("got %+v", runs)
+	}
+	if status, body := s.call("DELETE", "/api/runs", ""); status != http.StatusOK {
+		t.Errorf("got %d %s", status, body)
+	}
+	if s.get("/api/runs", &runs); len(runs) != 0 {
+		t.Errorf("got %+v", runs)
 	}
 }
 

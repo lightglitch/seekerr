@@ -67,13 +67,13 @@ test("imports and history", async ({ page }) => {
 
   await open(page, "History")
   const total = page.getByText("in total")
-  await expect(total).toHaveText("Page 1 of 4, 156 in total")
+  await expect(total).toHaveText("Page 1 of 3, 138 in total")
   await page.getByRole("button", { name: "Next" }).click()
-  await expect(total).toHaveText("Page 2 of 4, 156 in total")
+  await expect(total).toHaveText("Page 2 of 3, 138 in total")
   await page
     .getByRole("searchbox", { name: "Title" })
     .pressSequentially("movie a")
-  await expect(total).toHaveText("Page 1 of 1, 6 in total")
+  await expect(total).toHaveText("Page 1 of 1, 5 in total")
   await page.getByRole("combobox", { name: "Result" }).selectOption("added")
   await expect(total).toHaveText("Page 1 of 1, 1 in total")
 
@@ -1185,4 +1185,42 @@ test("the history has genres, and a filter for movies or series", async ({
     page.getByRole("button", { name: "About Movie A" }).first()
   ).toBeVisible()
   await expect.poll(async () => (await count()) + series).toBe(every)
+})
+
+test("the history does not repeat titles", async ({ page }) => {
+  await page.goto("/#history")
+  await page.getByRole("searchbox", { name: "Title" }).fill("Movie A")
+  await page.getByRole("combobox", { name: "List" }).selectOption("feed")
+  await page.getByRole("combobox", { name: "Result" }).selectOption("rejected")
+  const rows = page.getByRole("row", { name: /^About Movie A / })
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText(/\d+ times since/)
+  // One import has it once.
+  await page.locator("button[aria-pressed]").first().click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).not.toContainText("times since")
+})
+
+// The last test, because the others need the history.
+test("the history can be cleared", async ({ page }) => {
+  await page.goto("/#history")
+  const clear = page.getByRole("button", { name: "Clear history" })
+  const question = page.getByRole("alertdialog")
+  await clear.click()
+  await expect(question).toContainText("What was added stays")
+  await question.getByRole("button", { name: "Cancel" }).click()
+  await expect(question).toBeHidden()
+  await expect(page.getByText(/in total$/)).toBeVisible()
+
+  await clear.click()
+  await question.getByRole("button", { name: "Clear history" }).click()
+  await expect(page.getByText("There are no imports yet.")).toBeVisible()
+  await expect(question).toBeHidden()
+
+  // The page still works, and the next import starts a new history.
+  await open(page, "Status")
+  await page.getByRole("button", { name: "Dry run of all lists" }).click()
+  await open(page, "History")
+  await expect(page.getByText(/in total$/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/times since/)).toHaveCount(0)
 })

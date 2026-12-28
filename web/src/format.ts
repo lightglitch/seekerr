@@ -9,6 +9,14 @@ const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" })
 
 export const date = (text: string) => dates.format(new Date(text))
 
+const days = new Intl.DateTimeFormat(locale, {
+  month: "short",
+  day: "numeric"
+})
+
+/** day has no year, for dates of the last weeks. */
+export const day = (text: string) => days.format(new Date(text))
+
 /** ago returns "5 minutes ago" or "in 2 hours". */
 export function ago(text: string, now = Date.now()) {
   const seconds = (new Date(text).getTime() - now) / 1000

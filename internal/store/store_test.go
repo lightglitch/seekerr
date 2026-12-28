@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,7 @@ func history(t *testing.T, start time.Time) *DB {
 	t.Helper()
 	db := open(t, filepath.Join(t.TempDir(), "a.db"))
 	item := func(title, outcome string) Item {
-		return Item{Type: media.Movie, Title: title, Year: 2020, Imdb: "tt1", Outcome: outcome, Reason: "why", Ratings: media.Ratings{Imdb: 7.5}}
+		return Item{Type: media.Movie, Title: title, Year: 2020, Imdb: "tt" + title[:1], Outcome: outcome, Reason: "why", Ratings: media.Ratings{Imdb: 7.5}}
 	}
 	for i := range maxRuns + 5 {
 		err := db.AddRun(Run{Started: start.Add(time.Duration(i) * time.Hour), Finished: start, DryRun: i%2 == 1, Problems: []string{"list b: broken"}, Lists: []ListRun{
@@ -99,7 +100,7 @@ func TestItems(t *testing.T) {
 		query        Query
 		items, total int
 	}{
-		{Query{Limit: 10}, 10, 3 * maxRuns}, // the items of old imports are gone too
+		{Query{Limit: 10}, 3, 3}, // every import has the same ones
 		{Query{Run: newest, Limit: 10}, 3, 3},
 		{Query{Run: newest, Limit: 10, Offset: 2}, 1, 3},
 		{Query{Run: newest, Outcome: "rejected", Limit: 1}, 1, 2},
@@ -107,7 +108,7 @@ func TestItems(t *testing.T) {
 		{Query{Run: newest, Type: media.Movie, Limit: 10}, 3, 3},
 		{Query{Type: media.Series, Limit: 10}, 0, 0},
 		{Query{Run: newest, Text: "0% o", Limit: 10}, 1, 1},
-		{Query{Text: "%", List: "a", Limit: 1000}, maxRuns, maxRuns},
+		{Query{Text: "%", List: "a", Limit: 1000}, 1, 1},
 	} {
 		items, total, err := db.Items(test.query)
 		if err != nil || len(items) != test.items || total != test.total {
@@ -115,8 +116,69 @@ func TestItems(t *testing.T) {
 		}
 	}
 	items, _, _ := db.Items(Query{Run: newest, Limit: 1})
-	if i := items[0]; i.Title != "50% Off" || i.List != "a" || i.Ratings.Imdb != 7.5 || i.Imdb != "tt1" || i.Reason != "why" || i.Run != newest || i.Started.IsZero() {
+	if i := items[0]; i.Title != "50% Off" || i.List != "a" || i.Ratings.Imdb != 7.5 || i.Imdb != "tt5" || i.Reason != "why" || i.Run != newest || i.Started.IsZero() {
 		t.Errorf("got %+v", i)
+	}
+}
+
+func TestItemsAreNotRepeated(t *testing.T) {
+	start := time.UnixMilli(1_700_000_000_000)
+	db := open(t, filepath.Join(t.TempDir(), "a.db"))
+	at := func(hours int) time.Time { return start.Add(time.Duration(hours) * time.Hour) }
+	near := Item{Type: media.Movie, Title: "x", Imdb: "tt1", Outcome: "near miss", Reason: "old"}
+	unknown := Item{Type: media.Series, Title: "no ID", Outcome: "failed"}
+	newer, added, other := near, near, unknown
+	newer.Reason, added.Outcome, other.Title = "new", "added", "another"
+	for i, lists := range [][]ListRun{
+		{{Name: "a", Items: []Item{near, unknown}}},
+		{{Name: "a", Items: []Item{near, unknown, other}}, {Name: "b", Items: []Item{near}}},
+		{{Name: "a", Items: []Item{newer}}},
+		{{Name: "a", Items: []Item{added}}},
+	} {
+		if err := db.AddRun(Run{Started: at(i), Lists: lists}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, total, err := db.Items(Query{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, i := range items {
+		got = append(got, fmt.Sprint(i.List, " ", i.Title, " ", i.Outcome, " ", i.Reason, " ", i.Times, " ", i.Since.Sub(start).Hours(), "-", i.Started.Sub(start).Hours()))
+	}
+	want := []string{"a x added old 1 3-3", "a x near miss new 3 0-2", "a no ID failed  2 0-1", "a another failed  1 1-1", "b x near miss old 1 1-1"}
+	if total != len(want) || !slices.Equal(got, want) {
+		t.Errorf("got %d: %q", total, got)
+	}
+	if one, _, err := db.Items(Query{Run: 1, Text: "x", Limit: 10}); err != nil || len(one) != 1 || one[0].Times != 1 || one[0].Reason != "old" {
+		t.Errorf("one import: got %+v, %v", one, err)
+	}
+}
+
+func TestClear(t *testing.T) {
+	db := history(t, time.Now())
+	if err := db.Save(map[string]any{"words": "kept"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"runs", "lists", "items", "titles"} {
+		var rows int
+		if err := db.db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&rows); err != nil || rows != 0 {
+			t.Errorf("%s has %d rows, %v", table, rows, err)
+		}
+	}
+	var words string
+	if err := db.Load(map[string]any{"words": &words}); err != nil || words != "kept" {
+		t.Errorf("got %q, %v", words, err)
+	}
+	if err := db.AddRun(Run{}); err != nil { // the page sees that it is a new one
+		t.Fatal(err)
+	}
+	if last, err := db.LastRun(); err != nil || last != maxRuns+6 {
+		t.Errorf("got the import %d, %v", last, err)
 	}
 }
 
@@ -153,16 +215,16 @@ func TestTitlesAreSavedOnce(t *testing.T) {
 	add(full, series, Item{Type: media.Movie, Title: "no ID", Overview: "lost"})
 	add(movie) // without details, which must not remove the ones from before
 	items, _, err := db.Items(Query{Limit: 10})
-	if err != nil || len(items) != 4 {
+	if err != nil || len(items) != 3 {
 		t.Fatalf("got %+v, %v", items, err)
 	}
-	for _, i := range []Item{items[0], items[1]} {
+	for _, i := range items[:1] {
 		if i.Overview != "Story" || i.Poster != "https://p" || fmt.Sprint(i.Genres) != "[Drama Crime]" || i.Runtime != 90 {
 			t.Errorf("got %+v", i)
 		}
 	}
-	if items[2].Overview != "Other" || items[3].Overview != "" || items[3].Genres == nil {
-		t.Errorf("got %+v", items[2:])
+	if items[1].Overview != "Other" || items[2].Overview != "" || items[2].Genres == nil {
+		t.Errorf("got %+v", items[1:])
 	}
 	for range maxRuns {
 		add(series)
@@ -183,18 +245,20 @@ func TestItemsInTheLibrary(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	items, _, err := db.Items(Query{Limit: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got []bool
-	for _, i := range items {
-		got = append(got, i.InLibrary)
+	for run := 3; run > 0; run-- {
+		items, _, err := db.Items(Query{Run: int64(run), Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range items {
+			got = append(got, i.InLibrary)
+		}
 	}
 	if fmt.Sprint(got) != "[false true true false false]" {
 		t.Errorf("got %v", got)
 	}
-	if one, total, err := db.Items(Query{ID: items[3].ID, Limit: 10}); err != nil || total != 1 || one[0].Imdb != "tt2" {
+	if one, total, err := db.Items(Query{ID: 2, Limit: 10}); err != nil || total != 1 || one[0].Imdb != "tt2" {
 		t.Errorf("got %+v, %v", one, err)
 	}
 }

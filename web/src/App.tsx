@@ -85,6 +85,17 @@ export const App = () => {
   const start = (list: string, dryRun: boolean) =>
     void act(api.start(list, dryRun))
 
+  /** clear returns what went wrong, for the question that is still open. */
+  const clear = async () => {
+    try {
+      await api.clear()
+    } catch (error) {
+      return message(error)
+    }
+    void poll()
+    return ""
+  }
+
   // The settings need the new file, or it looks like somebody else changed it.
   const upgrade = () => act(api.upgrade().then(draft.load))
 
@@ -187,6 +198,7 @@ export const App = () => {
                           <HistoryPage
                             runs={runs()}
                             lists={now().lists.map((list) => list.name)}
+                            onClear={clear}
                           />
                         </Match>
                         <Match when={page() === "docs"}>
