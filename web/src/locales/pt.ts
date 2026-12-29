@@ -269,6 +269,11 @@ export const pt = {
   "Series|many": "Séries",
   "Movies and series": "Filmes e séries",
   "Not saved": "Não guardado",
+  Disabled: "Desativada",
+  Enabled: "Ativada",
+  "Imports skip a disabled list. Its settings stay here.":
+    "As importações ignoram uma lista desativada. As suas definições ficam aqui.",
+  "Import the list {list}": "Importar a lista {list}",
   "No address": "Sem endereço",
   "Unknown type": "Tipo desconhecido",
   "Own filter": "Filtro próprio",
@@ -511,6 +516,8 @@ export const pt = {
   "only near misses can be added": "só podem ser adicionados os quase aceites",
   "the list {list} no longer exists, so its settings are unknown":
     "a lista {list} já não existe, por isso as suas definições são desconhecidas",
+  "the list {list} is disabled": "a lista {list} está desativada",
+  "all lists are disabled": "todas as listas estão desativadas",
   "there is no list with that name": "não há nenhuma lista com esse nome",
   "this host name is not allowed, add it to web.hosts in the configuration":
     "este nome de servidor não é permitido, adicione-o a web.hosts na configuração",

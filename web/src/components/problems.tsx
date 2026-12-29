@@ -45,7 +45,8 @@ function current(runs: Run[], lists: List[]) {
   for (const text of newest?.problems ?? []) {
     if (!ofLists?.includes(text)) add(newest!, text)
   }
-  for (const { name } of lists) {
+  for (const { name, enabled } of lists) {
+    if (!enabled) continue // it has no next import that could solve them
     const last = lastOf(runs, name)
     const text = last && about(name, last.list.error)
     if (text && last.run.problems?.includes(text)) add(last.run, text)

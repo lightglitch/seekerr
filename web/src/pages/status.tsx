@@ -241,12 +241,20 @@ const ListRow = (props: {
   onStart: (list: string, dryRun: boolean) => void
 }) => {
   const last = createMemo(() => lastOf(props.runs, props.list.name))
-  const error = () => server(props.list.error || last()?.list.error || "")
+  const error = () =>
+    props.list.enabled
+      ? server(props.list.error || last()?.list.error || "")
+      : ""
   return (
     <TableRow>
       <TableCell>
         <div class="font-medium">
           <ListName name={props.list.name} />
+          <Show when={!props.list.enabled}>
+            <Badge variant="muted" class="ml-2">
+              {t("Disabled")}
+            </Badge>
+          </Show>
         </div>
         <div class="text-xs text-muted-foreground">
           {props.list.type}, {contents[props.list.media] ?? props.list.media}
@@ -275,7 +283,9 @@ const ListRow = (props: {
         <div class="flex md:justify-end">
           <ImportButtons
             list={props.list.name}
-            disabled={props.busy || props.list.error !== ""}
+            disabled={
+              props.busy || !props.list.enabled || props.list.error !== ""
+            }
             onStart={props.onStart}
           />
         </div>

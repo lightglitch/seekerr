@@ -22,6 +22,7 @@ import (
 	"github.com/lightglitch/seekerr/v2/internal/importer"
 	"github.com/lightglitch/seekerr/v2/internal/lists"
 	"github.com/lightglitch/seekerr/v2/internal/mdblist"
+	"github.com/lightglitch/seekerr/v2/internal/media"
 	"github.com/lightglitch/seekerr/v2/internal/notify"
 	"github.com/lightglitch/seekerr/v2/internal/omdb"
 	"github.com/lightglitch/seekerr/v2/internal/store"
@@ -295,6 +296,40 @@ func TestKnownMoviesAreNotAdded(t *testing.T) {
 	w.excluded = `[{"movieTitle":"y","tmdbId":66}]`
 	results, _ := w.app(t, feedList).Run(t.Context(), importer.Options{})
 	expect(t, results, "feed:existing feed:excluded feed:added")
+}
+
+func TestDisabledLists(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	app := w.app(t, `
+  lists:
+    off: { type: rss, url: "URL/feed", enabled: false }
+    on: { type: rss, url: "URL/feed", enabled: true }
+`)
+	results, err := app.Run(t.Context(), importer.Options{DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, results, "on:would add")
+	if _, err := app.Run(t.Context(), importer.Options{List: "off", DryRun: true}); err == nil || err.Error() != "the list off is disabled" {
+		t.Errorf("got %v", err)
+	}
+	// A title from its history can still be added.
+	results, err = app.Run(t.Context(), importer.Options{List: "off", Pick: &media.Item{Type: media.Movie, Title: "Movie A", Year: 2020, Imdb: "tt65", Tmdb: 65}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect(t, results, "off:added")
+
+	// Without lists there is nothing to do or to tell.
+	sent := len(w.messages)
+	results, err = w.app(t, `
+  lists:
+    off: { type: rss, url: "URL/feed", enabled: false }
+`).Run(t.Context(), importer.Options{})
+	if err != nil || len(results) != 0 || len(w.messages) != sent {
+		t.Errorf("got %v, %v and %d messages", results, err, len(w.messages)-sent)
+	}
 }
 
 func TestInvalidRuleStopsOnlyItsList(t *testing.T) {

@@ -246,15 +246,46 @@ export const PickField = (
   )
 }
 
-export const SwitchField = (props: Common) => {
+/** switchedOn has the value of a switch. An unset one with "on" is on, as in Seekerr. */
+const switchedOn = (props: { draft: Draft; path: string; on?: boolean }) =>
+  (props.draft.get(props.path) ?? !!props.on) === true
+
+const turn = (
+  props: { draft: Draft; path: string; on?: boolean },
+  on: boolean
+) =>
+  // The file does not need the usual value.
+  props.draft.set(
+    props.path,
+    on && props.on && props.draft.saved(props.path) !== true ? null : on
+  )
+
+/** EnabledSwitch is the switch of a list, for places without room for its label. */
+export const EnabledSwitch = (props: {
+  draft: Draft
+  path: string
+  label: string
+}) => {
+  const of = () => ({ draft: props.draft, path: props.path, on: true })
+  return (
+    <Switch
+      aria-label={props.label}
+      checked={switchedOn(of())}
+      onCheckedChange={(on: boolean) => turn(of(), on)}
+    />
+  )
+}
+
+/** The switch is on without a value when "on" is set. */
+export const SwitchField = (props: Common & { on?: boolean }) => {
   const id = createUniqueId()
   return (
     <Field orientation="horizontal">
       <Switch
         id={id}
-        checked={props.draft.get(props.path) === true}
+        checked={switchedOn(props)}
         disabled={!!lock(props)}
-        onCheckedChange={(on: boolean) => props.draft.set(props.path, on)}
+        onCheckedChange={(on: boolean) => turn(props, on)}
       />
       <FieldContent>
         <FieldLabel for={id}>{props.label}</FieldLabel>

@@ -275,6 +275,11 @@ export const fr: Record<Text, string> = {
   "Series|many": "Séries",
   "Movies and series": "Films et séries",
   "Not saved": "Non enregistré",
+  Disabled: "Désactivée",
+  Enabled: "Activée",
+  "Imports skip a disabled list. Its settings stay here.":
+    "Les importations ignorent une liste désactivée. Ses paramètres restent ici.",
+  "Import the list {list}": "Importer la liste {list}",
   "No address": "Sans adresse",
   "Unknown type": "Type inconnu",
   "Own filter": "Filtre propre",
@@ -521,6 +526,8 @@ export const fr: Record<Text, string> = {
     "seuls les presque acceptés peuvent être ajoutés",
   "the list {list} no longer exists, so its settings are unknown":
     "la liste {list} n’existe plus, ses paramètres sont donc inconnus",
+  "the list {list} is disabled": "la liste {list} est désactivée",
+  "all lists are disabled": "toutes les listes sont désactivées",
   "there is no list with that name": "il n’y a pas de liste avec ce nom",
   "this host name is not allowed, add it to web.hosts in the configuration":
     "ce nom d’hôte n’est pas autorisé, ajoutez-le à web.hosts dans la configuration",

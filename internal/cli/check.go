@@ -60,6 +60,10 @@ func checkCommand(path *string) *cobra.Command {
 				checkNotifications(ctx, cfg, app, report)
 			}
 			for _, list := range app.Lists {
+				if list.Disabled {
+					say(out, "[off]   list %s is disabled", list.Name)
+					continue
+				}
 				example, err := checkList(ctx, app, connected, list)
 				if err == nil && example == "" {
 					say(out, "[warn]  list %s is empty", list.Name)

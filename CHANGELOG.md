@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Each list has a switch to disable it, or `enabled: false` in the configuration. Imports skip disabled lists, and their
+  settings stay. Lists without this setting are enabled, so nothing changes for existing configurations.
+
 ## [2.3.0] - 2026-12-28
 
 ### Added
