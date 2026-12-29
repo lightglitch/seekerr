@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The switch on the card of a list saves right away. Other changes that are not saved stay as they are.
+
 ## [2.4.0] - 2026-12-29
 
 ### Added

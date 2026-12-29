@@ -1202,35 +1202,60 @@ test("the history does not repeat titles", async ({ page }) => {
 })
 
 test("lists can be disabled", async ({ page }) => {
-  await page.goto("/#lists")
-  const toggle = page.getByRole("switch", { name: "Import the list feed" })
-  await expect(toggle).toBeChecked()
-  // Off and on again is no change.
-  await toggle.click()
+  const enabled = async (list: string) => {
+    const { values } = await (await page.request.get("/api/settings")).json()
+    return values[`importer.lists.${list}.enabled`]
+  }
+  // This change is not saved, and stays that way.
+  await page.goto("/#filters")
+  await page.getByLabel("IMDb votes").fill("321")
+  await open(page, "Lists")
+  const toggle = (list: string) =>
+    page.getByRole("switch", { name: `Import the list ${list}` })
+  await expect(toggle("feed")).toBeChecked()
+  // Quick clicks wait for each other.
+  await toggle("feed").click()
+  await toggle("popular").click()
   await expect(page).toHaveURL(/#lists$/)
+  await expect(page.getByText("Saved. The next import uses it.")).toBeVisible()
+  await expect.poll(() => enabled("popular")).toBe(false)
+  expect(await enabled("feed")).toBe(false)
+  await toggle("popular").click()
+  await expect.poll(() => enabled("popular")).toBeUndefined()
+  await expect(toggle("popular")).toBeChecked()
+  await expect(toggle("feed")).not.toBeChecked()
+  await expect(page.getByRole("alert")).toBeHidden()
   await expect(page.getByText("1 change is not saved")).toBeVisible()
-  await toggle.click()
-  await expect(save(page)).toBeHidden()
+  await discard(page)
 
-  await toggle.click()
-  await save(page).click()
-  await expect(save(page)).toBeHidden()
-  await expect(toggle).not.toBeChecked()
   await open(page, "Status")
   await expect(row(page, "feed")).toContainText("Disabled")
   await expect(
     page.getByRole("button", { name: "Dry run of the list feed" })
   ).toBeDisabled()
 
-  // The form has it too.
+  // The form has it too, with its other settings, which need to be saved.
   await page.goto("/#lists/feed")
   await page.getByRole("switch", { name: "Enabled" }).click()
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
+  expect(await enabled("feed")).toBe(false)
   await save(page).click()
   await expect(save(page)).toBeHidden()
-  const { values } = await (await page.request.get("/api/settings")).json()
-  expect(values).not.toHaveProperty(["importer.lists.feed.enabled"])
+  expect(await enabled("feed")).toBeUndefined()
   await open(page, "Status")
   await expect(row(page, "feed")).not.toContainText("Disabled")
+})
+
+test("a list with a mistake cannot be enabled", async ({ page }) => {
+  await page.goto("/#lists")
+  const toggle = page.getByRole("switch", { name: "Import the list typo" })
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await expect(page.getByText("Saved. The next import uses it.")).toBeVisible()
+  await toggle.click()
+  await expect(page.getByRole("alert")).toContainText("list typo")
+  await expect(toggle).not.toBeChecked()
+  await expect(save(page)).toBeHidden()
 })
 
 // The last test, because the others need the history.
