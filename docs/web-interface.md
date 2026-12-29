@@ -98,8 +98,8 @@ What a title needs, for all lists. Movies and series have their own.
 
 A card for each list. Choose one to change it, or write a name in **New list** to add one.
 
-The switch of a card disables its list, after you save. Imports skip a disabled list, also a dry run, and its settings stay. You
-can still add its [near misses](filters.md#near-misses) from the history.
+The switch of a card disables or enables its list right away, without **Save**. Imports skip a disabled list, also a dry run, and
+its settings stay. You can still add its [near misses](filters.md#near-misses) from the history.
 
 ![The cards of the lists](images/lists.png)
 

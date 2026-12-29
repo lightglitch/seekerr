@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js"
+import { createSignal, flush } from "solid-js"
 
 import { api, message, type Hidden, type Settings, type Value } from "~/api"
 import { t } from "~/i18n"
@@ -90,6 +90,17 @@ export function createDraft(onSaved: () => void) {
     setBusy(false)
   }
 
+  let last: Promise<unknown> = Promise.resolve()
+  /** inTurn waits for the save before, because each one needs the revision of the file after it. */
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const mine = last.then(() => {
+      flush()
+      return work()
+    })
+    last = mine.catch(() => undefined)
+    return mine
+  }
+
   /** saved is the value in the file. */
   const saved = (path: string): Value | Hidden | undefined =>
     settings()?.values[path]
@@ -101,17 +112,41 @@ export function createDraft(onSaved: () => void) {
     busy,
     saved,
     load: () => run(api.settings),
-    save: () => {
-      const sent = changes()
-      return run(
-        async () => api.save(settings()!.revision, ready(sent)),
-        sent,
-        () => {
+    save: () =>
+      inTurn(() => {
+        const sent = changes()
+        return run(
+          async () => api.save(settings()!.revision, ready(sent)),
+          sent,
+          () => {
+            tell(t("Saved. The next import uses it."))
+            onSaved()
+          }
+        )
+      }),
+    /**
+     * apply saves one setting right away. The other changes stay as they are. The result is what
+     * went wrong, or empty.
+     */
+    apply: (path: string, value: Value | null) =>
+      inTurn(async () => {
+        setBusy(true)
+        try {
+          setSettings(await api.save(settings()!.revision, { [path]: value }))
+          setChanges((now) =>
+            Object.fromEntries(
+              Object.entries(now).filter(([changed]) => changed !== path)
+            )
+          )
           tell(t("Saved. The next import uses it."))
           onSaved()
+          return ""
+        } catch (error) {
+          return message(error)
+        } finally {
+          setBusy(false)
         }
-      )
-    },
+      }),
     /**
      * remove deletes settings or a whole list from the file right away. The other changes stay as
      * they are. The result is what went wrong, or empty.

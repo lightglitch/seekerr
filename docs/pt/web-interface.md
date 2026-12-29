@@ -103,7 +103,7 @@ O que um título precisa, para todas as listas. Os filmes e as séries têm os s
 
 Um cartão para cada lista. Escolha um para o alterar, ou escreva um nome em **Nova lista** para adicionar uma.
 
-O interruptor de um cartão desativa a sua lista, depois de guardar. As importações ignoram uma lista desativada, também numa
+O interruptor de um cartão desativa ou ativa a sua lista de imediato, sem **Guardar**. As importações ignoram uma lista desativada, também numa
 simulação, e as suas definições ficam. Ainda pode adicionar os seus [quase aceites](filters.md#quase-aceites) a partir do histórico.
 
 ![Os cartões das listas](../images/lists.png)

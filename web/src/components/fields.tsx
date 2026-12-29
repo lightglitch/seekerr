@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web"
-import { createUniqueId, Show } from "solid-js"
+import { createSignal, createUniqueId, Show } from "solid-js"
 
 import type { Hidden } from "~/api"
 import { Choice } from "~/components/choice"
@@ -250,28 +250,33 @@ export const PickField = (
 const switchedOn = (props: { draft: Draft; path: string; on?: boolean }) =>
   (props.draft.get(props.path) ?? !!props.on) === true
 
-const turn = (
+/** valueFor is what to save for a switch. The file does not need the usual value. */
+const valueFor = (
   props: { draft: Draft; path: string; on?: boolean },
   on: boolean
-) =>
-  // The file does not need the usual value.
-  props.draft.set(
-    props.path,
-    on && props.on && props.draft.saved(props.path) !== true ? null : on
-  )
+) => (on && props.on && props.draft.saved(props.path) !== true ? null : on)
 
-/** EnabledSwitch is the switch of a list, for places without room for its label. */
-export const EnabledSwitch = (props: {
+/** QuickSwitch saves right away. It is on without a value, and its label is only for screen readers. */
+export const QuickSwitch = (props: {
   draft: Draft
   path: string
   label: string
+  /** Gets what went wrong, or empty. */
+  onResult: (problem: string) => void
 }) => {
   const of = () => ({ draft: props.draft, path: props.path, on: true })
+  const [wanted, setWanted] = createSignal<boolean>()
+  const change = async (on: boolean) => {
+    setWanted(on)
+    const problem = await props.draft.apply(props.path, valueFor(of(), on))
+    setWanted(undefined)
+    props.onResult(problem)
+  }
   return (
     <Switch
       aria-label={props.label}
-      checked={switchedOn(of())}
-      onCheckedChange={(on: boolean) => turn(of(), on)}
+      checked={wanted() ?? switchedOn(of())}
+      onCheckedChange={(on: boolean) => void change(on)}
     />
   )
 }
@@ -285,7 +290,9 @@ export const SwitchField = (props: Common & { on?: boolean }) => {
         id={id}
         checked={switchedOn(props)}
         disabled={!!lock(props)}
-        onCheckedChange={(on: boolean) => turn(props, on)}
+        onCheckedChange={(on: boolean) =>
+          props.draft.set(props.path, valueFor(props, on))
+        }
       />
       <FieldContent>
         <FieldLabel for={id}>{props.label}</FieldLabel>

@@ -5,8 +5,8 @@ import type { Connection, List } from "~/api"
 import { Confirm } from "~/components/confirm"
 import {
   ChoiceField,
-  EnabledSwitch,
   PickField,
+  QuickSwitch,
   SecretField,
   SwitchField,
   TextField
@@ -107,6 +107,9 @@ export const Lists = (props: {
 
 const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
   const list = useList(props)
+  const [problem, setProblem] = createSignal("")
+  // A new list is not in the file yet, so its switch is in its form.
+  const inFile = () => props.draft.saved(list.path() + ".type") !== undefined
   const address = () => {
     const value = props.draft.get(list.path() + ".url")
     return typeof value === "object" && "hidden" in value
@@ -126,13 +129,16 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
         <Show when={Object.keys(props.draft.changesOf(list.path())).length}>
           <Badge variant="warning">{t("Not saved")}</Badge>
         </Show>
-        <span class="relative z-10 flex h-6 items-center">
-          <EnabledSwitch
-            draft={props.draft}
-            path={list.path() + ".enabled"}
-            label={t("Import the list {list}", { list: props.name })}
-          />
-        </span>
+        <Show when={inFile()}>
+          <span class="relative z-10 flex h-6 items-center">
+            <QuickSwitch
+              draft={props.draft}
+              path={list.path() + ".enabled"}
+              label={t("Import the list {list}", { list: props.name })}
+              onResult={setProblem}
+            />
+          </span>
+        </Show>
       </span>
       <span class="truncate text-muted-foreground">
         {address() || t("No address")}
@@ -147,8 +153,13 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
           <Badge variant="muted">{t("Disabled")}</Badge>
         </Show>
       </span>
-      <Show when={props.error}>
-        <span class="break-words text-destructive">{server(props.error!)}</span>
+      <Show when={problem() || props.error}>
+        <span
+          role={problem() ? "alert" : undefined}
+          class="break-words text-destructive"
+        >
+          {problem() || server(props.error!)}
+        </span>
       </Show>
     </div>
   )
