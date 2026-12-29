@@ -1201,6 +1201,38 @@ test("the history does not repeat titles", async ({ page }) => {
   await expect(rows).not.toContainText("times since")
 })
 
+test("lists can be disabled", async ({ page }) => {
+  await page.goto("/#lists")
+  const toggle = page.getByRole("switch", { name: "Import the list feed" })
+  await expect(toggle).toBeChecked()
+  // Off and on again is no change.
+  await toggle.click()
+  await expect(page).toHaveURL(/#lists$/)
+  await expect(page.getByText("1 change is not saved")).toBeVisible()
+  await toggle.click()
+  await expect(save(page)).toBeHidden()
+
+  await toggle.click()
+  await save(page).click()
+  await expect(save(page)).toBeHidden()
+  await expect(toggle).not.toBeChecked()
+  await open(page, "Status")
+  await expect(row(page, "feed")).toContainText("Disabled")
+  await expect(
+    page.getByRole("button", { name: "Dry run of the list feed" })
+  ).toBeDisabled()
+
+  // The form has it too.
+  await page.goto("/#lists/feed")
+  await page.getByRole("switch", { name: "Enabled" }).click()
+  await save(page).click()
+  await expect(save(page)).toBeHidden()
+  const { values } = await (await page.request.get("/api/settings")).json()
+  expect(values).not.toHaveProperty(["importer.lists.feed.enabled"])
+  await open(page, "Status")
+  await expect(row(page, "feed")).not.toContainText("Disabled")
+})
+
 // The last test, because the others need the history.
 test("the history can be cleared", async ({ page }) => {
   await page.goto("/#history")

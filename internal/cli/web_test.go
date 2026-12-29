@@ -444,6 +444,57 @@ func TestWebSettings(t *testing.T) {
 	}
 }
 
+func TestWebDisablesLists(t *testing.T) {
+	w := newWorld(t)
+	w.feed = []string{"Movie A"}
+	path := w.configure(t, `
+  lists:
+    feed: { type: rss, url: "URL/feed" }
+    typo: { type: wrong, url: x }
+`)
+	s := w.site(t, path)
+	set := func(changes string) {
+		t.Helper()
+		if status, body := s.change(changes); status != http.StatusOK {
+			t.Fatalf("%s: got %d %s", changes, status, body)
+		}
+	}
+	refused := func(request, want string) {
+		t.Helper()
+		if status, body := s.call("POST", "/api/import", request); status != http.StatusConflict || !strings.Contains(body, want) {
+			t.Errorf("%s: got %d %s", request, status, body)
+		}
+	}
+	var status web.Overview
+	if s.get("/api/status", &status); !status.Lists[0].Enabled || status.Lists[1].Error == "" {
+		t.Errorf("got %+v", status.Lists)
+	}
+	set(`{"importer.lists.typo.enabled":false}`) // its mistake does not matter
+	if s.get("/api/status", &status); status.Lists[1].Enabled || status.Lists[1].Error != "" {
+		t.Errorf("got %+v", status.Lists)
+	}
+	s.start(`{"dryRun":true}`)
+	var runs []store.Run
+	if s.get("/api/runs", &runs); len(runs) != 1 || len(runs[0].Lists) != 1 || len(runs[0].Problems) != 0 {
+		t.Errorf("got %+v", runs)
+	}
+	if status, body := s.change(`{"importer.lists.typo.enabled":null}`); status != http.StatusUnprocessableEntity {
+		t.Errorf("a list with a mistake was enabled: %d %s", status, body)
+	}
+
+	set(`{"importer.lists.feed.enabled":false}`)
+	refused(`{"dryRun":false}`, "all lists are disabled")
+	refused(`{"dryRun":true,"list":"feed"}`, "the list feed is disabled")
+	set(`{"importer.lists.feed.enabled":null}`)
+	if file, _ := os.ReadFile(path); strings.Count(string(file), "enabled: false") != 1 {
+		t.Errorf("wrong file:\n%s", file)
+	}
+	s.start(`{"dryRun":false}`)
+	if len(w.added) != 1 {
+		t.Errorf("added %d", len(w.added))
+	}
+}
+
 func TestWebUpgradesTheFile(t *testing.T) {
 	w := newWorld(t)
 	path := w.configure(t, feedList)

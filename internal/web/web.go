@@ -71,6 +71,8 @@ type List struct {
 	Type  string `json:"type"`
 	Media string `json:"media"`
 	Error string `json:"error"`
+	// Enabled lists are the ones that imports read.
+	Enabled bool `json:"enabled"`
 	// Minimums are the lowest scores that pass the filters now.
 	Minimums map[media.Type]media.Ratings `json:"minimums"`
 }
@@ -347,8 +349,21 @@ func (s *Server) start(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "dryRun is missing")
 		return
 	}
-	if request.List != "" && !slices.ContainsFunc(s.App.Overview().Lists, func(l List) bool { return l.Name == request.List }) {
-		fail(w, http.StatusNotFound, "there is no list with that name")
+	lists := s.App.Overview().Lists
+	if request.List != "" {
+		at := slices.IndexFunc(lists, func(l List) bool { return l.Name == request.List })
+		if at < 0 {
+			fail(w, http.StatusNotFound, "there is no list with that name")
+			return
+		}
+		lists = lists[at : at+1]
+	}
+	if len(lists) > 0 && !slices.ContainsFunc(lists, func(l List) bool { return l.Enabled }) {
+		problem := "all lists are disabled"
+		if request.List != "" {
+			problem = fmt.Sprintf("the list %s is disabled", request.List)
+		}
+		fail(w, http.StatusConflict, problem)
 		return
 	}
 	// It is busy, or the configuration is not complete.

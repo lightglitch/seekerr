@@ -47,6 +47,8 @@ type List struct {
 	Filters map[media.Type]*filter.Filter
 	Target  media.Target
 	Err     error // why it cannot be used, which does not stop the other lists
+
+	Disabled bool // it only adds single titles that the user picks
 }
 
 // Importer has everything an import needs.
@@ -128,13 +130,20 @@ var errStopped = errors.New("stopped before the end")
 // Run imports the lists. The error is about lists and libraries that did not work. Problems with
 // single items are only in the results.
 func (i *Importer) Run(ctx context.Context, options Options) ([]Result, error) {
-	selected := i.Lists
+	selected := slices.DeleteFunc(slices.Clone(i.Lists), func(l List) bool { return l.Disabled })
 	if options.List != "" && !strings.EqualFold(options.List, "all") {
 		at := slices.IndexFunc(i.Lists, func(l List) bool { return strings.EqualFold(l.Name, options.List) })
 		if at < 0 {
 			return nil, fmt.Errorf("there is no list named %q", options.List)
 		}
 		selected = i.Lists[at : at+1]
+		if selected[0].Disabled && options.Pick == nil {
+			return nil, fmt.Errorf("the list %s is disabled", selected[0].Name)
+		}
+	}
+	if len(selected) == 0 {
+		i.Logger.Info().Msg("All lists are disabled, so there is nothing to import.")
+		return nil, nil
 	}
 
 	i.restore()

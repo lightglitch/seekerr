@@ -194,6 +194,7 @@ const State = (props: {
         .lists()
         .some(
           (name) =>
+            props.draft.get(`importer.lists.${name}.enabled`) !== false &&
             String(
               props.draft.get(`importer.lists.${name}.type`)
             ).toLowerCase() === props.service.list

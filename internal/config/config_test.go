@@ -27,6 +27,11 @@ func TestVersion1FileStillWorks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for name, list := range c.Importer.Lists {
+		if list.Disabled() {
+			t.Errorf("the list %s is disabled", name)
+		}
+	}
 	if c.Services.HTTP.Timeout != 20*time.Second || c.Services.HTTP.Retry != 0 || c.Services.Radarr.Quality != "Bluray" {
 		t.Errorf("settings were lost: %+v", c.Services)
 	}

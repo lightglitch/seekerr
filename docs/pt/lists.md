@@ -41,6 +41,19 @@ lists:
     monitor: all
 ```
 
+## Desativar uma lista
+
+Com `enabled: false`, as importações ignoram a lista, mas as suas definições ficam no ficheiro. Por omissão, as listas estão
+ativadas.
+
+```yaml
+lists:
+  popular:
+    enabled: false
+    type: mdblist
+    url: "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"
+```
+
 ## Feeds de anime
 
 Os feeds de anime têm muitas vezes títulos japoneses, que o Sonarr não conhece. Com `anime: true`, uma lista do tipo `rss`

@@ -103,6 +103,9 @@ Ce qu’il faut à un titre, pour toutes les listes. Les films et les séries on
 
 Une carte pour chaque liste. Choisissez-en une pour la modifier, ou écrivez un nom sous **Nouvelle liste** pour en ajouter une.
 
+L’interrupteur d’une carte désactive sa liste, après l’enregistrement. Les importations ignorent une liste désactivée, même en
+simulation, et ses paramètres restent. Vous pouvez encore ajouter ses [presque acceptés](filters.md#presque-acceptés) depuis l’historique.
+
 ![Les cartes des listes](../images/lists.png)
 
 ![Les paramètres d’une liste](../images/list.png)

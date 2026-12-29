@@ -124,6 +124,7 @@ importer:
       url: "https://mdblist.com/lists/garycrawfordgc/latest-tv-shows"
 
     trending:
+      # enabled: false # keeps the list here, but does not import it
       type: tmdb
       media: both
       url: "tmdb://trending"

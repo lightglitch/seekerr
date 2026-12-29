@@ -101,11 +101,11 @@ func overview(cfg *config.Config) web.Overview {
 	}
 	for _, l := range app.Lists {
 		settings := cfg.Importer.Lists[l.Name]
-		list := web.List{Name: l.Name, Type: l.Type, Media: settings.Media, Minimums: map[media.Type]media.Ratings{}}
+		list := web.List{Name: l.Name, Type: l.Type, Media: settings.Media, Enabled: !l.Disabled, Minimums: map[media.Type]media.Ratings{}}
 		for t := range l.Filters {
 			list.Minimums[t] = cfg.Importer.FilterFor(settings, t).Minimums()
 		}
-		if l.Err != nil {
+		if l.Err != nil && !l.Disabled {
 			list.Error = l.Err.Error()
 		}
 		o.Lists = append(o.Lists, list)
@@ -368,7 +368,8 @@ func (a *webApp) use(cfg *config.Config, file []byte, now *config.Config, edited
 	return nil
 }
 
-// checkLists refuses new mistakes in lists. The ones from before do not stop other changes.
+// checkLists refuses new mistakes in lists. The ones from before do not stop other changes, and
+// the ones of disabled lists do no harm.
 func checkLists(app *importer.Importer, before web.Overview, changes map[string]any) error {
 	for _, list := range app.Lists {
 		changed := false
@@ -376,7 +377,7 @@ func checkLists(app *importer.Importer, before web.Overview, changes map[string]
 			changed = changed || strings.HasPrefix(path, "importer.lists."+list.Name+".")
 		}
 		worked := !slices.ContainsFunc(before.Lists, func(l web.List) bool { return l.Name == list.Name && l.Error != "" })
-		if list.Err != nil && (changed || worked) {
+		if list.Err != nil && !list.Disabled && (changed || worked) {
 			return fmt.Errorf("list %s: %w", list.Name, list.Err)
 		}
 		if changed && strings.EqualFold(list.Type, "imdb") && !filepath.IsLocal(list.URL) {

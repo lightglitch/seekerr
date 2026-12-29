@@ -5,6 +5,7 @@ import type { Connection, List } from "~/api"
 import { Confirm } from "~/components/confirm"
 import {
   ChoiceField,
+  EnabledSwitch,
   PickField,
   SecretField,
   SwitchField,
@@ -64,6 +65,7 @@ const useList = (props: { draft: Draft; name: string }) => {
     String(props.draft.get(`${path()}.${name}`) ?? "")
   return {
     path,
+    enabled: () => props.draft.get(path() + ".enabled") !== false,
     type: () => text("type").toLowerCase(),
     media: () => text("media").toLowerCase() || "movie"
   }
@@ -112,17 +114,25 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
       : String(value ?? "")
   }
   return (
-    <a
-      href={"#lists/" + encodeURIComponent(props.name)}
-      class="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
-    >
+    // The link covers the card, below the switch.
+    <div class="relative flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm focus-within:border-primary hover:border-primary">
       <span class="flex items-start justify-between gap-2">
-        <span class="min-w-0 text-base font-medium break-words">
+        <a
+          href={"#lists/" + encodeURIComponent(props.name)}
+          class="min-w-0 flex-1 text-base font-medium break-words outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        >
           {props.name}
-        </span>
+        </a>
         <Show when={Object.keys(props.draft.changesOf(list.path())).length}>
           <Badge variant="warning">{t("Not saved")}</Badge>
         </Show>
+        <span class="relative z-10 flex h-6 items-center">
+          <EnabledSwitch
+            draft={props.draft}
+            path={list.path() + ".enabled"}
+            label={t("Import the list {list}", { list: props.name })}
+          />
+        </span>
       </span>
       <span class="truncate text-muted-foreground">
         {address() || t("No address")}
@@ -133,11 +143,14 @@ const ListCard = (props: { draft: Draft; name: string; error?: string }) => {
         <Show when={props.draft.hasAny(list.path() + ".filter")}>
           <Badge variant="outline">{t("Own filter")}</Badge>
         </Show>
+        <Show when={!list.enabled()}>
+          <Badge variant="muted">{t("Disabled")}</Badge>
+        </Show>
       </span>
       <Show when={props.error}>
         <span class="break-words text-destructive">{server(props.error!)}</span>
       </Show>
-    </a>
+    </div>
   )
 }
 
@@ -234,6 +247,13 @@ const ListForm = (props: {
           )}
         </Confirm>
       </div>
+      <SwitchField
+        draft={props.draft}
+        path={path() + ".enabled"}
+        label={t("Enabled")}
+        help={t("Imports skip a disabled list. Its settings stay here.")}
+        on
+      />
       <div class="grid gap-6 xl:grid-cols-2">
         <Section
           title={t("Source")}

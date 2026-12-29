@@ -52,6 +52,8 @@ export const messages = [
   "only near misses can be added",
   "the list {list} no longer exists, so its settings are unknown",
   "there is no list with that name",
+  "the list {list} is disabled",
+  "all lists are disabled",
   "this host name is not allowed, add it to web.hosts in the configuration",
   "the configuration file changed in the meantime, reload the page",
   "enter the address and the API key first",

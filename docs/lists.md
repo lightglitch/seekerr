@@ -41,6 +41,18 @@ lists:
     monitor: all
 ```
 
+## Disable a list
+
+With `enabled: false`, imports skip the list, but its settings stay in the file. Lists are enabled by default.
+
+```yaml
+lists:
+  popular:
+    enabled: false
+    type: mdblist
+    url: "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"
+```
+
 ## Feeds of anime
 
 Feeds of anime often have Japanese titles, which Sonarr does not know. With `anime: true`, a list of type `rss` finds them

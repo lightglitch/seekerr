@@ -81,7 +81,8 @@ type Importer struct {
 
 type List struct {
 	Type, URL, Media string
-	Anime            bool // a feed with Japanese titles
+	Enabled          *bool // without it, the list is enabled
+	Anime            bool  // a feed with Japanese titles
 	Filter           filter.Config
 
 	// These replace the settings of Radarr or Sonarr.
@@ -283,13 +284,16 @@ func (c *Config) warnMissingRatings() {
 	}
 }
 
+// filters returns the ones that imports use.
 func (i Importer) filters() []filter.Config {
 	filters := []filter.Config{i.Filter}
 	if i.SeriesFilter != nil {
 		filters = append(filters, *i.SeriesFilter)
 	}
 	for _, list := range i.Lists {
-		filters = append(filters, list.Filter)
+		if !list.Disabled() {
+			filters = append(filters, list.Filter)
+		}
 	}
 	return filters
 }
@@ -374,6 +378,9 @@ func (c *Config) validate() error {
 	slices.Sort(problems)
 	return fmt.Errorf("problems in %s:\n%s", c.Path, strings.Join(problems, "\n"))
 }
+
+// Disabled tells if imports skip the list.
+func (l List) Disabled() bool { return l.Enabled != nil && !*l.Enabled }
 
 // Types returns the media types of a list.
 func (l List) Types() []media.Type {

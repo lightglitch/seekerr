@@ -42,6 +42,19 @@ lists:
     monitor: all
 ```
 
+## Désactiver une liste
+
+Avec `enabled: false`, les importations ignorent la liste, mais ses paramètres restent dans le fichier. Par défaut, les listes
+sont activées.
+
+```yaml
+lists:
+  popular:
+    enabled: false
+    type: mdblist
+    url: "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week"
+```
+
 ## Flux d’anime
 
 Les flux d’anime ont souvent des titres japonais, que Sonarr ne connaît pas. Avec `anime: true`, une liste de type `rss` les
